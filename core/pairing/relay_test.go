@@ -616,3 +616,67 @@ func TestRelayConcurrentDialDeduplicated(t *testing.T) {
 		t.Fatal("expected canceled first dial to fail")
 	}
 }
+
+func TestRelayRepairsRevokedDevices(t *testing.T) {
+	hub := newMockRelayHub()
+	a := newNode(t, vnet.NewNetwork(), fake.NewBus(), 10, 6000)
+	b := newNode(t, vnet.NewNetwork(), fake.NewBus(), 11, 6100)
+
+	openWithRelay := func(n *testNode) {
+		t.Helper()
+		w, err := Open(context.Background(), Options{
+			Identity:            n.identity,
+			Trust:               n.trust,
+			Discovery:           n.discovery,
+			Name:                n.name,
+			Platform:            model.PlatformMacOS,
+			Role:                model.RolePersonal,
+			Clock:               ports.SystemClock,
+			ListenPacket:        n.sockets.ListenPacket,
+			Relay:               &mockRelayClient{hub: hub, token: "shared-repair-token"},
+			RelayBeaconInterval: 50 * time.Millisecond,
+		})
+		if err != nil {
+			t.Fatalf("open window: %v", err)
+		}
+		n.window = w
+	}
+
+	pairViaRelay := func() {
+		t.Helper()
+		openWithRelay(a)
+		openWithRelay(b)
+		defer closeWindows(t, a, b)
+
+		candA := waitEvent(t, a.window, EventCandidate)
+		dialErr := dial(a.window, candA.Addr)
+		reqA := waitEvent(t, a.window, EventRequest)
+		reqB := waitEvent(t, b.window, EventRequest)
+		if reqA.SAS.String() != reqB.SAS.String() {
+			t.Fatalf("SAS mismatch: A=%q B=%q", reqA.SAS, reqB.SAS)
+		}
+		if err := a.window.Confirm(context.Background(), reqA.DeviceID); err != nil {
+			t.Fatalf("confirm A: %v", err)
+		}
+		if err := b.window.Confirm(context.Background(), reqB.DeviceID); err != nil {
+			t.Fatalf("confirm B: %v", err)
+		}
+		waitEvent(t, a.window, EventPaired)
+		waitEvent(t, b.window, EventPaired)
+		if err := <-dialErr; err != nil {
+			t.Fatalf("dial returned error: %v", err)
+		}
+	}
+
+	pairViaRelay()
+	if err := a.trust.MarkRevoked(context.Background(), b.deviceID()); err != nil {
+		t.Fatalf("revoke B on A: %v", err)
+	}
+	if err := b.trust.MarkRevoked(context.Background(), a.deviceID()); err != nil {
+		t.Fatalf("revoke A on B: %v", err)
+	}
+
+	pairViaRelay()
+	assertPeer(t, a.trust, b, model.RolePersonal)
+	assertPeer(t, b.trust, a, model.RolePersonal)
+}

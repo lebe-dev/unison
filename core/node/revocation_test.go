@@ -9,7 +9,6 @@ import (
 
 	"github.com/lebe-dev/unison/core/discovery"
 	"github.com/lebe-dev/unison/core/model"
-	"github.com/lebe-dev/unison/core/pairing"
 	"github.com/lebe-dev/unison/core/ports/fake"
 	"github.com/lebe-dev/unison/core/transport/vnet"
 	"github.com/lebe-dev/unison/core/trust"
@@ -144,7 +143,8 @@ func TestRevokeCutsOffDevice(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	// Pairing the revoked device with the same keys is refused.
+	// The revoked device can be explicitly paired again, which restores it on
+	// the group and allows it to reconnect.
 	if err := a.ClosePairing(); err != nil {
 		t.Fatalf("close the pairing window: %v", err)
 	}
@@ -159,14 +159,32 @@ func TestRevokeCutsOffDevice(t *testing.T) {
 	if err := c.OpenPairing(model.RolePersonal); err != nil {
 		t.Fatalf("open the pairing window of the revoked device: %v", err)
 	}
-	candidate := waitEvent(t, eventsC, EventPairingCandidate, model.DeviceID{})
-	if err := c.StartPairing(candidate.Addr); err != nil {
+	if err := c.StartPairing(a.PairingAddr().String()); err != nil {
 		t.Fatalf("start pairing: %v", err)
 	}
-	event := waitEvent(t, eventsA, EventPairingFailed, c.DeviceID())
-	if !errors.Is(event.Err, pairing.ErrPeerRevoked) {
-		t.Fatalf("pairing with the revoked device failed with %v", event.Err)
+	reqC := waitEvent(t, eventsC, EventPairingRequest, a.DeviceID())
+	reqA := waitEvent(t, eventsA, EventPairingRequest, c.DeviceID())
+	if reqC.SAS.String() != reqA.SAS.String() {
+		t.Fatalf("the SAS differs: %s and %s", reqC.SAS, reqA.SAS)
 	}
+	if err := c.ConfirmPairing(ctx, a.DeviceID()); err != nil {
+		t.Fatalf("confirm on the revoked device: %v", err)
+	}
+	if err := a.ConfirmPairing(ctx, c.DeviceID()); err != nil {
+		t.Fatalf("confirm on the group device: %v", err)
+	}
+	waitEvent(t, eventsC, EventPairingPaired, a.DeviceID())
+	waitEvent(t, eventsA, EventPairingPaired, c.DeviceID())
+	waitOnline(t, a, c.DeviceID())
+	waitOnline(t, b, c.DeviceID())
+
+	// A restored device can be revoked again.
+	if err := a.RevokePeer(ctx, c.DeviceID()); err != nil {
+		t.Fatalf("revoke the restored device: %v", err)
+	}
+	waitRevoked(t, b, c.DeviceID())
+	waitOffline(t, a, c.DeviceID())
+	waitOffline(t, b, c.DeviceID())
 }
 
 // TestRevokeSelfLeavesGroup checks that a device that revokes itself leaves the

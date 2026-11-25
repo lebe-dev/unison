@@ -292,6 +292,25 @@ func TestRevocationIsPermanent(t *testing.T) {
 	if err := ts.MarkRevoked(ctx, model.DeviceID{}); !errors.Is(err, ErrInvalidPeer) {
 		t.Fatalf("revoke a zero id: got %v, want ErrInvalidPeer", err)
 	}
+
+	restored := testPeer(t, 6, model.RoleFriends)
+	restored.Name = "repaired"
+	if err := ts.Restore(ctx, restored); err != nil {
+		t.Fatalf("restore revoked peer: %v", err)
+	}
+	got, err = ts.Get(ctx, id)
+	if err != nil {
+		t.Fatalf("get restored peer: %v", err)
+	}
+	if got.Revoked || got.Role != model.RoleFriends || got.Name != "repaired" {
+		t.Fatalf("restored peer = %+v", got)
+	}
+	if err := ts.Restore(ctx, restored); !errors.Is(err, ErrPeerExists) {
+		t.Fatalf("restore active peer: got %v, want ErrPeerExists", err)
+	}
+	if err := ts.Restore(ctx, revokeUnknown); !errors.Is(err, ErrPeerNotFound) {
+		t.Fatalf("restore unknown peer: got %v, want ErrPeerNotFound", err)
+	}
 }
 
 func TestListFiltersByRole(t *testing.T) {

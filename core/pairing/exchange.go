@@ -414,8 +414,8 @@ func (w *Window) peerInfo(edPub, mldsaPub []byte, name string, platform wirev1.P
 	return peerInfo{id: public.DeviceID, public: public, name: name, platform: known, role: knownRole}, nil
 }
 
-// checkPeer refuses the local device itself, a revoked device and a device that
-// proposes another role than the stored one.
+// checkPeer refuses the local device itself and an active device that proposes
+// another role than the stored one. A revoked device may be paired again.
 func (w *Window) checkPeer(ctx context.Context, peer peerInfo) error {
 	if peer.id == w.opts.Identity.DeviceID() {
 		return fmt.Errorf("%w: pairing with itself", ErrInvalidPeer)
@@ -424,7 +424,7 @@ func (w *Window) checkPeer(ctx context.Context, peer peerInfo) error {
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			return nil
 		}
 		if stored.Role != peer.role {
 			return fmt.Errorf("%w: stored %s, proposed %s", ErrRoleMismatch, stored.Role, peer.role)
@@ -597,7 +597,7 @@ func (w *Window) introductions(ctx context.Context, peer peerInfo) ([]*wirev1.In
 	if peer.role != model.RolePersonal {
 		return nil, nil
 	}
-	now := w.clock.Now()
+	now := w.introductionAt(ctx, peer.id)
 
 	local, err := trust.NewIntroduction(w.opts.Identity, trust.IntroductionInfo{
 		Subject:  peer.public,
@@ -667,7 +667,7 @@ func (w *Window) publishIntroductions(ctx context.Context, peer peerInfo) {
 	if peer.role != model.RolePersonal {
 		return
 	}
-	now := w.clock.Now()
+	now := w.introductionAt(ctx, peer.id)
 	subjects := []trust.IntroductionInfo{{
 		Subject:  peer.public,
 		Name:     peer.name,
@@ -773,16 +773,37 @@ func checkAccept(peer peerInfo, message *wirev1.PairAccept) error {
 	return nil
 }
 
-// recordPeer writes the peer and the group secrets of a completed pairing. A
-// device that is already paired keeps its record, only the display name is
-// updated. Another role is refused: the role of a paired device changes only
-// through revocation.
+// introductionAt returns a signing timestamp at least as recent as the
+// stored peer's AddedAt, so a re-paired device's introduction supersedes any
+// prior revocation.
+func (w *Window) introductionAt(ctx context.Context, id model.DeviceID) time.Time {
+	now := w.clock.Now()
+	if stored, err := w.opts.Trust.Get(ctx, id); err == nil && stored.AddedAt.After(now) {
+		return stored.AddedAt
+	}
+	return now
+}
+
+// recordPeer writes the peer and the group secrets of a completed pairing. An
+// active device that is already paired keeps its record, only the display name
+// is updated, and another role is refused. A previously revoked device is
+// restored with the newly paired role and profile.
 func (w *Window) recordPeer(ctx context.Context, peer peerInfo, discoveryKey, rendezvous []byte) error {
 	stored, err := w.opts.Trust.Get(ctx, peer.id)
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			err := w.opts.Trust.Restore(ctx, trust.Peer{
+				Public:   peer.public,
+				Name:     peer.name,
+				Platform: peer.platform,
+				Role:     peer.role,
+				AddedAt:  w.clock.Now(),
+			})
+			if err != nil {
+				return fmt.Errorf("pairing: restore peer: %w", err)
+			}
+			break
 		}
 		if stored.Role != peer.role {
 			return fmt.Errorf("%w: stored %s, proposed %s", ErrRoleMismatch, stored.Role, peer.role)
@@ -798,6 +819,7 @@ func (w *Window) recordPeer(ctx context.Context, peer peerInfo, discoveryKey, re
 			Name:     peer.name,
 			Platform: peer.platform,
 			Role:     peer.role,
+			AddedAt:  w.clock.Now(),
 		})
 		if err != nil {
 			return fmt.Errorf("pairing: add peer: %w", err)

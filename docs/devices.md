@@ -65,7 +65,8 @@ The command line lists the devices that are open for pairing, one line per devic
 port of its window. A device has no name and no fingerprint before the pairing, and one device is
 listed once even when it is reachable over IPv4 and IPv6.
 
-Re-pairing a known device keeps the single record. A revoked device cannot be paired again.
+Re-pairing a known device keeps the single record. A revoked device cannot reconnect on its own, and
+joining again requires a new pairing exchange.
 
 ## Introduce devices through a trusted device
 
@@ -323,13 +324,13 @@ unison devices confirm --files --peer <id> on # <id> asks about the files of thi
 
 ## Revocation
 
-Revoking a device is irreversible. The device stays in the record as revoked and is never trusted
-again:
+Revoking a device removes it from active connectivity and blocks automatic reconnection and stale
+introductions:
 
 - every connection to it is closed immediately;
 - its address cache, its introduction and its relay rendezvous key are dropped;
 - the transport refuses it during the handshake, so it cannot connect even with the right keys;
-- pairing it again is refused, so the same keys cannot be introduced a second time.
+- adding it again requires a new explicit pairing (which can also assign a new role).
 
 The revocation is signed by the device that revokes and carries the time it was signed. It spreads
 over the sessions between Personal devices: a device that applies it cuts the revoked device off as

@@ -533,7 +533,7 @@ func (s *Service) handleOffer(ctx context.Context, sess *session.Session, msg *w
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			break
 		}
 		if stored.Role != role {
 			return fmt.Errorf("%w: stored %s, offered %s", ErrRoleMismatch, stored.Role, role)
@@ -1012,7 +1012,7 @@ func (s *Service) checkPeerSaveLocked(ctx context.Context, ex *exchange, name st
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			return nil
 		}
 		if stored.Role != ex.role {
 			return ErrRoleMismatch
@@ -1117,7 +1117,17 @@ func (s *Service) savePeerLocked(ctx context.Context, ex *exchange, name string,
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			if err := s.opts.Trust.Restore(ctx, trust.Peer{
+				Public:       ex.peer,
+				Name:         name,
+				Platform:     ex.peerPlatform,
+				Role:         ex.role,
+				IntroducedBy: ex.mediatorID,
+				AddedAt:      now,
+			}); err != nil {
+				return fmt.Errorf("mediate: restore peer: %w", err)
+			}
+			break
 		}
 		if stored.Role != ex.role {
 			return ErrRoleMismatch
@@ -1153,11 +1163,15 @@ func (s *Service) savePeerLocked(ctx context.Context, ex *exchange, name string,
 		return fmt.Errorf("mediate: store rendezvous key: %w", err)
 	}
 	if ex.role == model.RolePersonal {
+		introAt := now
+		if saved, err := s.opts.Trust.Get(ctx, ex.peer.DeviceID); err == nil && saved.AddedAt.After(introAt) {
+			introAt = saved.AddedAt
+		}
 		intro, err := trust.NewIntroduction(s.opts.Identity, trust.IntroductionInfo{
 			Subject:  ex.peer,
 			Name:     name,
 			Platform: ex.peerPlatform,
-		}, now)
+		}, introAt)
 		if err != nil {
 			return fmt.Errorf("mediate: sign introduction: %w", err)
 		}

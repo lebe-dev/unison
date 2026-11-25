@@ -124,9 +124,9 @@ sealed.
 
 ### What if a device is lost or stolen?
 
-Revoke it from another Personal device. A revocation is irreversible: every connection to the device
-is closed, the transport refuses it during the handshake, its address cache and relay key are
-dropped, and it cannot be paired again. The group also rotates its discovery key, so the revoked
+Revoke it from another Personal device. Every connection to the device is closed, the transport
+refuses it during the handshake, its address cache and relay key are dropped, and it cannot
+reconnect without a new pairing exchange. The group also rotates its discovery key, so the revoked
 device no longer matches its announcement. A device that was offline learns about the revocation
 when it meets another Personal device, but it cannot connect in the meantime.
 

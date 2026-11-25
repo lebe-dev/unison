@@ -227,6 +227,21 @@ func (m *memStore) Add(_ context.Context, peer trust.Peer) error {
 	return nil
 }
 
+func (m *memStore) Restore(_ context.Context, peer trust.Peer) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	existing, ok := m.peers[peer.DeviceID()]
+	if !ok {
+		return trust.ErrPeerNotFound
+	}
+	if !existing.Revoked {
+		return trust.ErrPeerExists
+	}
+	peer.Revoked = false
+	m.peers[peer.DeviceID()] = peer
+	return nil
+}
+
 func (m *memStore) Rename(_ context.Context, id model.DeviceID, name string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -1005,5 +1020,62 @@ func TestOfferValidationEdgeCases(t *testing.T) {
 	}
 	if len(svc.Exchanges()) != 0 {
 		t.Fatalf("exchange did not expire after clock advance")
+	}
+}
+
+func TestMediateRepairsRevokedEndpoint(t *testing.T) {
+	net := vnet.NewNetwork()
+	t.Cleanup(func() { _ = net.Close() })
+
+	mediator := newTestIdentity(t)
+	low, high := orderedPair(t)
+	clock := fake.NewClock(time.Unix(1_700_000_000, 0))
+
+	medStore := newMemStore()
+	lowStore := newMemStore()
+	sessLow := openSessionPair(t, net, 43000, low, mediator, lowStore, medStore, model.RolePersonal, model.RolePersonal)
+	sessions := newMemSessions()
+	sessions.set(mediator.DeviceID(), sessLow)
+
+	lowStore.put(trust.Peer{
+		Public:   high.Public(),
+		Name:     "Old High",
+		Platform: model.PlatformLinux,
+		Role:     model.RoleFriends,
+		Revoked:  true,
+	})
+
+	svc, err := New(Options{
+		Identity: low,
+		Trust:    lowStore,
+		Sessions: sessions,
+		Name:     "Low",
+		Platform: model.PlatformMacOS,
+		Clock:    clock,
+	})
+	if err != nil {
+		t.Fatalf("new service: %v", err)
+	}
+	t.Cleanup(svc.Stop)
+
+	var sid [sessionIDSize]byte
+	sid[0] = 0x55
+	offer := makeSignedOffer(t, mediator, low.Public(), high.Public(), sid, clock.Now().Add(DefaultTTL))
+	if err := svc.handleOffer(context.Background(), sessLow, offer); err != nil {
+		t.Fatalf("handleOffer for previously revoked peer: %v", err)
+	}
+
+	svc.mu.Lock()
+	ex := svc.exchanges[sessionIDString(sid[:])]
+	svc.mu.Unlock()
+	if err := svc.savePeerLocked(context.Background(), ex, "High", nil, make([]byte, 32)); err != nil {
+		t.Fatalf("savePeerLocked for previously revoked peer: %v", err)
+	}
+	stored, err := lowStore.Get(context.Background(), high.DeviceID())
+	if err != nil {
+		t.Fatalf("get restored peer: %v", err)
+	}
+	if stored.Revoked || stored.Role != model.RolePersonal {
+		t.Fatalf("restored peer = %+v", stored)
 	}
 }

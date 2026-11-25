@@ -258,7 +258,7 @@ func (s *Store) RevocationHeads(ctx context.Context) ([]RevocationHead, error) {
 	return heads, nil
 }
 
-// RevocationBySubject returns the stored revocation of the subject.
+// RevocationBySubject returns the active stored revocation of the subject.
 func (s *Store) RevocationBySubject(ctx context.Context, id model.DeviceID) (Revocation, error) {
 	if id.IsZero() {
 		return Revocation{}, fmt.Errorf("%w: empty device id", ErrInvalidPeer)
@@ -268,7 +268,11 @@ func (s *Store) RevocationBySubject(ctx context.Context, id model.DeviceID) (Rev
 		sealed     []byte
 	)
 	err := s.db.View(ctx, func(tx *sql.Tx) error {
-		err := tx.QueryRowContext(ctx, "SELECT record FROM revocations WHERE subject = ?", id.Bytes()).Scan(&sealed)
+		const query = `SELECT r.record
+			FROM revocations r
+			JOIN peers p ON p.device_id = r.subject
+			WHERE r.subject = ? AND p.revoked = 1`
+		err := tx.QueryRowContext(ctx, query, id.Bytes()).Scan(&sealed)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrRevocationNotFound
 		}

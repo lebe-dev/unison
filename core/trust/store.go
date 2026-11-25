@@ -76,8 +76,40 @@ func Open(db *store.Store) (*Store, error) {
 // rejected. A zero AddedAt becomes the current time and a zero LastSeenAt
 // becomes AddedAt.
 func (s *Store) Add(ctx context.Context, peer Peer) error {
+	if err := s.preparePeer(ctx, &peer, "added"); err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if err := checkDenyList(ctx, tx, peer); err != nil {
+			return err
+		}
+		return insertPeer(ctx, tx, s.db.Sealer(), peer)
+	})
+}
+
+// Restore reactivates a revoked peer with fresh identity metadata and policy.
+// An unknown peer returns ErrPeerNotFound and an active peer returns
+// ErrPeerExists.
+func (s *Store) Restore(ctx context.Context, peer Peer) error {
+	if err := s.preparePeer(ctx, &peer, "restored"); err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		existing, err := readPeer(ctx, tx, s.db.Sealer(), peerByIDQuery, peer.Public.DeviceID.Bytes())
+		if err != nil {
+			return err
+		}
+		if !existing.Revoked {
+			return ErrPeerExists
+		}
+		return restorePeerRow(ctx, tx, s.db.Sealer(), peer)
+	})
+}
+
+// preparePeer validates peer fields and fills default timestamps and flags.
+func (s *Store) preparePeer(ctx context.Context, peer *Peer, verb string) error {
 	if peer.Revoked {
-		return fmt.Errorf("%w: a revoked peer cannot be added", ErrInvalidPeer)
+		return fmt.Errorf("%w: a revoked peer cannot be %s", ErrInvalidPeer, verb)
 	}
 	if err := peer.Validate(); err != nil {
 		return err
@@ -95,13 +127,58 @@ func (s *Store) Add(ctx context.Context, peer Peer) error {
 		}
 		peer.Confirm = defaults
 	}
+	return nil
+}
 
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if err := checkDenyList(ctx, tx, peer); err != nil {
-			return err
+// restorePeerRow replaces a revoked peer row with an active record and drops
+// any stale introduction or rendezvous secret.
+func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer) error {
+	revTs, hasRev, err := revocationTime(ctx, tx, peer.Public.DeviceID)
+	if err != nil {
+		return err
+	}
+	if hasRev && unixMilli(peer.AddedAt) <= revTs {
+		peer.AddedAt = time.UnixMilli(revTs + 1)
+		if peer.LastSeenAt.Before(peer.AddedAt) {
+			peer.LastSeenAt = peer.AddedAt
 		}
-		return insertPeer(ctx, tx, s.db.Sealer(), peer)
-	})
+	}
+	if err := dropIntroduction(ctx, tx, peer.Public.DeviceID); err != nil {
+		return err
+	}
+	if err := dropRendezvousKey(ctx, tx, peer.Public.DeviceID); err != nil {
+		return err
+	}
+
+	peer.Revoked = false
+	peer.LastAddrs = boundAddrs(peer.LastAddrs)
+	sealedProfile, err := sealPeerProfile(sealer, peer)
+	if err != nil {
+		return err
+	}
+	sealedAddrs, err := sealPeerAddrs(sealer, peer)
+	if err != nil {
+		return err
+	}
+
+	const query = `UPDATE peers SET
+		ed25519_pub = ?, mldsa_pub = ?, role = ?, revoked = 0,
+		added_at = ?, last_seen_at = ?, profile = ?, addrs = ?
+		WHERE device_id = ?`
+	args := []any{
+		peer.Public.Ed25519,
+		peer.Public.MLDSABytes(),
+		int(peer.Role),
+		unixMilli(peer.AddedAt),
+		unixMilli(peer.LastSeenAt),
+		sealedProfile,
+		sealedAddrs,
+		peer.Public.DeviceID.Bytes(),
+	}
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return fmt.Errorf("trust: restore peer: %w", err)
+	}
+	return nil
 }
 
 // insertPeer stores a validated peer that passed the deny-list check.

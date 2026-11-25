@@ -392,19 +392,29 @@ func (s *Store) IntroductionIssuer(ctx context.Context, id model.DeviceID) (mode
 	return model.DeviceIDFromBytes(issuer)
 }
 
+// introductionTime returns the signing time of the stored introduction and
+// whether the subject has one.
+func introductionTime(ctx context.Context, tx *sql.Tx, subject model.DeviceID) (int64, bool, error) {
+	var ts int64
+	err := tx.QueryRowContext(ctx, "SELECT ts FROM introductions WHERE subject = ?", subject.Bytes()).Scan(&ts)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return 0, false, nil
+	case err != nil:
+		return 0, false, fmt.Errorf("trust: read introduction time: %w", err)
+	default:
+		return ts, true, nil
+	}
+}
+
 // introductionIsNewer reports whether the record is newer than the stored one,
 // so that a replay of an old record changes nothing.
 func introductionIsNewer(ctx context.Context, tx *sql.Tx, intro Introduction) (bool, error) {
-	var ts int64
-	err := tx.QueryRowContext(ctx, "SELECT ts FROM introductions WHERE subject = ?", intro.DeviceID().Bytes()).Scan(&ts)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return true, nil
-	case err != nil:
-		return false, fmt.Errorf("trust: read introduction time: %w", err)
-	default:
-		return unixMilli(intro.IssuedAt) > ts, nil
+	ts, known, err := introductionTime(ctx, tx, intro.DeviceID())
+	if err != nil || !known {
+		return !known, err
 	}
+	return unixMilli(intro.IssuedAt) > ts, nil
 }
 
 // introductionCount returns the number of stored introduction records.
@@ -416,11 +426,23 @@ func introductionCount(ctx context.Context, tx *sql.Tx) (int, error) {
 	return count, nil
 }
 
-// checkIntroductionDenyList rejects a subject that is on the deny-list.
+// checkIntroductionDenyList rejects a subject whose revocation is not
+// superseded by a newer introduction, or a subject revoked locally without a
+// revocation record.
 func checkIntroductionDenyList(ctx context.Context, tx *sql.Tx, intro Introduction) error {
+	revTs, hasRev, err := revocationTime(ctx, tx, intro.DeviceID())
+	if err != nil {
+		return err
+	}
+	if hasRev {
+		if unixMilli(intro.IssuedAt) <= revTs {
+			return fmt.Errorf("%w: subject %s is revoked", ErrPeerRevoked, intro.DeviceID())
+		}
+		return nil
+	}
 	const query = "SELECT 1 FROM peers WHERE revoked = 1 AND (device_id = ? OR ed25519_pub = ?)"
 	var found int
-	err := tx.QueryRowContext(ctx, query, intro.DeviceID().Bytes(), intro.Subject.Ed25519).Scan(&found)
+	err = tx.QueryRowContext(ctx, query, intro.DeviceID().Bytes(), intro.Subject.Ed25519).Scan(&found)
 	switch {
 	case err == nil:
 		return fmt.Errorf("%w: subject %s is revoked", ErrPeerRevoked, intro.DeviceID())
@@ -430,15 +452,31 @@ func checkIntroductionDenyList(ctx context.Context, tx *sql.Tx, intro Introducti
 	return nil
 }
 
-// addIntroducedPeer adds the subject of the record as a peer. A known device
-// keeps its record: an introduction never changes the role or the issuer of a
-// paired device.
+// addIntroducedPeer adds the subject of the record as a peer or restores a
+// revoked peer when a newer introduction supersedes its revocation. An active
+// device keeps its record.
 func addIntroducedPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, intro Introduction, added *bool) error {
+	peer := Peer{
+		Public:       intro.Subject,
+		Name:         intro.SubjectName,
+		Platform:     intro.Platform,
+		Role:         model.RolePersonal,
+		IntroducedBy: intro.Issuer,
+	}
 	stored, err := readPeer(ctx, tx, sealer, peerByIDQuery, intro.DeviceID().Bytes())
 	switch {
 	case err == nil:
 		if stored.Revoked {
-			return ErrPeerRevoked
+			peer.AddedAt = intro.IssuedAt
+			peer.LastSeenAt = intro.IssuedAt
+			if err := peer.Validate(); err != nil {
+				return err
+			}
+			if err := restorePeerRow(ctx, tx, sealer, peer); err != nil {
+				return err
+			}
+			*added = true
+			return nil
 		}
 		if stored.Role != model.RolePersonal {
 			return fmt.Errorf("%w: subject %s has role %s", ErrInvalidPeer, intro.DeviceID(), stored.Role)
@@ -449,13 +487,6 @@ func addIntroducedPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, in
 		return err
 	}
 
-	peer := Peer{
-		Public:       intro.Subject,
-		Name:         intro.SubjectName,
-		Platform:     intro.Platform,
-		Role:         model.RolePersonal,
-		IntroducedBy: intro.Issuer,
-	}
 	if err := peer.Validate(); err != nil {
 		return err
 	}

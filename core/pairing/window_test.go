@@ -337,9 +337,9 @@ func TestWindowRepairWithAnotherRole(t *testing.T) {
 	assertPeer(t, bob.trust, alice, model.RolePersonal)
 }
 
-// TestWindowRevokedResponderRefuses checks that a device the responder revoked
-// learns that the pair was refused instead of losing the stream.
-func TestWindowRevokedResponderRefuses(t *testing.T) {
+// TestWindowRepairsRevokedDevices checks that devices that previously revoked
+// each other can pair again explicitly, even with another role.
+func TestWindowRepairsRevokedDevices(t *testing.T) {
 	network, bus := testNetwork(t)
 	alice := newNode(t, network, bus, 1, 41000)
 	bob := newNode(t, network, bus, 2, 42000)
@@ -347,22 +347,38 @@ func TestWindowRevokedResponderRefuses(t *testing.T) {
 	pairOnce(t, alice, bob)
 	closeWindows(t, alice, bob)
 	if err := alice.trust.MarkRevoked(context.Background(), bob.deviceID()); err != nil {
-		t.Fatalf("revoke the device: %v", err)
+		t.Fatalf("revoke bob on alice: %v", err)
+	}
+	if err := bob.trust.MarkRevoked(context.Background(), alice.deviceID()); err != nil {
+		t.Fatalf("revoke alice on bob: %v", err)
 	}
 
-	alice.open(t, ports.SystemClock, model.RolePersonal)
-	bob.open(t, ports.SystemClock, model.RolePersonal)
+	alice.open(t, ports.SystemClock, model.RoleFriends)
+	bob.open(t, ports.SystemClock, model.RoleFriends)
 	addr := alice.window.Addr().String()
 	waitCandidate(t, bob.window, addr)
 
 	pairing := dial(bob.window, addr)
-	if err := <-pairing; !errors.Is(err, ErrRejected) {
-		t.Fatalf("pairing error = %v, want %v", err, ErrRejected)
+	reqBob := waitEvent(t, bob.window, EventRequest)
+	reqAlice := waitEvent(t, alice.window, EventRequest)
+	if reqBob.SAS.String() != reqAlice.SAS.String() {
+		t.Fatalf("SAS mismatch: %q and %q", reqBob.SAS, reqAlice.SAS)
 	}
-	failure := waitEvent(t, alice.window, EventFailed)
-	if !errors.Is(failure.Err, ErrPeerRevoked) {
-		t.Errorf("failure error = %v, want %v", failure.Err, ErrPeerRevoked)
+	ctx := context.Background()
+	if err := bob.window.Confirm(ctx, alice.deviceID()); err != nil {
+		t.Fatalf("confirm on bob: %v", err)
 	}
+	if err := alice.window.Confirm(ctx, bob.deviceID()); err != nil {
+		t.Fatalf("confirm on alice: %v", err)
+	}
+	waitEvent(t, bob.window, EventPaired)
+	waitEvent(t, alice.window, EventPaired)
+	if err := <-pairing; err != nil {
+		t.Fatalf("re-pairing error = %v", err)
+	}
+
+	assertPeer(t, alice.trust, bob, model.RoleFriends)
+	assertPeer(t, bob.trust, alice, model.RoleFriends)
 }
 
 // TestWindowDialAndConfirmErrors checks the errors of an unknown request and of
