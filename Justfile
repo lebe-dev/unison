@@ -202,6 +202,11 @@ test-blob-large:
 test-share-large:
     go test -tags sharelarge -timeout 30m ./core/share/
 
+# Run the Bluetooth spike harness and write bin/btspike-results.json.
+btspike:
+    mkdir -p bin
+    BTSPIKE_RESULT="{{justfile_directory()}}/bin/btspike-results.json" go test -count=1 -v -tags btspike ./core/bluetooth ./internal/btspike
+
 # Build the binaries of the end-to-end scenarios.
 e2e-build: lint-go build-unisond-host
     go build -trimpath -ldflags "{{debug_ldflags}}" -o bin/unison ./cmd/unison
