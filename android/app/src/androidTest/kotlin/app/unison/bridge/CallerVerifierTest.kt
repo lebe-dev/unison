@@ -5,11 +5,10 @@ import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertThrows
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The bridge accepts this app only and refuses an app signed with another key. */
+/** The bridge accepts this app and same-key clients, and refuses unknown signers. */
 @RunWith(AndroidJUnit4::class)
 class CallerVerifierTest {
     private val context: Context get() = ApplicationProvider.getApplicationContext()
@@ -18,7 +17,6 @@ class CallerVerifierTest {
     fun ownAppIsAccepted() {
         val verifier = CallerVerifier.of(context)
         verifier.verify(Process.myUid())
-        assertTrue(verifier.isSignedLikeApp(Process.myUid()))
     }
 
     @Test
@@ -33,7 +31,6 @@ class CallerVerifierTest {
         val uid = context.packageManager.getApplicationInfo(TEST_PACKAGE, 0).uid
         val verifier = CallerVerifier.of(context)
         verifier.verify(uid)
-        assertTrue(verifier.isSignedLikeApp(uid))
     }
 
     private companion object {

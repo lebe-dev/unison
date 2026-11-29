@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -13,16 +14,13 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
-    <permission
-        android:name="app.unison.permission.BRIDGE"
-        android:protectionLevel="signature" />
-
     <uses-feature
         android:name="android.hardware.camera"
         android:required="false" />
 
-    <!-- A received file notification opens the system list of downloads. -->
     <queries>
+        <package android:name="ru.tinyops.android.vboard" />
+        <!-- A received file notification opens the system list of downloads. -->
         <intent>
             <action android:name="android.intent.action.VIEW_DOWNLOADS" />
         </intent>
@@ -103,10 +101,11 @@
             android:foregroundServiceType="connectedDevice"
             android:stopWithTask="false" />
 
+        <!-- CallerVerifier checks the calling UID and signing certificate on every AIDL call. -->
         <service
             android:name=".service.BridgeService"
             android:exported="true"
-            android:permission="app.unison.permission.BRIDGE">
+            tools:ignore="ExportedService">
             <intent-filter>
                 <action android:name="app.unison.bridge.BIND" />
                 <category android:name="android.intent.category.DEFAULT" />

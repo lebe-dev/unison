@@ -667,8 +667,9 @@ The AIDL contract between the app and the keyboard lives in the `android/bridge-
 `IUnisonBridge`, the oneway `IPublishCallback` and the oneway `IUnisonBridgeListener` of the
 `app.unison.bridge` package. The interfaces are frozen, so new methods are only appended at the end,
 and a caller reads `protocolVersion()` before it uses methods it does not know. `BridgeContract`
-holds the package, the bind action, the service class, the signature permission, the protocol
-version, the MIME check and the publish result codes; the bridge reports the outcome of a publish
+holds the package, the bind action, the service class, the protocol version, the MIME check and the
+publish result codes. The signature permission constant is legacy; the bridge authorizes each call
+by the caller's package and certificate, and reports the outcome of a publish
 through `IPublishCallback`.
 `just bridge-publish` publishes the module as `app.unison:bridge-aidl:<version>` to
 `~/.m2/repository` and to `android/build/maven`, which the keyboard repository adds as a Maven

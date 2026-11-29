@@ -220,7 +220,7 @@ never pairs on its own: the app asks once more and names the role the other devi
 
 ## Keyboard bridge
 
-The app serves an AIDL interface to keyboard apps that are signed with the same key. The contract
+The app serves an AIDL interface to trusted keyboard apps. The contract
 lives in `android/bridge-aidl` and is frozen: new methods are only appended, and a caller reads
 `protocolVersion()` before it uses methods it does not know.
 
@@ -229,11 +229,12 @@ lives in `android/bridge-aidl` and is frozen: new methods are only appended, and
 | Package | `app.unison` |
 | Bind action | `app.unison.bridge.BIND` |
 | Service | `app.unison.service.BridgeService` |
-| Permission | `app.unison.permission.BRIDGE` (signature) |
+| Authorization | Calling UID and signer checked on every AIDL call |
 | Protocol version | 2 |
 
-The service checks on every call that the caller is this app or a package signed with one of its
-certificates. Text and HTML travel as parcels; a binary is passed as a pipe, up to 16 MiB. A publish
+The caller must be Unison itself, a package signed with its key, or a package whose name and
+SHA-256 signing certificate match the allowlist (which includes release V-Board). Text and HTML
+travel as parcels; a binary is passed as a pipe, up to 16 MiB. A publish
 reports its outcome through `IPublishCallback`, and a registered listener receives incoming items and
 the pause state.
 

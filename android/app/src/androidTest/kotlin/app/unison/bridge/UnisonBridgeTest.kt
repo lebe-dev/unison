@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.unison.clipboard.ClipboardDraft
 import app.unison.core.CoreException
 import app.unison.core.coreEvents
+import app.unison.service.UnisonSettings
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,14 +205,17 @@ class UnisonBridgeTest {
         val results = LinkedBlockingQueue<PublishResult>()
         val callback = callback(results)
 
-        bridge.publishTextWithResult(payload(text = "hello"), callback)
+        val draft = ClipboardDraft("hello", "<b>hello</b>")
+        bridge.publishTextWithResult(payload(text = draft.text, html = draft.html), callback)
         val accepted = awaitResult(results)
         assertEquals(BridgeContract.PUBLISH_ACCEPTED, accepted.code)
         assertEquals(MIME_TEXT_PLAIN, accepted.mime)
+        assertEquals(draft.contentHash(), UnisonSettings.lastClipHash(context))
 
         core.outcome = SubmitOutcome.PAUSED
-        bridge.publishTextWithResult(payload(text = "hello"), callback)
+        bridge.publishTextWithResult(payload(text = "not accepted"), callback)
         assertEquals(BridgeContract.PUBLISH_PAUSED, awaitResult(results).code)
+        assertEquals(draft.contentHash(), UnisonSettings.lastClipHash(context))
 
         core.outcome = SubmitOutcome.FAILED
         bridge.publishTextWithResult(payload(text = "hello"), callback)
