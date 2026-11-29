@@ -26,8 +26,8 @@ const STAGING_BASE: &str = "/tmp";
 /// STAGING_ATTEMPTS bounds the tries for an unused staging name.
 const STAGING_ATTEMPTS: u32 = 8;
 
-/// WAIT_AFTER_RESTART is how long the app waits for the restarted daemon.
-const WAIT_AFTER_RESTART: Duration = Duration::from_secs(10);
+/// SERVICE_TIMEOUT bounds a reload and restart of the user unit.
+const SERVICE_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// STOP_WAIT is how long the app waits for a stopped daemon without systemd.
 const STOP_WAIT: Duration = Duration::from_secs(5);
@@ -99,7 +99,7 @@ pub async fn install(
     app: &AppHandle,
     artifact_path: &Path,
     expected_version: &str,
-    endpoint: Option<&str>,
+    _endpoint: Option<&str>,
     on_phase: &(dyn Fn(InstallPhase) + Send + Sync),
 ) -> Result<(), String> {
     can_self_update()?;
@@ -120,7 +120,7 @@ pub async fn install(
     cleanup_download(artifact_path);
 
     on_phase(InstallPhase::RestartingServices);
-    restart_daemon(endpoint).await;
+    restart_daemon().await;
 
     on_phase(InstallPhase::Relaunching);
     relaunch(&current_exe)?;
@@ -408,57 +408,40 @@ fn error_summary(stderr: &str) -> String {
 /// restart_daemon reloads and restarts the user unit of the daemon. A session
 /// without a user manager gets the daemon of the app stopped instead, and the
 /// relaunched app starts the new binary.
-async fn restart_daemon(endpoint: Option<&str>) {
-    let endpoint = endpoint
-        .map(str::to_string)
-        .or_else(|| crate::daemon::resolve_endpoint().ok());
-
-    let restarted = tokio::task::spawn_blocking(systemctl_restart).await;
-    let failure = match restarted {
-        Ok(Ok(())) => None,
-        Ok(Err(err)) => Some(err),
-        Err(err) => Some(format!("the restart of the daemon did not finish: {err}")),
-    };
-
-    if let Some(err) = failure {
-        crate::journal::record(
-            "WARN",
-            &format!("cannot restart the daemon through systemd: {err}"),
-        );
-        crate::daemon::stop_started();
-        if let Some(endpoint) = endpoint.as_deref() {
-            crate::daemon::wait_stopped(endpoint, STOP_WAIT).await;
-        }
-        return;
+async fn restart_daemon() {
+    // A fallback instance can still own the store even after its socket closed.
+    if !crate::daemon::stop_started_for_update(STOP_WAIT).await {
+        crate::journal::record("WARN", "the old daemon did not exit after the update");
     }
 
-    let Some(endpoint) = endpoint.as_deref() else {
-        return;
+    let restarted = tokio::time::timeout(SERVICE_TIMEOUT, systemctl_restart()).await;
+    let error = match restarted {
+        Ok(Ok(())) => return,
+        Ok(Err(err)) => err,
+        Err(_) => "the service restart timed out".to_string(),
     };
-    let started =
-        tokio::time::timeout(WAIT_AFTER_RESTART, crate::daemon::ensure_running(endpoint)).await;
-    if !matches!(started, Ok(Ok(()))) {
-        crate::journal::record(
-            "WARN",
-            &format!("the daemon did not answer on {endpoint} after the update"),
-        );
-    }
+    crate::journal::record(
+        "WARN",
+        &format!("cannot restart the daemon through systemd: {error}"),
+    );
 }
 
 /// systemctl_restart asks the user manager of the session to load the unit of
 /// the new package and restart the daemon.
-fn systemctl_restart() -> Result<(), String> {
-    systemctl_user(&["daemon-reload"])?;
-    systemctl_user(&["restart", crate::agent::UNIT])
+async fn systemctl_restart() -> Result<(), String> {
+    systemctl_user(&["daemon-reload"]).await?;
+    systemctl_user(&["try-restart", crate::agent::UNIT]).await
 }
 
 /// systemctl_user runs one command of the user manager of the session.
-fn systemctl_user(args: &[&str]) -> Result<(), String> {
-    let output = Command::new("systemctl")
+async fn systemctl_user(args: &[&str]) -> Result<(), String> {
+    let output = tokio::process::Command::new("systemctl")
+        .kill_on_drop(true)
         .arg("--user")
         .args(args)
         .stdin(Stdio::null())
         .output()
+        .await
         .map_err(|err| format!("cannot run systemctl: {err}"))?;
     if output.status.success() {
         return Ok(());

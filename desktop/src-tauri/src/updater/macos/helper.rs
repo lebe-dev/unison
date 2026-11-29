@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-use super::bundle::main_executable;
-use super::{create_private, details, sibling};
+use super::bundle::{copy_bundle, main_executable};
+use super::{BUNDLE_NAME, create_private, details, sibling};
 
 /// System utilities used to register and relaunch the updated bundle.
 const OPEN: &str = "/usr/bin/open";
@@ -74,16 +74,18 @@ pub(super) fn spawn(request: &ApplyRequest) -> Result<(), String> {
     Ok(())
 }
 
-/// spawn_in copies the running binary into the cleanup directory and launches
-/// it in a new session.
+/// prepare_helper keeps the executable inside its signed bundle. macOS can
+/// kill the executable before main when it is copied without its Info.plist.
+fn prepare_helper(request: &ApplyRequest) -> Result<PathBuf, String> {
+    let bundle = request.cleanup_dir.join(BUNDLE_NAME);
+    copy_bundle(&request.target, &bundle)
+        .map_err(|err| format!("cannot copy the update helper bundle: {err}"))?;
+    Ok(bundle.join(main_executable(&bundle)?))
+}
+
+/// spawn_in launches a copy of the installed app in a new session.
 fn spawn_in(request: &ApplyRequest) -> Result<(), String> {
-    let helper = request.cleanup_dir.join("unison-updater");
-    let executable =
-        std::env::current_exe().map_err(|err| format!("cannot find the running app: {err}"))?;
-    fs::copy(&executable, &helper)
-        .map_err(|err| format!("cannot copy the update helper: {err}"))?;
-    fs::set_permissions(&helper, fs::Permissions::from_mode(0o700))
-        .map_err(|err| format!("cannot make the update helper executable: {err}"))?;
+    let helper = prepare_helper(request)?;
     let mut command = Command::new(&helper);
     command
         .args(request.to_args())
@@ -155,7 +157,7 @@ fn apply(request: &ApplyRequest) -> i32 {
     }
     if let Err(err) = swap(&request.target, &request.staged) {
         log_step(&log, "ERROR", &err);
-        relaunch(&log, &request.target);
+        let _ = relaunch(&log, &request.target);
         return 1;
     }
     register(&log, &request.target);
@@ -164,7 +166,9 @@ fn apply(request: &ApplyRequest) -> i32 {
     {
         log_step(&log, "WARN", &err);
     }
-    relaunch(&log, &request.target);
+    if !relaunch(&log, &request.target) {
+        return 1;
+    }
     if let Err(err) = fs::remove_dir_all(&request.cleanup_dir) {
         log_step(
             &log,
@@ -254,17 +258,23 @@ fn register_login_item(bundle: &Path) -> Result<(), String> {
 }
 
 /// relaunch opens the bundle again.
-fn relaunch(log: &Path, bundle: &Path) {
+fn relaunch(log: &Path, bundle: &Path) -> bool {
     let result = Command::new(OPEN)
         .arg("-n")
         .arg(bundle)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status();
-    if let Err(err) = result {
-        log_step(log, "ERROR", &format!("cannot start the app again: {err}"));
-    }
+        .output();
+    let reason = match result {
+        Ok(output) if output.status.success() => return true,
+        Ok(output) => details(&output),
+        Err(err) => err.to_string(),
+    };
+    log_step(
+        log,
+        "ERROR",
+        &format!("cannot start the app again: {reason}"),
+    );
+    false
 }
 
 /// log_step appends a line to the log of the helper and to the application log.
@@ -368,6 +378,45 @@ mod tests {
     }
 
     #[test]
+    fn the_helper_runs_inside_a_copy_of_the_installed_bundle() {
+        let dir = TempDir::new();
+        let target = dir.join("Unison.app");
+        let executable = target.join("Contents/MacOS/unison-desktop");
+        fs::create_dir_all(executable.parent().unwrap()).unwrap();
+        fs::write(&executable, b"helper binary").unwrap();
+        fs::write(
+            target.join("Contents/Info.plist"),
+            r#"<?xml version="1.0"?><plist version="1.0"><dict>
+             <key>CFBundleExecutable</key><string>unison-desktop</string></dict></plist>"#,
+        )
+        .unwrap();
+        let request = ApplyRequest {
+            parent_pid: 1234,
+            target,
+            staged: dir.join("staged"),
+            re_register_login_item: false,
+            cleanup_dir: dir.join("apply"),
+        };
+        create_private(&request.cleanup_dir).unwrap();
+
+        let helper = prepare_helper(&request).unwrap();
+
+        assert_eq!(
+            helper,
+            request
+                .cleanup_dir
+                .join("Unison.app/Contents/MacOS/unison-desktop")
+        );
+        assert_eq!(fs::read(helper).unwrap(), b"helper binary");
+        assert!(
+            request
+                .cleanup_dir
+                .join("Unison.app/Contents/Info.plist")
+                .is_file()
+        );
+    }
+
+    #[test]
     fn the_swap_replaces_the_bundle() {
         let dir = TempDir::new();
         let target = dir.join("Unison.app");
@@ -404,6 +453,15 @@ mod tests {
             b"0.2.0"
         );
         assert!(!sibling(&target, "bak").exists(), "the backup stayed");
+    }
+
+    #[test]
+    fn a_failed_relaunch_is_logged() {
+        let dir = TempDir::new();
+        let log = dir.join("apply.log");
+        assert!(!relaunch(&log, &dir.join("does-not-exist.app")));
+        let output = fs::read_to_string(log).expect("read the updater log");
+        assert!(output.contains("ERROR cannot start the app again:"));
     }
 
     #[test]

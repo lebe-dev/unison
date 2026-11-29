@@ -2,7 +2,7 @@
 //!
 //! The verified disk image is mounted, the bundle inside it is checked and
 //! copied next to the installed app. A running bundle cannot replace itself, so
-//! the swap happens in a detached copy of this binary: it waits for the app to
+//! the swap happens in a detached copy of the signed bundle: it waits for the app to
 //! exit, renames the bundles, refreshes the registration of Launch Services,
 //! registers the login item again and opens the updated app.
 
@@ -139,17 +139,16 @@ async fn stop_daemon(
             .map_err(|err| format!("cannot stop the login item of the daemon: {err}"))?;
     }
     crate::daemon::stop_started();
-    let Some(endpoint) = endpoint else {
-        return Ok(());
-    };
-    crate::daemon::wait_stopped(endpoint, DAEMON_STOP_TIMEOUT).await;
-    if !answers(endpoint).await {
-        return Ok(());
+    if let Some(endpoint) = endpoint {
+        crate::daemon::wait_stopped(endpoint, DAEMON_STOP_TIMEOUT).await;
     }
-    terminate(&target.join(DAEMON_EXECUTABLE));
-    crate::daemon::wait_stopped(endpoint, DAEMON_KILL_TIMEOUT).await;
-    if answers(endpoint).await {
-        return Err("the daemon is still running, so the app cannot be replaced".to_string());
+    stop_bundle_daemon(&target.join(DAEMON_EXECUTABLE)).await?;
+    if let Some(endpoint) = endpoint
+        && answers(endpoint).await
+    {
+        return Err(
+            "the daemon endpoint is still in use, so the app cannot be replaced".to_string(),
+        );
     }
     Ok(())
 }
@@ -162,30 +161,59 @@ async fn answers(endpoint: &str) -> bool {
     )
 }
 
-/// terminate asks the daemon of the old bundle to exit. A daemon that another
-/// copy of the app started is left alone.
-fn terminate(daemon: &Path) {
-    let Ok(output) = Command::new(PS)
-        .args(["-axo", "pid=,comm="])
-        .stdin(Stdio::null())
-        .output()
-    else {
-        return;
-    };
+/// The endpoint can close before unisond has finished shutting down.
+/// Wait for the actual process from this bundle, including when no endpoint is known.
+async fn stop_bundle_daemon(daemon: &Path) -> Result<(), String> {
     let canonical = fs::canonicalize(daemon).unwrap_or_else(|_| daemon.to_path_buf());
-    let list = String::from_utf8_lossy(&output.stdout);
-    for pid in daemon_pids(&list, daemon, &canonical) {
-        // SAFETY: the signal asks a process of this user to exit.
+    let pids = || -> Result<Vec<u32>, String> {
+        let output = Command::new(PS)
+            .args(["-axo", "uid=,pid=,comm="])
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|err| format!("cannot inspect the daemon process: {err}"))?;
+        if !output.status.success() {
+            return Err(format!(
+                "cannot inspect the daemon process: {}",
+                details(&output)
+            ));
+        }
+        // SAFETY: geteuid takes no arguments and does not modify any state.
+        let uid = unsafe { libc::geteuid() };
+        Ok(daemon_pids(
+            &String::from_utf8_lossy(&output.stdout),
+            uid,
+            daemon,
+            &canonical,
+        ))
+    };
+    let running = pids()?;
+    if running.is_empty() {
+        return Ok(());
+    }
+    for pid in running {
+        // SAFETY: only processes of the current user and the installed bundle are selected.
         let _ = unsafe { libc::kill(pid as libc::pid_t, libc::SIGTERM) };
     }
+    let deadline = tokio::time::Instant::now() + DAEMON_KILL_TIMEOUT;
+    while !pids()?.is_empty() {
+        if tokio::time::Instant::now() >= deadline {
+            return Err("the daemon is still running, so the app cannot be replaced".to_string());
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    Ok(())
 }
 
 /// daemon_pids returns the processes that run the given executable.
-fn daemon_pids(list: &str, daemon: &Path, canonical: &Path) -> Vec<u32> {
+fn daemon_pids(list: &str, uid: u32, daemon: &Path, canonical: &Path) -> Vec<u32> {
     list.lines()
         .filter_map(|line| {
-            let (pid, command) = line.trim_start().split_once(char::is_whitespace)?;
-            let pid: u32 = pid.parse().ok()?;
+            let (owner, rest) = line.trim_start().split_once(char::is_whitespace)?;
+            if owner.parse::<u32>().ok()? != uid {
+                return None;
+            }
+            let (pid, command) = rest.trim_start().split_once(char::is_whitespace)?;
+            let pid: u32 = pid.parse().ok().filter(|pid| *pid > 0)?;
             let command = Path::new(command.trim_end());
             (command == daemon || command == canonical).then_some(pid)
         })
@@ -263,9 +291,36 @@ mod tests {
     #[test]
     fn only_the_daemon_of_the_target_bundle_is_terminated() {
         let daemon = Path::new("/Applications/Unison.app/Contents/MacOS/unisond");
-        let list = "  10 /Applications/Unison.app/Contents/MacOS/unisond\n  11 /Users/someone/pro/unison/bin/unisond\n  12 /usr/bin/unisond\n  13 /Applications/Unison.app/Contents/MacOS/unisond\n";
-        assert_eq!(daemon_pids(list, daemon, daemon), [10, 13]);
-        assert!(daemon_pids("  not a line\n", daemon, daemon).is_empty());
+        let list = " 501  10 /Applications/Unison.app/Contents/MacOS/unisond\n 501  11 /Users/someone/pro/unison/bin/unisond\n 501  12 /usr/bin/unisond\n 502  13 /Applications/Unison.app/Contents/MacOS/unisond\n";
+        assert_eq!(daemon_pids(list, 501, daemon, daemon), [10]);
+        assert!(daemon_pids("  not a line\n", 501, daemon, daemon).is_empty());
+    }
+
+    #[test]
+    fn the_bundle_daemon_is_stopped_even_without_an_endpoint() {
+        let dir = crate::testutil::TempDir::new();
+        let daemon = dir.join("old bundle unisond");
+        fs::copy("/bin/sleep", &daemon).expect("copy a process fixture");
+        assert!(
+            Command::new("/usr/bin/codesign")
+                .args(["--force", "--sign", "-"])
+                .arg(&daemon)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+        let mut child = Command::new(&daemon).arg("30").spawn().unwrap();
+        let running = child.try_wait().unwrap().is_none();
+        let result = crate::testutil::block_on(stop_bundle_daemon(&daemon));
+        let status = child.try_wait().unwrap();
+        if status.is_none() {
+            let _ = child.kill();
+            let _ = child.wait();
+        }
+        assert!(running);
+        result.expect("stop the old bundle daemon");
+        assert!(status.is_some(), "the daemon survived the update stop");
     }
 
     #[test]

@@ -173,7 +173,7 @@ mod platform {
 }
 
 #[cfg(windows)]
-pub use platform::{ElevateError, OwnedHandle, run_elevated, run_system_tool, wide};
+pub use platform::{ElevateError, OwnedHandle, run_elevated, run_system_tool, system32, wide};
 
 #[cfg(test)]
 mod tests {

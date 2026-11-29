@@ -356,14 +356,14 @@ async fn wait_child(
 
 /// wait_stopped waits until nothing answers on the endpoint any more, which is
 /// how the app notices that the system stopped the login item.
-pub async fn wait_stopped(endpoint: &str, limit: Duration) {
-    let deadline = Instant::now() + limit;
-    while Instant::now() < deadline {
-        if !probe(endpoint).await {
-            return;
+pub async fn wait_stopped(endpoint: &str, limit: Duration) -> bool {
+    tokio::time::timeout(limit, async {
+        while probe(endpoint).await {
+            tokio::time::sleep(START_INTERVAL).await;
         }
-        tokio::time::sleep(START_INTERVAL).await;
-    }
+    })
+    .await
+    .is_ok()
 }
 
 /// probe reports whether a process answers on the endpoint.
@@ -418,15 +418,31 @@ fn binary_from(
 /// stop_started stops the daemon the app started, so the login item can run its
 /// own. It reports whether that daemon was running.
 pub fn stop_started() -> bool {
-    let pid = lock(&STARTED).take();
-    let Some(pid) = pid else {
-        return false;
-    };
+    signal_started().is_some()
+}
+
+fn signal_started() -> Option<u32> {
+    let pid = lock(&STARTED).take()?;
     // SIGTERM closes the store and the endpoint of the daemon.
     let _ = Command::new("/bin/kill")
         .args(["-TERM", &pid.to_string()])
         .status();
-    true
+    Some(pid)
+}
+
+/// A stopped socket does not mean that the child has released the store yet.
+#[cfg(target_os = "linux")]
+pub async fn stop_started_for_update(limit: Duration) -> bool {
+    let Some(pid) = signal_started() else {
+        return true;
+    };
+    tokio::time::timeout(limit, async {
+        while exit_of(pid).is_none() {
+            tokio::time::sleep(START_INTERVAL).await;
+        }
+    })
+    .await
+    .is_ok()
 }
 
 /// start runs the daemon next to the app and returns its process id. The
@@ -738,7 +754,10 @@ mod tests {
         let dir = TempDir::new();
         let path = dir.join("unisond.sock");
         let started = Instant::now();
-        block_on(wait_stopped(path.to_str().unwrap(), Duration::from_secs(5)));
+        assert!(block_on(wait_stopped(
+            path.to_str().unwrap(),
+            Duration::from_secs(5)
+        )));
         assert!(started.elapsed() < Duration::from_secs(1));
     }
 
@@ -755,7 +774,7 @@ mod tests {
                 drop(listener);
                 let _ = std::fs::remove_file(socket);
             });
-            wait_stopped(path.to_str().unwrap(), Duration::from_secs(5)).await;
+            assert!(wait_stopped(path.to_str().unwrap(), Duration::from_secs(5)).await);
         });
         let elapsed = started.elapsed();
         assert!(
@@ -770,10 +789,10 @@ mod tests {
         let path = dir.join("unisond.sock");
         let _listener = bind_socket(&path);
         let started = Instant::now();
-        block_on(wait_stopped(
+        assert!(!block_on(wait_stopped(
             path.to_str().unwrap(),
             Duration::from_millis(300),
-        ));
+        )));
         assert!(started.elapsed() < Duration::from_secs(2));
     }
 
@@ -973,6 +992,17 @@ mod tests {
         });
         assert_eq!(result.0, Ok(()));
         assert!(stop_started());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn update_waits_for_the_fallback_daemon_process_even_without_a_socket() {
+        let _globals = globals();
+        let dir = TempDir::new();
+        let binary = script(&dir, "unisond", "exec sleep 30");
+        let pid = start(&binary).expect("start the fallback daemon");
+        assert!(block_on(stop_started_for_update(Duration::from_secs(3))));
+        assert!(exit_of(pid).is_some(), "the old daemon was not reaped");
     }
 
     #[test]

@@ -136,7 +136,7 @@ mod runtime {
 
     use super::{Options, nsis_parameters, options_from, requested};
     use crate::updater::InstallPhase;
-    use crate::winutil::{ElevateError, OwnedHandle, run_elevated, run_system_tool};
+    use crate::winutil::{ElevateError, OwnedHandle, run_elevated, system32};
 
     /// APP is the window binary inside the installation directory.
     const APP: &str = "Unison.exe";
@@ -149,8 +149,9 @@ mod runtime {
     const PARENT_WAIT_MS: u32 = 10_000;
     /// STOP_WAIT is how long the app waits for the daemon to close its endpoint.
     const STOP_WAIT: Duration = Duration::from_secs(5);
-    /// KILL_WAIT is the pause after a forced end of the daemon.
-    const KILL_WAIT: Duration = Duration::from_secs(1);
+    /// KILL_WAIT bounds waiting for the endpoint after a forced stop.
+    const KILL_WAIT: Duration = Duration::from_secs(3);
+    const TASKKILL_TIMEOUT: Duration = Duration::from_secs(5);
     /// CLEAN_WAIT is the pause when the endpoint of the daemon is unknown.
     const CLEAN_WAIT: Duration = Duration::from_secs(3);
 
@@ -180,12 +181,8 @@ mod runtime {
         endpoint: Option<&str>,
         on_phase: &(dyn Fn(InstallPhase) + Send + Sync),
     ) -> Result<(), String> {
-        on_phase(InstallPhase::StoppingDaemon);
         let was_autostart_enabled =
             crate::agent::status() == crate::agent::LoginItemStatus::Enabled;
-        stop_daemon(endpoint).await;
-
-        on_phase(InstallPhase::ApplyingUpdate);
         let exe = std::env::current_exe().map_err(|err| format!("cannot find the app: {err}"))?;
         let install_dir = exe
             .parent()
@@ -194,6 +191,12 @@ mod runtime {
             .parent()
             .ok_or_else(|| "the installer has no staging directory".to_string())?;
         let helper = prepare_helper(app, &exe)?;
+        let endpoint = endpoint
+            .map(str::to_string)
+            .or_else(|| crate::daemon::resolve_endpoint().ok());
+        on_phase(InstallPhase::StoppingDaemon);
+        stop_daemon(endpoint.as_deref()).await?;
+        on_phase(InstallPhase::ApplyingUpdate);
 
         let options = Options {
             parent_pid: std::process::id(),
@@ -210,14 +213,20 @@ mod runtime {
                 install_dir.display()
             ),
         );
-        Command::new(&helper)
+        let spawned = Command::new(&helper)
             .args(options.to_args())
             .creation_flags(CREATE_NO_WINDOW | DETACHED_PROCESS)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|err| format!("cannot start the updater {}: {err}", helper.display()))?;
+            .map_err(|err| format!("cannot start the updater {}: {err}", helper.display()));
+        if let Err(err) = spawned {
+            if let Some(endpoint) = endpoint.as_deref() {
+                let _ = crate::daemon::ensure_running(endpoint).await;
+            }
+            return Err(err);
+        }
 
         on_phase(InstallPhase::Relaunching);
         app.exit(0);
@@ -243,28 +252,42 @@ mod runtime {
     /// stop_daemon stops the daemon before the installer replaces it. A clean
     /// request lets the daemon close its database first, and a daemon that does not
     /// obey is ended by force.
-    async fn stop_daemon(endpoint: Option<&str>) {
-        let _ = taskkill(false);
-        let endpoint = endpoint
-            .map(str::to_string)
-            .or_else(|| crate::daemon::resolve_endpoint().ok());
-        match &endpoint {
-            Some(endpoint) => crate::daemon::wait_stopped(endpoint, STOP_WAIT).await,
-            None => tokio::time::sleep(CLEAN_WAIT).await,
+    async fn stop_daemon(endpoint: Option<&str>) -> Result<(), String> {
+        let _ = taskkill(false).await;
+        if let Some(endpoint) = endpoint {
+            crate::daemon::wait_stopped(endpoint, STOP_WAIT).await;
+        } else {
+            tokio::time::sleep(CLEAN_WAIT).await;
         }
-        // taskkill reports the daemon that already exited as an error, which is not
-        // a failure of the stop.
-        let _ = taskkill(true);
-        tokio::time::sleep(KILL_WAIT).await;
+        // Even after the pipe closes, a process may still hold the executable.
+        // A nonzero exit status can simply mean the process already exited.
+        taskkill(true).await?;
+        if let Some(endpoint) = endpoint
+            && !crate::daemon::wait_stopped(endpoint, KILL_WAIT).await
+        {
+            return Err("the daemon is still running, so the app cannot be replaced".to_string());
+        }
+        Ok(())
     }
 
-    /// taskkill ends the daemon, with the forced end when the clean stop failed.
-    fn taskkill(force: bool) -> Result<i32, String> {
-        let mut args = vec!["/IM", crate::install::BINARY];
+    /// Bound the OS stop command as well as the wait for the endpoint.
+    async fn taskkill(force: bool) -> Result<(), String> {
+        let mut command = tokio::process::Command::new(system32(TASKKILL));
+        command.args(["/IM", crate::install::BINARY]);
         if force {
-            args.push("/F");
+            command.arg("/F");
         }
-        run_system_tool(TASKKILL, args)
+        command
+            .creation_flags(CREATE_NO_WINDOW)
+            .kill_on_drop(true)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        tokio::time::timeout(TASKKILL_TIMEOUT, command.status())
+            .await
+            .map_err(|_| "stopping the daemon timed out".to_string())?
+            .map(|_| ())
+            .map_err(|err| format!("cannot stop the daemon: {err}"))
     }
 
     /// apply runs the update in the detached helper and returns its exit code.
