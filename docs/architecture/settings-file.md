@@ -28,6 +28,9 @@ document, and the CLI, the desktop app and the Android app show it to the user.
     "strip_tracking": true,
     "sentry_enabled": false,
     "journal_enabled": false,
+    "bluetooth_enabled": true,
+    "bluetooth_prefer_text": true,
+    "bluetooth_max_size_bytes": 65536,
     "history_ttl": { "text": 604800, "image": 259200, "files": 86400 },
     "policy": {
       "relay_max_size_bytes": 1048576,
@@ -54,10 +57,24 @@ document, and the CLI, the desktop app and the Android app show it to the user.
 ```
 
 The `core` part is the settings of the daemon: the confirmation flags, the blob limit, the tracking
-parameters, the error reporting consent, the application log, the history lifetimes and the network
-policy. It is written with the values that are in effect, so a restore reproduces the device. The
-`app` part holds the local settings of a client, one object per platform family, and the daemon
-stores it without interpreting it.
+parameters, the error reporting consent, the application log, the Bluetooth path, the history
+lifetimes and the network policy. It is written with the values that are in effect, so a restore
+reproduces the device. The `app` part holds the local settings of a client, one object per platform
+family, and the daemon stores it without interpreting it.
+
+The Bluetooth keys describe a text-only path, which stays off until the user turns it on:
+
+| Key | Type | Default | Meaning |
+|-----|------|---------|---------|
+| `bluetooth_enabled` | boolean | `false` | the Bluetooth path may be used |
+| `bluetooth_prefer_text` | boolean | `true` | text uses Bluetooth instead of the relay when no local network is available |
+| `bluetooth_max_size_bytes` | bytes | 65536 | the largest text item applied over Bluetooth |
+
+Images and files never travel over Bluetooth, whatever the limit: they stay on the local network or
+the relay, and an explicit transfer that has only the Bluetooth path reports a clear error. Text
+above the limit stays in the history and is not applied automatically. A device that never changed
+these keys keeps the path off, prefers text and applies text up to 64 KiB, and a document written
+before the keys existed imports unchanged.
 
 The `app.desktop.updates` and `app.android.updates` objects carry the same update behavior: whether
 the background checks are on, whether the beta channel is included, and the interval `six_hours`,
