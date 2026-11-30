@@ -597,6 +597,19 @@ class SpikePeripheral(
                 device: BluetoothDevice,
                 status: Int,
             ) {
+                val now = System.nanoTime()
+                val previous = lastCallbackNanos.getAndSet(now)
+                if (previous > 0) {
+                    if (callbackSpacings.size > 4096) {
+                        callbackSpacings.poll()
+                    }
+                    callbackSpacings.add((now - previous) / 1_000_000)
+                }
+                val count = notificationCallbacks.incrementAndGet()
+                if (count <= 10L || count % 500L == 0L) {
+                    Log.i("BtSpike", "onNotificationSent status=$status count=$count")
+                }
+                synchronized(notificationLock) { probeLatch?.countDown() }
                 while (true) {
                     val current = outstandingNotifications.get()
                     if (current <= 0) {
