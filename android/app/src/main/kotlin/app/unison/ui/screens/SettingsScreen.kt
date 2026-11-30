@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unison.R
+import app.unison.bluetooth.BluetoothSettingsState
 import app.unison.ui.ConfirmDialog
 import app.unison.ui.ErrorCard
 import app.unison.ui.GroupItem
@@ -213,6 +214,19 @@ private fun SettingsPageContent(
                 )
             }
         }
+        SettingsPage.BLUETOOTH -> {
+            val bluetooth = panel.bluetooth
+            SettingsCard {
+                BluetoothSection(
+                    state = BluetoothSettingsState.of(state.status?.takeIf { it.hasBluetooth() }?.bluetooth),
+                    permissionAction = bluetooth.permissionAction,
+                    onEnabledChange = bluetooth.onEnabledChange,
+                    onPreferTextChange = bluetooth.onPreferTextChange,
+                    onPermissionAction = bluetooth.onPermissionAction,
+                    onOpenBluetoothSettings = bluetooth.onOpenBluetoothSettings,
+                )
+            }
+        }
         SettingsPage.ABOUT -> {
             if (state.status != null) {
                 SettingsCard {
@@ -263,6 +277,7 @@ private fun SettingsIndex(
             SettingsPage.HISTORY to stringResource(R.string.settings_page_history_summary),
             SettingsPage.NOTIFICATIONS to stringResource(R.string.settings_page_notifications_summary),
             SettingsPage.NETWORK to stringResource(R.string.settings_page_network_summary),
+            SettingsPage.BLUETOOTH to bluetoothSummary(state),
             SettingsPage.UPDATES to updatesSummary(panel.app.updates.state),
             SettingsPage.ABOUT to (
                 state.status?.let { stringResource(R.string.core_version, it.version) }
@@ -415,6 +430,7 @@ internal enum class SettingsPage(
     HISTORY(R.string.settings_page_history, R.drawable.ic_nav_history),
     NOTIFICATIONS(R.string.settings_page_notifications, R.drawable.ic_nav_notifications),
     NETWORK(R.string.settings_page_network, R.drawable.ic_network),
+    BLUETOOTH(R.string.settings_page_bluetooth, R.drawable.ic_bluetooth),
     UPDATES(R.string.settings_page_updates, R.drawable.ic_update),
     ABOUT(R.string.settings_section_about, R.drawable.ic_info),
     JOURNAL(R.string.settings_page_journal, R.drawable.ic_log),
@@ -430,7 +446,21 @@ private val MAIN_PAGES =
         SettingsPage.HISTORY,
         SettingsPage.NOTIFICATIONS,
         SettingsPage.NETWORK,
+        SettingsPage.BLUETOOTH,
     )
+
+/** Summary of the Bluetooth page: the stored state of the path. */
+@Composable
+private fun bluetoothSummary(state: CoreState): String {
+    val bluetooth = BluetoothSettingsState.of(state.status?.takeIf { it.hasBluetooth() }?.bluetooth)
+    return stringResource(
+        when {
+            !bluetooth.supported -> R.string.settings_page_bluetooth_summary_unsupported
+            bluetooth.enabled -> R.string.settings_page_bluetooth_summary_on
+            else -> R.string.settings_page_bluetooth_summary_off
+        },
+    )
+}
 
 /** Tag of the row of the index that opens [page]. */
 internal fun settingsPageTag(page: SettingsPage): String = "settings.page.${page.name.lowercase()}"

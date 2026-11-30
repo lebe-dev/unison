@@ -102,6 +102,7 @@
     <string name="devices_rename_failed">Не удалось переименовать устройство</string>
     <string name="device_path_lan">Локальная сеть</string>
     <string name="device_path_relay">Ретранслятор</string>
+    <string name="device_path_bluetooth">Bluetooth</string>
     <string name="platform_macos">macOS</string>
     <string name="platform_windows">Windows</string>
     <string name="platform_android">Android</string>
@@ -232,9 +233,13 @@
     <string name="settings_page_history">История</string>
     <string name="settings_page_notifications">Уведомления</string>
     <string name="settings_page_network">Сеть и ретранслятор</string>
+    <string name="settings_page_bluetooth">Bluetooth</string>
     <string name="settings_page_history_summary">Сколько хранятся скопированные элементы</string>
     <string name="settings_page_notifications_summary">Что показывать в шторке</string>
     <string name="settings_page_network_summary">Что принимать в каждой сети, сервер ретранслятора</string>
+    <string name="settings_page_bluetooth_summary_on">Включен, текст может идти напрямую</string>
+    <string name="settings_page_bluetooth_summary_off">Не используется</string>
+    <string name="settings_page_bluetooth_summary_unsupported">Устройство не поддерживает</string>
     <string name="settings_page_about_summary">Версия и диагностика</string>
     <string name="settings_page_journal">Журнал приложения</string>
     <string name="settings_page_journal_summary">Записи для поддержки</string>
@@ -356,6 +361,8 @@
     <string name="history_all_devices">Все устройства</string>
     <string name="history_item_detail">%1$s - %2$s</string>
     <string name="history_item_detail_incomplete">%1$s - %2$s - еще не скачано</string>
+    <string name="history_item_detail_path">%1$s - %2$s - %3$s</string>
+    <string name="history_item_detail_path_incomplete">%1$s - %2$s - %3$s - еще не скачано</string>
     <string name="history_copied">Скопировано в буфер обмена</string>
     <string name="history_copy_failed">Не удалось скопировать элемент</string>
     <string name="history_downloaded">Сохранено в Downloads/Unison</string>
@@ -590,7 +597,27 @@
     <string name="onboarding_bullet_network">Устройства должны быть в одной сети, чтобы найти друг друга.</string>
     <string name="onboarding_bullet_background">Unison работает в фоне и запускается снова после перезапуска.</string>
     <string name="onboarding_bullet_notifications">Разрешите уведомления, чтобы Unison мог оставаться включенным.</string>
+    <string name="onboarding_bluetooth">Использовать Bluetooth для устройств рядом</string>
+    <string name="onboarding_bluetooth_hint">Текст может идти напрямую по Bluetooth, когда у устройств нет общей сети. Изображения и файлы по-прежнему идут по локальной сети или через ретранслятор.</string>
     <string name="onboarding_action">Включить</string>
+
+    <string name="settings_section_bluetooth">Bluetooth</string>
+    <string name="settings_bluetooth_enabled">Использовать Bluetooth</string>
+    <string name="settings_bluetooth_hint_on">Текст может идти напрямую на устройства рядом без общей сети.</string>
+    <string name="settings_bluetooth_hint_off">Выключено, текст идет по локальной сети или через ретранслятор.</string>
+    <string name="settings_bluetooth_hint_unsupported">Это устройство не может использовать Bluetooth.</string>
+    <string name="settings_bluetooth_state_on">Включено, устройства рядом доступны по Bluetooth.</string>
+    <string name="settings_bluetooth_state_off">Выключено, путь Bluetooth не используется.</string>
+    <string name="settings_bluetooth_state_permission">Bluetooth ждет нужного разрешения.</string>
+    <string name="settings_bluetooth_state_adapter_off">Bluetooth выключен в системных настройках этого устройства.</string>
+    <string name="settings_bluetooth_unsupported">Это устройство не поддерживает Bluetooth Low Energy, поэтому путь Bluetooth остается выключенным. Буфер обмена продолжает работать по локальной сети и через ретранслятор.</string>
+    <string name="settings_bluetooth_permission_action">Разрешить доступ</string>
+    <string name="settings_bluetooth_permission_settings">Открыть настройки приложения</string>
+    <string name="settings_bluetooth_adapter_action">Открыть настройки Bluetooth</string>
+    <string name="settings_bluetooth_prefer_text">Предпочитать Bluetooth для текста</string>
+    <string name="settings_bluetooth_prefer_text_hint">Текст идет по Bluetooth, когда локальной сети нет. Если выключено, текст остается на ретрансляторе.</string>
+    <string name="settings_bluetooth_text_only">По Bluetooth передается только текст. Изображения и файлы по-прежнему идут по локальной сети или через ретранслятор.</string>
+    <string name="settings_bluetooth_failed">Не удалось изменить настройку Bluetooth</string>
 
     <string name="settings_section_friends">Поиск друзей</string>
     <string name="settings_friends_discovery">Искать друзей рядом</string>

@@ -56,6 +56,23 @@ class DevicesScreenTest {
     }
 
     @Test
+    fun bluetoothPathIsShownNextToTheOtherPaths() {
+        val state =
+            CoreState(
+                loading = false,
+                status =
+                    Local.GetStatusResponse
+                        .newBuilder()
+                        .setDeviceName("Pixel")
+                        .addDevices(device("Phone", Local.Role.ROLE_PERSONAL, Local.Path.PATH_BLUETOOTH, online = true))
+                        .build(),
+            )
+        setContent(state)
+
+        compose.onNodeWithText(summary(R.string.device_path_bluetooth)).assertIsDisplayed()
+    }
+
+    @Test
     fun emptyListsAreExplained() {
         val state =
             CoreState(

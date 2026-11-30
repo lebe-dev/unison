@@ -1,6 +1,7 @@
 package app.unison.ui.screens
 
 import android.net.Uri
+import app.unison.bluetooth.BluetoothPermissionAction
 import app.unison.clipboard.PauseRequest
 import app.unison.history.HistoryTtl
 import app.unison.policy.PolicyConfig
@@ -47,6 +48,15 @@ data class HistorySettingsPanel(
     val onTtlReset: () -> Unit = {},
 )
 
+/** State and callbacks for the Bluetooth settings page. */
+data class BluetoothSettingsPanel(
+    val permissionAction: BluetoothPermissionAction = BluetoothPermissionAction.NONE,
+    val onEnabledChange: (Boolean) -> Unit = {},
+    val onPreferTextChange: (Boolean) -> Unit = {},
+    val onPermissionAction: () -> Unit = {},
+    val onOpenBluetoothSettings: () -> Unit = {},
+)
+
 /** State and callbacks for the Network settings page. */
 data class NetworkSettingsPanel(
     val policy: PolicyConfig,
@@ -84,6 +94,7 @@ data class SettingsPanel(
     val files: FilesSettingsPanel,
     val history: HistorySettingsPanel,
     val network: NetworkSettingsPanel,
+    val bluetooth: BluetoothSettingsPanel = BluetoothSettingsPanel(),
     val app: AppSettingsPanel,
     val navigation: NavigationSettingsPanel,
     val onRefresh: () -> Unit = {},

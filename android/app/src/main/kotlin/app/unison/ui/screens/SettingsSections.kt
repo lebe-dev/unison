@@ -6,7 +6,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -30,6 +32,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.unison.R
+import app.unison.bluetooth.BluetoothPathState
+import app.unison.bluetooth.BluetoothPermissionAction
+import app.unison.bluetooth.BluetoothSettingsState
 import app.unison.clipboard.PauseOption
 import app.unison.clipboard.PauseRequest
 import app.unison.service.OperatingMode
@@ -477,6 +482,7 @@ internal fun SettingsSwitch(
     checked: Boolean,
     tag: String,
     onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
 ) {
     Row(
         modifier =
@@ -495,11 +501,122 @@ internal fun SettingsSwitch(
         }
         Switch(
             checked = checked,
+            enabled = enabled,
             onCheckedChange = onChange,
             modifier = Modifier.testTag(tag),
         )
     }
 }
+
+/**
+ * Bluetooth path of the clipboard text. The switch, the text preference and the
+ * state come from the core; the section explains what stops the path and offers
+ * the way out of each state.
+ */
+@Composable
+internal fun BluetoothSection(
+    state: BluetoothSettingsState,
+    permissionAction: BluetoothPermissionAction,
+    onEnabledChange: (Boolean) -> Unit,
+    onPreferTextChange: (Boolean) -> Unit,
+    onPermissionAction: () -> Unit,
+    onOpenBluetoothSettings: () -> Unit,
+) {
+    SectionTitle(text = stringResource(R.string.settings_section_bluetooth))
+    SettingsSwitch(
+        title = stringResource(R.string.settings_bluetooth_enabled),
+        hint = bluetoothPathHint(state.path),
+        checked = state.enabled,
+        tag = BLUETOOTH_TAG,
+        onChange = onEnabledChange,
+        enabled = state.switchEnabled,
+    )
+    Text(
+        text = bluetoothPathText(state),
+        style = MaterialTheme.typography.bodyMedium,
+        color =
+            if (state.path == BluetoothPathState.READY) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+    if (state.asksPermission) {
+        // A permanent denial has no system prompt left, so the app settings are the way out.
+        val toSettings = permissionAction == BluetoothPermissionAction.APP_SETTINGS
+        OutlinedButton(
+            onClick = onPermissionAction,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .testTag(if (toSettings) BLUETOOTH_APP_SETTINGS_TAG else BLUETOOTH_PERMISSION_TAG),
+        ) {
+            Text(
+                text =
+                    stringResource(
+                        if (toSettings) {
+                            R.string.settings_bluetooth_permission_settings
+                        } else {
+                            R.string.settings_bluetooth_permission_action
+                        },
+                    ),
+            )
+        }
+    }
+    if (state.opensAdapterSettings) {
+        OutlinedButton(
+            onClick = onOpenBluetoothSettings,
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp)
+                    .testTag(BLUETOOTH_ADAPTER_TAG),
+        ) {
+            Text(text = stringResource(R.string.settings_bluetooth_adapter_action))
+        }
+    }
+    if (state.supported) {
+        Spacer(modifier = Modifier.height(8.dp))
+        SettingsSwitch(
+            title = stringResource(R.string.settings_bluetooth_prefer_text),
+            hint = stringResource(R.string.settings_bluetooth_prefer_text_hint),
+            checked = state.preferText,
+            tag = BLUETOOTH_PREFER_TEXT_TAG,
+            onChange = onPreferTextChange,
+        )
+    }
+    Text(
+        text = stringResource(R.string.settings_bluetooth_text_only),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+    )
+}
+
+/** Short hint of the switch for the current state of the path. */
+@Composable
+private fun bluetoothPathHint(path: BluetoothPathState): String =
+    stringResource(
+        when (path) {
+            BluetoothPathState.UNSUPPORTED -> R.string.settings_bluetooth_hint_unsupported
+            BluetoothPathState.OFF -> R.string.settings_bluetooth_hint_off
+            else -> R.string.settings_bluetooth_hint_on
+        },
+    )
+
+/** Line under the switch that names the state of the path, or its reason. */
+@Composable
+private fun bluetoothPathText(state: BluetoothSettingsState): String =
+    when (state.path) {
+        BluetoothPathState.UNSUPPORTED -> stringResource(R.string.settings_bluetooth_unsupported)
+        BluetoothPathState.OFF -> stringResource(R.string.settings_bluetooth_state_off)
+        BluetoothPathState.PERMISSION -> stringResource(R.string.settings_bluetooth_state_permission)
+        BluetoothPathState.ADAPTER_OFF -> stringResource(R.string.settings_bluetooth_state_adapter_off)
+        BluetoothPathState.BACKEND -> state.detail
+        BluetoothPathState.READY -> stringResource(R.string.settings_bluetooth_state_on)
+    }
 
 /** Membership of this device in the group of Personal devices. */
 @Composable
@@ -555,6 +672,21 @@ internal const val MASK_SENSITIVE_TAG = "settings.mask_sensitive"
 
 /** Tag of the switch of the search for Friends devices. */
 internal const val FRIENDS_DISCOVERY_TAG = "settings.friends_discovery"
+
+/** Tag of the switch of the Bluetooth path. */
+internal const val BLUETOOTH_TAG = "settings.bluetooth"
+
+/** Tag of the switch of the Bluetooth preference of text over the relay. */
+internal const val BLUETOOTH_PREFER_TEXT_TAG = "settings.bluetooth.prefer_text"
+
+/** Tag of the button that asks for the nearby devices permission again. */
+internal const val BLUETOOTH_PERMISSION_TAG = "settings.bluetooth.permission"
+
+/** Tag of the button that opens the app settings after a permanent denial. */
+internal const val BLUETOOTH_APP_SETTINGS_TAG = "settings.bluetooth.app_settings"
+
+/** Tag of the button that opens the system Bluetooth settings. */
+internal const val BLUETOOTH_ADAPTER_TAG = "settings.bluetooth.adapter"
 
 /** Tag of the button that opens the folder picker for received files. */
 internal const val DOWNLOADS_PICK_TAG = "settings.downloads.pick"

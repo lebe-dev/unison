@@ -52,6 +52,7 @@ import app.unison.ui.IconTile
 import app.unison.ui.ScreenTitle
 import app.unison.ui.groupItemColor
 import app.unison.ui.groupShape
+import app.unison.ui.pathLabel
 import app.unison.ui.sizeUnits
 import app.unison.ui.state.HistoryState
 import unison.local.v1.Local
@@ -154,6 +155,7 @@ fun HistoryScreen(
                         entry = entry,
                         shape = groupShape(index, history.items.size),
                         device = deviceName(status, entry.item.origin),
+                        path = devicePath(status, entry.item.origin),
                         busy = entry.item.id in history.busy,
                         held = entry.item.id in held,
                         maskSensitive = maskSensitive,
@@ -259,6 +261,7 @@ private fun HistoryRow(
     entry: Local.HistoryItem,
     shape: Shape,
     device: String,
+    path: String?,
     busy: Boolean,
     held: Boolean,
     maskSensitive: Boolean,
@@ -326,8 +329,9 @@ private fun HistoryRow(
                 Text(
                     text =
                         stringResource(
-                            if (entry.complete) R.string.history_item_detail else R.string.history_item_detail_incomplete,
+                            detailText(entry.complete, path != null),
                             device,
+                            path ?: "",
                             size,
                         ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -423,6 +427,31 @@ private fun deviceName(
     }
     return deviceId.take(SHORT_ID_LENGTH)
 }
+
+/** Label of the current path to the device that captured an entry, null when it is unknown. */
+@Composable
+private fun devicePath(
+    status: Local.GetStatusResponse?,
+    deviceId: String,
+): String? {
+    if (deviceId.isEmpty()) {
+        return null
+    }
+    val device = status?.devicesList?.firstOrNull { it.deviceId == deviceId } ?: return null
+    return pathLabel(device.path)
+}
+
+/** Detail line of an entry, with the path of its origin device when that one is known. */
+private fun detailText(
+    complete: Boolean,
+    withPath: Boolean,
+): Int =
+    when {
+        withPath && complete -> R.string.history_item_detail_path
+        withPath -> R.string.history_item_detail_path_incomplete
+        complete -> R.string.history_item_detail
+        else -> R.string.history_item_detail_incomplete
+    }
 
 /** Devices of the filter menu: this device first, then the paired ones. */
 private fun devicesOf(

@@ -24,6 +24,12 @@ interface CoreApi {
     /** Removes the tracking parameters from the links of the clipboard text. */
     suspend fun setStripTracking(enabled: Boolean): Local.Settings
 
+    /** Turns the Bluetooth path on or off; the switch follows the stored value. */
+    suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings
+
     /** Relay access of the group and the state of its client. */
     suspend fun relay(): Local.Relay
 
@@ -251,6 +257,16 @@ class RunningCore(
     override suspend fun setStripTracking(enabled: Boolean): Local.Settings {
         ensureRunning()
         return client.setStripTracking(enabled)
+    }
+
+    override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+        ensureRunning()
+        return client.setBluetoothEnabled(enabled)
+    }
+
+    override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+        ensureRunning()
+        return client.setBluetoothPreferText(preferText)
     }
 
     override suspend fun relay(): Local.Relay {
