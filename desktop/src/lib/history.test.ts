@@ -280,6 +280,9 @@ describe("tray entries", () => {
         stripTracking: true,
         journalEnabled: false,
         allowRemoteSettings: true,
+        bluetoothEnabled: false,
+        bluetoothPreferText: true,
+        bluetoothMaxSizeBytes: 65536n,
       },
     });
 

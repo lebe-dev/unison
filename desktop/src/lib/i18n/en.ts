@@ -163,9 +163,12 @@ export const en = {
     "A switch that is on lets the items through at once. A switch that is off keeps them in a prompt.",
   "devices.role": "Role",
   "devices.system": "System",
+  "devices.path": "Connection",
   "devices.deviceID": "Device ID",
   "devices.added": "Added",
   "devices.lastSeen": "Last seen",
+  "devices.bluetoothTextOnly":
+    "Bluetooth carries clipboard text only. Images and files go over the local network or the relay.",
   "devices.revokeDialogAria": "Revoke the device",
   "devices.revokeQuestion":
     "Revoke {name}? Every Personal device of the group stops trusting it, and it cannot reconnect until it is paired again.",
@@ -397,6 +400,7 @@ export const en = {
   "format.platform.unknown": "Unknown system",
   "format.path.lan": "LAN",
   "format.path.relay": "Relay",
+  "format.path.bluetooth": "Bluetooth",
   "format.kind.text": "Text",
   "format.kind.image": "Image",
   "format.kind.files": "Files",
@@ -587,6 +591,32 @@ export const en = {
   "settings.useDefaultFolder": "Use default folder",
   "settings.chooseFolder": "Choose folder",
   "settings.receivedFooter": "Files that other devices send are saved in this folder.",
+  "settings.bluetooth": "Bluetooth",
+  "settings.bluetoothEnable": "Send text over Bluetooth",
+  "settings.bluetoothPreferText": "Prefer Bluetooth to the relay for text",
+  "settings.bluetoothPreferTextHint":
+    "When it is off, text stays on the relay unless the devices share a local network.",
+  "settings.bluetoothTextOnly":
+    "Bluetooth carries clipboard text only. Images and files always use the local network or the relay.",
+  "settings.bluetoothState.on": "On",
+  "settings.bluetoothState.off": "Off",
+  "settings.bluetoothState.unsupported": "Not available",
+  "settings.bluetoothState.permission": "Permission needed",
+  "settings.bluetoothState.adapterOff": "Bluetooth is off",
+  "settings.bluetoothState.unavailable": "Not working",
+  "settings.bluetoothHint.on": "Text uses Bluetooth when no local network is available.",
+  "settings.bluetoothHint.off": "Text uses the local network or the relay.",
+  "settings.bluetoothHint.unsupported":
+    "This build has no Bluetooth backend for this system, so text uses the local network or the relay.",
+  "settings.bluetoothHint.permission":
+    "Allow Unison to use Bluetooth in the privacy settings of the system.",
+  "settings.bluetoothHint.permissionMac":
+    "Allow Unison to use Bluetooth in System Settings > Privacy & Security > Bluetooth.",
+  "settings.bluetoothHint.permissionWindows":
+    "Allow Unison to use Bluetooth in Settings > Privacy & security > Bluetooth.",
+  "settings.bluetoothHint.adapterOff": "Turn Bluetooth on in the settings of the computer.",
+  "settings.bluetoothHint.unavailable": "The Bluetooth backend of the daemon reported a problem.",
+  "settings.bluetoothFailed": "The Bluetooth setting could not be changed.",
   "settings.findFriends": "Find friends",
   "settings.searchingFor":
     "Searching for {time}. Turn it on on the other device too; the search stops by itself.",

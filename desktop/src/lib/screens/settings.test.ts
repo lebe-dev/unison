@@ -3,7 +3,12 @@ import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import {
+  BluetoothAdapter,
+  BluetoothPermission,
+  BluetoothStateSchema,
   DeviceSchema,
+  EventKind,
+  EventSchema,
   FriendsDiscoverySchema,
   GetRelayResponseSchema,
   ExportSettingsResponseSchema,
@@ -18,6 +23,8 @@ import {
   SetFriendsDiscoveryResponseSchema,
   SettingsSchema,
   UpdateSettingsResponseSchema,
+  type BluetoothState,
+  type Event as DaemonEvent,
   type Settings as SettingsMessage,
 } from "../api/gen/unison/local/v1/local_pb";
 import { client } from "../api/client";
@@ -158,11 +165,35 @@ function settings(): SettingsMessage {
     sentryEnabled: false,
     stripTracking: true,
     allowRemoteSettings: true,
+    bluetoothEnabled: false,
+    bluetoothPreferText: true,
   });
 }
 
-/** updaterSnapshot returns the state of the updater of a test. */
-function updaterSnapshot(overrides: Partial<UpdaterSnapshot> = {}): UpdaterSnapshot {
+/** bluetoothState is the Bluetooth state of a running daemon. */
+function bluetoothState(fields: Partial<Omit<BluetoothState, "$typeName">> = {}): BluetoothState {
+  return create(BluetoothStateSchema, {
+    supported: true,
+    permission: BluetoothPermission.UNSPECIFIED,
+    adapter: BluetoothAdapter.UNSPECIFIED,
+    ...fields,
+  });
+}
+
+/** statusOf builds the status of a running daemon. */
+function statusOf(bluetooth: BluetoothState = bluetoothState()) {
+  return create(GetStatusResponseSchema, {
+    running: true,
+    deviceId: "self",
+    deviceName: "This Mac",
+    friendsDiscovery: create(FriendsDiscoverySchema, {}),
+    bluetooth,
+  });
+}
+
+/** updaterSnapshot returns the state of the updater of a test. */ function updaterSnapshot(
+  overrides: Partial<UpdaterSnapshot> = {},
+): UpdaterSnapshot {
   return {
     currentVersion: "0.2.5",
     supported: true,
@@ -202,14 +233,7 @@ beforeEach(() => {
   relayDraft.token = "";
   relayDraft.filesOnRequest = true;
   relayDraft.ready = false;
-  getStatus.mockResolvedValue(
-    create(GetStatusResponseSchema, {
-      running: true,
-      deviceId: "self",
-      deviceName: "This Mac",
-      friendsDiscovery: create(FriendsDiscoverySchema, {}),
-    }),
-  );
+  getStatus.mockResolvedValue(statusOf());
   getSettings.mockResolvedValue(create(GetSettingsResponseSchema, { settings: settings() }));
   updateSettings.mockResolvedValue(create(UpdateSettingsResponseSchema, { settings: settings() }));
   renameDevice.mockResolvedValue(
@@ -226,12 +250,7 @@ beforeEach(() => {
       }),
     }),
   );
-  daemon.status = create(GetStatusResponseSchema, {
-    running: true,
-    deviceId: "self",
-    deviceName: "This Mac",
-    friendsDiscovery: create(FriendsDiscoverySchema, {}),
-  });
+  daemon.status = statusOf();
   daemon.error = null;
 });
 
@@ -441,6 +460,140 @@ describe("settings screen", () => {
     await fireEvent.click(screen.getByRole("checkbox", { name: /Find friends/ }));
 
     expect(setFriendsDiscovery).toHaveBeenCalledWith({ on: false });
+  });
+
+  it("keeps Bluetooth off by default and names the fallback", async () => {
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(screen.getByText("Off - Text uses the local network or the relay.")).toBeTruthy();
+    expect(screen.getByText(/Bluetooth carries clipboard text only/)).toBeTruthy();
+  });
+
+  it("turns Bluetooth on", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: true },
+      }),
+    );
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothEnabled: true });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(getStatus).toHaveBeenCalled();
+  });
+
+  it("keeps the Bluetooth switch off and reports a refused change", async () => {
+    updateSettings.mockRejectedValue(new Error("the daemon is busy"));
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    await fireEvent.click(toggle);
+
+    expect(await screen.findByText("the daemon is busy")).toBeTruthy();
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("turns the preference for text off", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothPreferText: false },
+      }),
+    );
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", {
+      name: /Prefer Bluetooth to the relay for text/,
+    });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothPreferText: false });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("disables the switches without a backend", async () => {
+    daemon.status = statusOf(bluetoothState({ supported: false }));
+    render(Settings);
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    expect((toggle as HTMLInputElement).disabled).toBe(true);
+    expect(screen.getByText("Not available")).toBeTruthy();
+    expect(screen.getByText(/no Bluetooth backend for this system/)).toBeTruthy();
+  });
+
+  it("explains a denied permission on macOS", async () => {
+    setUserAgent(MAC_UA);
+    daemon.status = statusOf(
+      bluetoothState({ enabled: true, permission: BluetoothPermission.DENIED }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Permission needed")).toBeTruthy();
+    expect(screen.getByText(/System Settings > Privacy & Security > Bluetooth/)).toBeTruthy();
+  });
+
+  it("asks for the adapter when Bluetooth is off", async () => {
+    daemon.status = statusOf(bluetoothState({ enabled: true, adapter: BluetoothAdapter.OFF }));
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Bluetooth is off")).toBeTruthy();
+    expect(screen.getByText("Turn Bluetooth on in the settings of the computer.")).toBeTruthy();
+  });
+
+  it("shows the detail of a backend that cannot start", async () => {
+    daemon.status = statusOf(
+      bluetoothState({ enabled: true, detail: "the GATT server is unavailable" }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Not working")).toBeTruthy();
+    expect(screen.getByText("the GATT server is unavailable")).toBeTruthy();
+  });
+
+  it("follows the Bluetooth state of the daemon without reloading the settings", async () => {
+    const handlers: ((event: DaemonEvent) => void)[] = [];
+    const subscribe = vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
+      handlers.push(handler);
+      return () => {};
+    });
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    const loads = getSettings.mock.calls.length;
+
+    for (const handler of handlers) {
+      handler(
+        create(EventSchema, {
+          kind: EventKind.BLUETOOTH,
+          bluetooth: bluetoothState({ enabled: true, preferText: false }),
+        }),
+      );
+    }
+    await tick();
+
+    expect(subscribe).toHaveBeenCalled();
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(getSettings).toHaveBeenCalledTimes(loads);
+    subscribe.mockRestore();
   });
 
   it("shows the policy table of the daemon", async () => {
@@ -969,10 +1122,5 @@ describe("settings file", () => {
 
 /** connectedStatus returns the status of a running daemon. */
 function connectedStatus() {
-  return create(GetStatusResponseSchema, {
-    running: true,
-    deviceId: "self",
-    deviceName: "This Mac",
-    friendsDiscovery: create(FriendsDiscoverySchema, {}),
-  });
+  return statusOf();
 }

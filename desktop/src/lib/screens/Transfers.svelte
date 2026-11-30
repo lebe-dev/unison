@@ -11,6 +11,7 @@
   import {
     formatBytes,
     formatDateTime,
+    peerPathLabel,
     progressPercent,
     transferDirectionLabel,
     transferFilesText,
@@ -73,6 +74,12 @@
 
   function measured(transfer: Transfer): boolean {
     return transfer.state === TransferState.TRANSFERRING && Number(transfer.totalBytes) > 0;
+  }
+
+  /** peerPath names how the peer of a transfer is reachable now. A transfer
+   * carries no path of its own. */
+  function peerPath(transfer: Transfer): string {
+    return peerPathLabel(daemon.devices, transfer.deviceId);
   }
 </script>
 
@@ -175,7 +182,9 @@
                 {transfer.direction === TransferDirection.INCOMING
                   ? t("transfers.from")
                   : t("transfers.to")}
-                {transfer.deviceName || t("common.aDeviceLower")} - {progressText(transfer)}
+                {transfer.deviceName || t("common.aDeviceLower")}
+                {#if peerPath(transfer)}· {peerPath(transfer)}{/if}
+                - {progressText(transfer)}
               </p>
 
               <div class="progress" class:measured={measured(transfer)}>
@@ -249,8 +258,9 @@
                 {transfer.direction === TransferDirection.INCOMING
                   ? t("transfers.from")
                   : t("transfers.to")}
-                {transfer.deviceName || t("common.aDeviceLower")} -
-                {formatBytes(transfer.totalBytes)}
+                {transfer.deviceName || t("common.aDeviceLower")}
+                {#if peerPath(transfer)}· {peerPath(transfer)}{/if}
+                - {formatBytes(transfer.totalBytes)}
               </p>
               {#if transfer.paths.length > 0}
                 <p class="files muted">

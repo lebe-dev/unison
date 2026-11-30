@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Path,
     Platform,
     Role,
     type Device,
@@ -506,6 +507,12 @@
               <dt class="label">{t("devices.system")}</dt>
               <dd>{platformLabel(device.platform)}</dd>
             </div>
+            {#if device.online && pathLabel(device.path)}
+              <div class="form-row">
+                <dt class="label">{t("devices.path")}</dt>
+                <dd>{pathLabel(device.path)}</dd>
+              </div>
+            {/if}
             <div class="form-row">
               <dt class="label">{t("devices.deviceID")}</dt>
               <dd class="mono">{shortDeviceID(device.deviceId)}</dd>
@@ -523,6 +530,9 @@
               </div>
             {/if}
           </dl>
+          {#if device.online && device.path === Path.BLUETOOTH}
+            <p class="section-footer">{t("devices.bluetoothTextOnly")}</p>
+          {/if}
         </div>
 
         {#if revoking === device.deviceId}

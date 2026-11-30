@@ -22,6 +22,7 @@ import {
   kindLabel,
   originLabel,
   pathLabel,
+  peerPathLabel,
   platformLabel,
   progressPercent,
   roleLabel,
@@ -53,7 +54,18 @@ describe("pathLabel", () => {
   it("names the connection paths", () => {
     expect(pathLabel(Path.LAN)).toBe("LAN");
     expect(pathLabel(Path.RELAY)).toBe("Relay");
+    expect(pathLabel(Path.BLUETOOTH)).toBe("Bluetooth");
     expect(pathLabel(Path.UNSPECIFIED)).toBe("");
+  });
+
+  it("names the current path to a paired device only while it is online", () => {
+    const devices = [
+      { deviceId: "phone", online: true, path: Path.BLUETOOTH },
+      { deviceId: "laptop", online: false, path: Path.LAN },
+    ];
+    expect(peerPathLabel(devices, "phone")).toBe("Bluetooth");
+    expect(peerPathLabel(devices, "laptop")).toBe("");
+    expect(peerPathLabel(devices, "unknown")).toBe("");
   });
 });
 

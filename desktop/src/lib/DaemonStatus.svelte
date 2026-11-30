@@ -1,8 +1,20 @@
 <script lang="ts">
+  import { bluetoothView } from "./bluetooth";
   import { daemon } from "./daemon.svelte";
   import { t } from "./i18n";
 
   const reason = $derived(daemon.offlineReason);
+
+  // A switch that is on but a radio that cannot follow it is worth a line in
+  // the sidebar, because nothing in the window would tell the user otherwise.
+  const bluetoothWarning = $derived.by(() => {
+    const state = daemon.bluetooth;
+    if (!state?.enabled) {
+      return "";
+    }
+    const view = bluetoothView(state);
+    return view.blocked ? t(view.state) : "";
+  });
 
   async function install(): Promise<void> {
     await daemon.install();
@@ -27,6 +39,9 @@
         total: daemon.devices.length,
       })}
     </span>
+  {/if}
+  {#if bluetoothWarning}
+    <span class="reason">{bluetoothWarning}</span>
   {/if}
   {#if daemon.installMissing}
     <span class="reason">{t("daemon.installMissing")}</span>
