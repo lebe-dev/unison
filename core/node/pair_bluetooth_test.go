@@ -176,13 +176,12 @@ func TestPairingMetadataLifecycle(t *testing.T) {
 		t.Fatal("two windows share a locator")
 	}
 
-	// The timer of the window starts after OpenPairing returns, so advance
-	// again once the goroutine had a chance to register it.
-	clock.Advance(pairing.DefaultWindow + time.Second)
-	time.Sleep(100 * time.Millisecond)
-	clock.Advance(2 * time.Second)
+	// The window timer is registered by a goroutine after OpenPairing returns.
+	// Advance repeatedly so a late registration is caught by the next step
+	// instead of relying on a fixed sleep.
 	deadline := time.Now().Add(testTimeout)
 	for n.pairingWindow() != nil && time.Now().Before(deadline) {
+		clock.Advance(pairing.DefaultWindow + time.Second)
 		time.Sleep(10 * time.Millisecond)
 	}
 	if n.pairingWindow() != nil {
