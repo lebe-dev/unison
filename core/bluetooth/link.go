@@ -337,6 +337,7 @@ func (l *Link) readLoop() {
 			l.dropped.Add(1)
 			continue
 		}
+		conn.fragmentsReceived.Add(1)
 		datagram, complete, err := conn.reassembler.Push(fragment)
 		if err != nil {
 			l.fail(err)

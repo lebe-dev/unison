@@ -688,6 +688,9 @@ func TestConnectValidatesTheCandidate(t *testing.T) {
 	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{}); !errors.Is(err, errCandidate) {
 		t.Fatalf("empty candidate: %v", err)
 	}
+	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer\x00other"}); !errors.Is(err, errCandidate) {
+		t.Fatalf("candidate with NUL: %v", err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	if _, err := backend.Connect(ctx, ports.BluetoothCandidate{ID: "peer-1"}); !errors.Is(err, context.Canceled) {

@@ -351,6 +351,40 @@ func TestReassemblyRejectsInvalidFragment(t *testing.T) {
 	}
 }
 
+func TestReassemblyInvalidFirstPreservesExisting(t *testing.T) {
+	reassembler, err := NewReassembler(ReassemblyConfig{MTU: 64, MaxDatagrams: 1})
+	if err != nil {
+		t.Fatalf("new reassembler: %v", err)
+	}
+	want := randomBytes(rand.New(rand.NewPCG(31, 32)), 100)
+	fragments := requestFragments(t, want, ChannelMain, 1, 64)
+	pushFragment(t, reassembler, fragments[0])
+
+	malformed := Fragment{
+		Channel: ChannelMain, PacketID: 2, PacketLen: 1, Flags: FlagFirst, Payload: []byte{1},
+	}
+	if _, _, err := reassembler.Push(malformed); !errors.Is(err, ErrInconsistent) {
+		t.Fatalf("malformed first fragment: %v", err)
+	}
+	if stats := reassembler.Stats(); stats.InFlight != 1 || stats.Bytes != len(want) || stats.Evicted != 0 {
+		t.Fatalf("malformed first fragment changed state: %+v", stats)
+	}
+
+	var got []byte
+	for _, fragment := range fragments[1:] {
+		datagram, complete, err := reassembler.Push(fragment)
+		if err != nil {
+			t.Fatalf("complete original datagram: %v", err)
+		}
+		if complete {
+			got = datagram
+		}
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("the original datagram was evicted by malformed input")
+	}
+}
+
 func TestReassemblyReset(t *testing.T) {
 	reassembler := newTestReassembler(t, 64)
 	fragments := requestFragments(t, randomBytes(rand.New(rand.NewPCG(23, 24)), 300), ChannelMain, 4, 64)

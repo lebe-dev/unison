@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -132,13 +133,17 @@ func (b *Backend) watch(ctx context.Context, session platformSession) {
 	for {
 		select {
 		case <-ctx.Done():
+			b.startMu.Lock()
 			b.stop(session)
+			b.startMu.Unlock()
 			return
 		case <-ticker.C:
 			if availability(b.radio.State()) == nil {
 				continue
 			}
+			b.startMu.Lock()
 			b.stop(session)
+			b.startMu.Unlock()
 			return
 		}
 	}
@@ -149,6 +154,8 @@ func (b *Backend) UpdateMetadata(metadata []byte) error {
 	if len(metadata) > corebt.MaxMetadataSize {
 		return fmt.Errorf("%w: metadata of %d bytes", errConfig, len(metadata))
 	}
+	b.startMu.Lock()
+	defer b.startMu.Unlock()
 	b.mu.Lock()
 	session := b.session
 	b.mu.Unlock()
@@ -253,11 +260,11 @@ func (b *Backend) endScan(s *scan) {
 	delete(b.scans, s)
 	last := len(b.scans) == 0
 	session := b.session
-	b.mu.Unlock()
-
 	if last && session != nil {
 		_ = session.StopScan()
 	}
+	b.mu.Unlock()
+
 	b.metrics.ScanBurstFinished()
 	b.log.Debug("bluetooth scan burst ended")
 	s.close()
@@ -287,6 +294,9 @@ func (b *Backend) Connect(ctx context.Context, c ports.BluetoothCandidate) (port
 	}
 	if c.ID == "" {
 		return nil, fmt.Errorf("%w: empty candidate ID", errCandidate)
+	}
+	if strings.IndexByte(c.ID, 0) >= 0 {
+		return nil, fmt.Errorf("%w: candidate ID contains NUL", errCandidate)
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err

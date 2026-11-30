@@ -612,10 +612,15 @@ func (n *Node) evictBluetoothCandidateLocked() {
 
 // bluetoothCandidates returns a snapshot of the cached candidates.
 func (n *Node) bluetoothCandidates() map[string]Endpoint {
+	now := n.clock.Now()
 	n.btMu.Lock()
 	defer n.btMu.Unlock()
 	candidates := make(map[string]Endpoint, len(n.btSeen))
 	for id, known := range n.btSeen {
+		if now.Sub(known.seen) > bluetoothCandidateTTL {
+			delete(n.btSeen, id)
+			continue
+		}
 		candidates[id] = known.endpoint
 	}
 	return candidates

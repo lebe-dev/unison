@@ -48,6 +48,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 @property(nonatomic, copy) NSString *peerID;
 @property(nonatomic, strong) CBPeripheral *peripheral;
 @property(nonatomic, strong) NSData *metadata;
+@property(nonatomic, strong) NSData *pendingMetadata;
 @property(nonatomic, assign) NSTimeInterval lastRead;
 @property(nonatomic, assign) BOOL reading;
 @property(nonatomic, assign) NSUInteger generation;
@@ -293,7 +294,6 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     }
     BOOL stopped = self.closed;
     int status = [host linkStatus:self];
-    self.canSend = NO;
     [host.cond unlock];
     if (stopped) {
       return status;
@@ -309,6 +309,15 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 }
 
 #pragma mark - CBPeripheralDelegate
+
+- (void)peripheralIsReadyToSendWriteWithoutResponse:(CBPeripheral *)peripheral {
+  (void)peripheral;
+  UNBTPHost *host = self.host;
+  [host.cond lock];
+  self.canSend = YES;
+  [host.cond broadcast];
+  [host.cond unlock];
+}
 
 - (void)peripheral:(CBPeripheral *)peripheral didDiscoverServices:(NSError *)error {
   if (error != nil) {
@@ -467,7 +476,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
       }
       BOOL accepted = [host.peripheral updateValue:data
                                  forCharacteristic:host.downlink
-                              onSubscribedCentrals:nil];
+                              onSubscribedCentrals:@[ self.central ]];
       if (!accepted) {
         host.canNotify = NO;
       }
@@ -490,7 +499,6 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     }
     BOOL stopped = self.closed;
     int status = [host linkStatus:self];
-    host.canNotify = NO;
     [host.cond unlock];
     if (stopped) {
       return status;
@@ -512,6 +520,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 
   // Queue-only state.
   BOOL _serviceAdded;
+  BOOL _serviceAdding;
   BOOL _scanned;
   BOOL _advertise;
 
@@ -594,9 +603,13 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 
 // snapshotCentral returns the manager states after the first resolution.
 - (void)snapshotCentral:(int *)central peripheral:(int *)peripheral {
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:0.3];
   [_cond lock];
-  if (_centralState == UNBTP_STATE_UNKNOWN) {
-    [_cond waitUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.3]];
+  while ((central != NULL && _centralState == UNBTP_STATE_UNKNOWN) ||
+         (peripheral != NULL && _peripheralState == UNBTP_STATE_UNKNOWN)) {
+    if (![_cond waitUntilDate:deadline]) {
+      break;
+    }
   }
   if (central != NULL) {
     *central = _centralState;
@@ -844,6 +857,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   [_links removeAllObjects];
   for (UNBTPPeer *peer in _peers) {
     peer.reading = NO;
+    peer.pendingMetadata = nil;
   }
   _reading = 0;
   _canNotify = YES;
@@ -858,6 +872,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     [_peripheral stopAdvertising];
     [_peripheral removeAllServices];
     _serviceAdded = NO;
+    _serviceAdding = NO;
     _metadata = nil;
     _uplink = nil;
     _downlink = nil;
@@ -963,13 +978,15 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   BOOL open = _opened && !_closed;
   if (metadata != nil && open && _scanned) {
     peer.metadata = metadata;
-    [_burst addObject:peer.peerID];
-    if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
-      [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : metadata}];
-    }
+    peer.pendingMetadata = metadata;
+  } else {
+    peer.pendingMetadata = nil;
   }
   [_cond broadcast];
   [_cond unlock];
+  // The candidate is published by connectionLost only after this short probe
+  // connection is fully gone, so a Connect cannot adopt a connection that this
+  // cleanup is about to cancel.
   [_central cancelPeripheralConnection:peer.peripheral];
 }
 
@@ -1070,6 +1087,16 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   if (peer != nil) {
     reading = peer.reading;
     generation = peer.generation;
+    NSData *metadata = peer.pendingMetadata;
+    peer.pendingMetadata = nil;
+    if (link == nil && metadata != nil && _opened && !_closed && _scanned &&
+        ![_burst containsObject:peer.peerID]) {
+      [_burst addObject:peer.peerID];
+      if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
+        [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : metadata}];
+      }
+      [_cond broadcast];
+    }
   }
   [_cond unlock];
 
@@ -1348,6 +1375,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   }
   [self run:^{
     _serviceAdded = NO;
+    _serviceAdding = NO;
     [_peripheral stopAdvertising];
     _metadata = nil;
     _uplink = nil;
@@ -1361,7 +1389,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 
 // publishService adds the GATT service of the bearer to the peripheral.
 - (void)publishService {
-  if (_serviceAdded || _peripheral.state != CBManagerStatePoweredOn) {
+  if (_serviceAdded || _serviceAdding || _peripheral.state != CBManagerStatePoweredOn) {
     return;
   }
   _metadata = [[CBMutableCharacteristic alloc]
@@ -1389,7 +1417,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
       initWithType:[CBUUID UUIDWithString:UNBTPServiceUUID]
             primary:YES];
   service.characteristics = @[ _metadata, _uplink, _downlink, _control ];
-  _serviceAdded = YES;
+  _serviceAdding = YES;
   [_peripheral addService:service];
 }
 
@@ -1408,7 +1436,9 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
                     error:(NSError *)error {
   (void)peripheral;
   (void)service;
-  if (error != nil) {
+  _serviceAdding = NO;
+  _serviceAdded = error == nil;
+  if (!_serviceAdded) {
     return;
   }
   if (_advertise) {

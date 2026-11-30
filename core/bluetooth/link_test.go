@@ -390,6 +390,63 @@ func TestLinkReadDeadline(t *testing.T) {
 	}
 }
 
+func TestLinkBufferedDatagramRespectsState(t *testing.T) {
+	link := newTestLink(context.Background(), t, MinMTU, LinkConfig{})
+	push := func(id uint32) {
+		t.Helper()
+		fragments, err := Split(payload(20), ChannelMain, id, MinMTU)
+		if err != nil {
+			t.Fatalf("split: %v", err)
+		}
+		for _, fragment := range fragments {
+			link.bearer.push(fragment)
+		}
+		deadline := time.Now().Add(time.Second)
+		for link.link.Stats().DatagramsReceived < uint64(id) && time.Now().Before(deadline) {
+			time.Sleep(time.Millisecond)
+		}
+	}
+
+	push(1)
+	_ = link.conn.SetReadDeadline(time.Now().Add(-time.Second))
+	if _, _, err := link.conn.ReadFrom(make([]byte, 64)); !errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Fatalf("buffered read after deadline = %v, want deadline", err)
+	}
+	_ = link.conn.SetReadDeadline(time.Time{})
+	if _, _, err := link.conn.ReadFrom(make([]byte, 64)); err != nil {
+		t.Fatalf("buffered read after clearing deadline: %v", err)
+	}
+
+	push(2)
+	_ = link.conn.Close()
+	if _, _, err := link.conn.ReadFrom(make([]byte, 64)); !errors.Is(err, ErrClosed) {
+		t.Fatalf("buffered read after close = %v, want ErrClosed", err)
+	}
+	if _, err := link.link.Open(ChannelMain); !errors.Is(err, ErrChannelOpen) {
+		t.Fatalf("reopen channel = %v, want ErrChannelOpen", err)
+	}
+}
+
+func TestLinkChannelStatsAndEmptyDatagram(t *testing.T) {
+	link := newTestLink(context.Background(), t, MinMTU, LinkConfig{})
+	if _, err := link.conn.WriteTo(nil, nil); !errors.Is(err, ErrEmptyDatagram) {
+		t.Fatalf("empty datagram = %v, want ErrEmptyDatagram", err)
+	}
+	fragments, err := Split(payload(40), ChannelMain, 1, MinMTU)
+	if err != nil {
+		t.Fatalf("split: %v", err)
+	}
+	for _, fragment := range fragments {
+		link.bearer.push(fragment)
+	}
+	if _, _, err := link.conn.ReadFrom(make([]byte, 64)); err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	if got := link.conn.Stats().FragmentsReceived; got != uint64(len(fragments)) {
+		t.Fatalf("received fragments = %d, want %d", got, len(fragments))
+	}
+}
+
 func TestLinkQueueBound(t *testing.T) {
 	link := newTestLink(context.Background(), t, MinMTU, LinkConfig{QueueDatagrams: 1})
 	for number := uint32(1); number <= 2; number++ {

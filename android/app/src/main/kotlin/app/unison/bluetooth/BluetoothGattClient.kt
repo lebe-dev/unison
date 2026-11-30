@@ -115,17 +115,18 @@ class BluetoothGattClient(
         if (!sessionActive || scans.containsKey(scanId)) {
             return
         }
-        val callback =
+        lateinit var callback: ScanCallback
+        callback =
             object : ScanCallback() {
                 override fun onScanResult(
                     callbackType: Int,
                     result: ScanResult,
                 ) {
-                    handler.post { handleResult(scanId, result) }
+                    handler.post { handleResult(scanId, callback, result) }
                 }
 
                 override fun onScanFailed(errorCode: Int) {
-                    handler.post { handleScanFailure(errorCode) }
+                    handler.post { handleScanFailure(scanId, callback, errorCode) }
                 }
             }
         scans[scanId] = callback
@@ -179,7 +180,14 @@ class BluetoothGattClient(
         radio.stopScan(callback)
     }
 
-    private fun handleScanFailure(errorCode: Int) {
+    private fun handleScanFailure(
+        scanId: String,
+        callback: ScanCallback,
+        errorCode: Int,
+    ) {
+        if (scans[scanId] !== callback) {
+            return
+        }
         BluetoothMetrics.scanBurstFailed()
         Log.w(TAG, "the scan failed with $errorCode")
         for (scanId in scans.keys.toList()) {
@@ -192,9 +200,10 @@ class BluetoothGattClient(
 
     private fun handleResult(
         scanId: String,
+        callback: ScanCallback,
         result: ScanResult,
     ) {
-        if (!sessionActive) {
+        if (!sessionActive || scans[scanId] !== callback) {
             return
         }
         val device = result.device
@@ -207,7 +216,7 @@ class BluetoothGattClient(
             return
         }
         BluetoothMetrics.probeStarted()
-        probedAt[address] = System.currentTimeMillis()
+        probedAt[address] = monotonicMillis()
         trimProbed()
         val probe = Probe(scanId, device)
         probes[address] = probe
@@ -216,14 +225,14 @@ class BluetoothGattClient(
 
     private fun probeAllowed(address: String): Boolean {
         val last = probedAt[address] ?: return true
-        return System.currentTimeMillis() - last >= PROBE_TTL_MS
+        return monotonicMillis() - last >= PROBE_TTL_MS
     }
 
     private fun trimProbed() {
         if (probedAt.size <= PROBED_CAPACITY) {
             return
         }
-        val cutoff = System.currentTimeMillis() - PROBE_TTL_MS
+        val cutoff = monotonicMillis() - PROBE_TTL_MS
         probedAt.entries.removeAll { it.value < cutoff }
         while (probedAt.size > PROBED_CAPACITY) {
             val oldest = probedAt.entries.minByOrNull { it.value } ?: return
@@ -279,6 +288,8 @@ class BluetoothGattClient(
             runCatching { opened.close() }
         }
 
+        private fun active(callbackGatt: BluetoothGatt): Boolean = !done && gatt === callbackGatt
+
         private val callback =
             object : BluetoothGattCallback() {
                 override fun onConnectionStateChange(
@@ -286,7 +297,10 @@ class BluetoothGattClient(
                     status: Int,
                     newState: Int,
                 ) {
-                    if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    if (!active(gatt)) {
+                        return
+                    }
+                    if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
                         finish()
                         return
                     }
@@ -302,6 +316,9 @@ class BluetoothGattClient(
                     gatt: BluetoothGatt,
                     status: Int,
                 ) {
+                    if (!active(gatt)) {
+                        return
+                    }
                     val characteristic =
                         if (status == BluetoothGatt.GATT_SUCCESS) {
                             gatt.getService(BluetoothUuids.SERVICE)?.getCharacteristic(BluetoothUuids.METADATA)
@@ -319,6 +336,9 @@ class BluetoothGattClient(
                     value: ByteArray,
                     status: Int,
                 ) {
+                    if (!active(gatt)) {
+                        return
+                    }
                     if (status == BluetoothGatt.GATT_SUCCESS) {
                         metadata = value.copyOf()
                     }
@@ -331,6 +351,9 @@ class BluetoothGattClient(
                     characteristic: BluetoothGattCharacteristic,
                     status: Int,
                 ) {
+                    if (!active(gatt)) {
+                        return
+                    }
                     if (status == BluetoothGatt.GATT_SUCCESS) {
                         metadata = characteristic.value?.copyOf()
                     }
@@ -558,7 +581,10 @@ class BluetoothGattClient(
                     status: Int,
                     newState: Int,
                 ) {
-                    if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+                    if (this@CentralLink.gatt !== gatt || step == Step.DONE) {
+                        return
+                    }
+                    if (status != BluetoothGatt.GATT_SUCCESS || newState == BluetoothProfile.STATE_DISCONNECTED) {
                         fail(BluetoothFailure.LINK_LOST, "the peer disconnected")
                         return
                     }

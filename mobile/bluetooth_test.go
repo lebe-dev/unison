@@ -86,6 +86,12 @@ func (p *bridgePlatform) BluetoothStop(info []byte) {
 	p.stops <- msg
 }
 
+type panicStartPlatform struct {
+	*bridgePlatform
+}
+
+func (p *panicStartPlatform) BluetoothStart([]byte) { panic("start failed") }
+
 // nextBridgeMessage returns the next callback of a queue.
 func nextBridgeMessage[T any](t *testing.T, ch <-chan T) T {
 	t.Helper()
@@ -201,6 +207,24 @@ func TestBluetoothBridgeStartErrors(t *testing.T) {
 	cancel()
 	if err := unsupported.Start(cancelled, ports.BluetoothConfig{}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled start returned %v", err)
+	}
+}
+
+func TestBluetoothBridgeStartCallbackFailureReleasesSession(t *testing.T) {
+	platform := &panicStartPlatform{bridgePlatform: newBridgePlatform()}
+	b := newBluetoothBridge(platform, ports.SystemClock, discardLogger())
+	b.applyState(usableRadio())
+	if err := b.Start(t.Context(), ports.BluetoothConfig{}); err == nil {
+		t.Fatal("panicking start callback was accepted")
+	}
+	b.mu.Lock()
+	session := b.session
+	b.mu.Unlock()
+	if session != nil {
+		t.Fatal("failed start kept the session busy")
+	}
+	if got := b.Counters(); got.DialsStarted != 0 || got.DialsFailed != 0 {
+		t.Fatalf("failed start changed dial counters: %+v", got)
 	}
 }
 
@@ -382,6 +406,12 @@ func TestBluetoothBridgeConnect(t *testing.T) {
 		t.Fatalf("open main: %v", err)
 	}
 	_ = conn.Close()
+	b.connectResult(&mobilev1.BluetoothConnectResult{
+		LinkId: connect.GetLinkId(), Ok: false, Error: mobilev1.BluetoothError_BLUETOOTH_ERROR_FAILED,
+	})
+	if b.link(connect.GetLinkId()) == nil {
+		t.Fatal("a duplicate connect result closed the established link")
+	}
 	if err := link.Close(); err != nil {
 		t.Fatalf("close link: %v", err)
 	}
@@ -402,6 +432,9 @@ func TestBluetoothBridgeConnect(t *testing.T) {
 	b.connectResult(&mobilev1.BluetoothConnectResult{LinkId: connect.GetLinkId(), Ok: true, Mtu: 8})
 	if err := <-result; err == nil {
 		t.Fatal("invalid MTU was accepted")
+	}
+	if got := b.Counters().DialsFailed; got != 1 {
+		t.Fatalf("failed dial count = %d, want 1", got)
 	}
 }
 
@@ -484,6 +517,24 @@ func TestBluetoothBridgeInboundQueuePressure(t *testing.T) {
 	defer cancelEmpty()
 	if _, err := l.ReadFragment(empty); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("empty queue returned %v", err)
+	}
+}
+
+func TestBluetoothBridgeClosedLinkRejectsQueuedFragments(t *testing.T) {
+	b, platform := newBridgeForTest(t)
+	if err := b.Start(t.Context(), ports.BluetoothConfig{}); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	nextBridgeMessage(t, platform.starts)
+	l := manualLink(t, b)
+	l.push(make([]byte, 20))
+	l.teardown(net.ErrClosed, false)
+	if _, err := l.ReadFragment(t.Context()); !errors.Is(err, net.ErrClosed) {
+		t.Fatalf("read after teardown = %v, want closed", err)
+	}
+	l.push(make([]byte, 20))
+	if len(l.inbound) != 1 {
+		t.Fatalf("closed link queued another fragment: %d", len(l.inbound))
 	}
 }
 

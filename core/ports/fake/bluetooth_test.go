@@ -326,6 +326,31 @@ func TestQueueBoundAppliesBackpressure(t *testing.T) {
 	}
 }
 
+func TestProfileRejectsNegativeFragmentQueue(t *testing.T) {
+	radio := fake.NewRadio()
+	if err := radio.SetProfile(fake.Profile{QueueFragments: -1}); err == nil {
+		t.Fatal("negative fragment queue was accepted")
+	}
+}
+
+func TestClosedAcceptedLinksDoNotConsumeCapacity(t *testing.T) {
+	s := newSession(t, fake.Profile{})
+	candidates, err := s.from.Scan(s.ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	candidate := <-candidates
+	for i := 0; i < fake.DefaultAcceptedLinks+1; i++ {
+		link, err := s.from.Connect(s.ctx, candidate)
+		if err != nil {
+			t.Fatalf("connect %d: %v", i, err)
+		}
+		if err := link.Close(); err != nil {
+			t.Fatalf("close %d: %v", i, err)
+		}
+	}
+}
+
 func TestAdapterState(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

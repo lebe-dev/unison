@@ -65,13 +65,6 @@ type ConnStats struct {
 // like a UDP datagram read into a small buffer.
 func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
 	for {
-		select {
-		case datagram := <-c.in:
-			c.datagramsReceived.Add(1)
-			return copy(p, datagram), c.peer, nil
-		default:
-		}
-
 		c.mu.Lock()
 		deadline := c.readDeadline
 		changed := c.deadlineCh
@@ -84,6 +77,16 @@ func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
 			return 0, nil, os.ErrDeadlineExceeded
 		}
 
+		select {
+		case datagram := <-c.in:
+			if err := c.stopErr(); err != nil {
+				return 0, nil, err
+			}
+			c.datagramsReceived.Add(1)
+			return copy(p, datagram), c.peer, nil
+		default:
+		}
+
 		var timer *time.Timer
 		var expiry <-chan time.Time
 		if !deadline.IsZero() {
@@ -94,6 +97,9 @@ func (c *Conn) ReadFrom(p []byte) (int, net.Addr, error) {
 		select {
 		case datagram := <-c.in:
 			stopTimer(timer)
+			if err := c.stopErr(); err != nil {
+				return 0, nil, err
+			}
 			c.datagramsReceived.Add(1)
 			return copy(p, datagram), c.peer, nil
 		case <-c.ctx.Done():
@@ -115,7 +121,7 @@ func (c *Conn) WriteTo(p []byte, _ net.Addr) (int, error) {
 	}
 	switch {
 	case len(p) == 0:
-		return 0, nil
+		return 0, ErrEmptyDatagram
 	case len(p) > MaxDatagramSize:
 		return 0, fmt.Errorf("%w: %d bytes", ErrDatagramTooLarge, len(p))
 	}
@@ -148,7 +154,6 @@ func (c *Conn) Close() error {
 	c.closeOnce.Do(func() {
 		close(c.closed)
 		c.cancel()
-		c.link.channels[c.channel].CompareAndSwap(c, nil)
 		c.reassembler.Reset()
 	})
 	return nil

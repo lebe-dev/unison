@@ -82,7 +82,7 @@ func (p Profile) withDefaults() Profile {
 	if p.MTU == 0 {
 		p.MTU = DefaultMTU
 	}
-	if p.QueueFragments <= 0 {
+	if p.QueueFragments == 0 {
 		p.QueueFragments = DefaultQueueFragments
 	}
 	return p
@@ -240,7 +240,7 @@ func (b *Bluetooth) Start(ctx context.Context, cfg ports.BluetoothConfig) error 
 
 	go func() {
 		<-session.Done()
-		_ = b.Stop()
+		b.stopForSession(&session)
 	}()
 	return nil
 }
@@ -326,6 +326,7 @@ func (b *Bluetooth) Connect(ctx context.Context, candidate ports.BluetoothCandid
 	if peer == nil || peer == b || !peer.advertisingLocked() {
 		return nil, ErrCandidate
 	}
+	peer.pruneAcceptedLocked()
 	if len(peer.accepted) >= DefaultAcceptedLinks {
 		return nil, ports.ErrBluetoothBusy
 	}
@@ -337,6 +338,19 @@ func (b *Bluetooth) Connect(ctx context.Context, candidate ports.BluetoothCandid
 	peer.accepted = append(peer.accepted, to)
 	signal(peer.signal)
 	return from, nil
+}
+
+// pruneAcceptedLocked removes links that closed before Accept observed them. The
+// caller holds radio.mu.
+func (b *Bluetooth) pruneAcceptedLocked() {
+	open := b.accepted[:0]
+	for _, link := range b.accepted {
+		if !link.medium.isClosed() {
+			open = append(open, link)
+		}
+	}
+	clear(b.accepted[len(open):])
+	b.accepted = open
 }
 
 // Accept returns the next link a peer opened.
@@ -389,7 +403,14 @@ func (b *Bluetooth) State() ports.BluetoothState {
 
 // Stop stops the session and closes every link and scan.
 func (b *Bluetooth) Stop() error {
-	links, accepted, scans, stop := b.stopSession()
+	b.stopForSession(nil)
+	return nil
+}
+
+// stopForSession releases one session. When expected is non-nil, a replacement
+// session is left running. A nil expected releases the running session.
+func (b *Bluetooth) stopForSession(expected *context.Context) {
+	links, accepted, scans, stop := b.stopSession(expected)
 	for _, link := range links {
 		_ = link.Close()
 	}
@@ -402,7 +423,6 @@ func (b *Bluetooth) Stop() error {
 	if stop != nil {
 		stop()
 	}
-	return nil
 }
 
 // SetAdapter switches the emulated adapter on or off. Turning it off stops the
@@ -463,12 +483,13 @@ func (b *Bluetooth) LinkCount() int {
 // ID returns the identifier the radio assigned to the adapter.
 func (b *Bluetooth) ID() string { return b.id }
 
-// stopSession removes the session state under radio.mu.
-func (b *Bluetooth) stopSession() (links, accepted []*BluetoothLink, scans []*scan, stop context.CancelFunc) {
+// stopSession removes the session state under radio.mu. When expected is
+// non-nil the session only stops if it matches.
+func (b *Bluetooth) stopSession(expected *context.Context) (links, accepted []*BluetoothLink, scans []*scan, stop context.CancelFunc) {
 	r := b.radio
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if !b.started {
+	if !b.started || (expected != nil && b.session != *expected) {
 		return nil, nil, nil, nil
 	}
 	b.started = false
@@ -832,6 +853,11 @@ func (e *linkEnd) WriteFragment(ctx context.Context, fragment []byte) error {
 	}
 
 	drop, duplicate, hold := e.decide()
+	// Fragment zero must establish the reassembly before a later fragment can
+	// arrive out of order; the receiver intentionally drops orphan fragments.
+	if len(fragment) > bluetooth.HeaderSize && fragment[bluetooth.HeaderSize-1]&bluetooth.FlagFirst != 0 {
+		hold = false
+	}
 
 	e.mu.Lock()
 	pending := e.pending
@@ -857,12 +883,6 @@ func (e *linkEnd) WriteFragment(ctx context.Context, fragment []byte) error {
 		}
 		return nil
 	}
-	if pending != nil {
-		if err := e.deliver(ctx, pending); err != nil {
-			return err
-		}
-		e.medium.reordered.Add(1)
-	}
 	payload := bytes.Clone(fragment)
 	if err := e.deliver(ctx, payload); err != nil {
 		return err
@@ -872,6 +892,12 @@ func (e *linkEnd) WriteFragment(ctx context.Context, fragment []byte) error {
 			return err
 		}
 		e.medium.duplicated.Add(1)
+	}
+	if pending != nil {
+		if err := e.deliver(ctx, pending); err != nil {
+			return err
+		}
+		e.medium.reordered.Add(1)
 	}
 	return nil
 }

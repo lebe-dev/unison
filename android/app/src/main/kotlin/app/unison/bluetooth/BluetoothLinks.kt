@@ -2,6 +2,10 @@ package app.unison.bluetooth
 
 import java.util.ArrayDeque
 
+private const val NANOS_PER_MILLI = 1_000_000L
+
+internal fun monotonicMillis(): Long = System.nanoTime() / NANOS_PER_MILLI
+
 /** Error of one platform operation, in the vocabulary of the bridge. */
 enum class BluetoothFailure { UNSPECIFIED, UNSUPPORTED, PERMISSION, ADAPTER_OFF, BUSY, LINK_LOST, TIMEOUT, FAILED }
 
@@ -87,7 +91,7 @@ class SendPump(
 class RateWindow(
     private val spanMs: Long,
     private val limit: Int,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::monotonicMillis,
 ) {
     private val starts = ArrayDeque<Long>()
 
@@ -112,9 +116,10 @@ class RateWindow(
 class CandidateRegistry<T>(
     private val capacity: Int = 32,
     private val ttlMs: Long = 600_000L,
-    private val now: () -> Long = System::currentTimeMillis,
+    private val now: () -> Long = ::monotonicMillis,
 ) {
     private class Entry<T>(
+        val key: String,
         val id: String,
         val target: T,
         val createdAt: Long,
@@ -142,12 +147,12 @@ class CandidateRegistry<T>(
     ): String {
         idFor(key)?.let { id ->
             // A repeated find refreshes the target without changing the ID.
-            byKey[key] = Entry(id, target, now())
+            byKey[key] = Entry(key, id, target, now())
             byId[id] = byKey.getValue(key)
             return id
         }
         next++
-        val entry = Entry("candidate-$next", target, now())
+        val entry = Entry(key, "candidate-$next", target, now())
         byKey[key] = entry
         byId[entry.id] = entry
         evict()
@@ -161,7 +166,7 @@ class CandidateRegistry<T>(
             return entry.target
         }
         byId.remove(id)
-        byKey.remove(entry.id)
+        byKey.remove(entry.key)
         return null
     }
 
@@ -203,6 +208,10 @@ class BluetoothLinks {
 
     /** Registers a link under its core ID. */
     fun attach(link: GattLink) {
+        val previous = links.remove(link.id)
+        if (previous !== link) {
+            previous?.close()
+        }
         links[link.id] = link
     }
 

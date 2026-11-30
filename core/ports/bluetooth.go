@@ -124,9 +124,9 @@ type BluetoothLink interface {
 // channels of Scan and Accept; a link delivers its fragments through the
 // packet connections it opens.
 //
-// Start and every open link are bounded by their context. Cancellation stops
-// the radio session or closes the link, and callbacks that arrive after that
-// are ignored by the backend.
+// Start is bounded by its context. A Connect context bounds link establishment;
+// after Connect returns, the link lives until Close or the radio session stops.
+// Callbacks that arrive after the owning session or link ended are ignored.
 type Bluetooth interface {
 	// Start starts a radio session. The session stops when ctx is done or Stop
 	// is called.

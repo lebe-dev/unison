@@ -223,10 +223,13 @@ func (r *Reassembler) startLocked(f Fragment) (*reassembly, error) {
 	if want := min(f.PacketLen, payloadLen); len(f.Payload) != want {
 		return nil, fmt.Errorf("%w: first fragment has %d bytes, want %d", ErrInconsistent, len(f.Payload), want)
 	}
+	total := (f.PacketLen + payloadLen - 1) / payloadLen
+	if f.Last() != (total == 1) {
+		return nil, fmt.Errorf("%w: last flag of first fragment", ErrInconsistent)
+	}
 	if err := r.makeRoomLocked(f.PacketLen); err != nil {
 		return nil, err
 	}
-	total := (f.PacketLen + payloadLen - 1) / payloadLen
 	r.seq++
 	entry := &reassembly{
 		channel:    f.Channel,

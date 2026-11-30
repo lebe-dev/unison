@@ -50,11 +50,13 @@ type bluetoothBridge struct {
 	clock    ports.Clock
 	log      *slog.Logger
 
-	mu      sync.Mutex
-	state   ports.BluetoothState
-	session *btSession
-	nextID  uint64
-	metrics *bluetooth.Metrics
+	// platformMu orders host commands across session replacement.
+	platformMu sync.Mutex
+	mu         sync.Mutex
+	state      ports.BluetoothState
+	session    *btSession
+	nextID     uint64
+	metrics    *bluetooth.Metrics
 }
 
 var _ ports.Bluetooth = (*bluetoothBridge)(nil)
@@ -106,6 +108,8 @@ func (b *bluetoothBridge) Start(ctx context.Context, cfg ports.BluetoothConfig) 
 		return fmt.Errorf("mobile: bluetooth metadata is too large")
 	}
 
+	b.platformMu.Lock()
+	defer b.platformMu.Unlock()
 	b.mu.Lock()
 	if b.session != nil {
 		b.mu.Unlock()
@@ -138,10 +142,21 @@ func (b *bluetoothBridge) Start(ctx context.Context, cfg ports.BluetoothConfig) 
 
 	// The callback runs without a bridge lock, so a host that reports a state
 	// or a link synchronously cannot deadlock.
-	b.call("start", func(data []byte) { b.platform.BluetoothStart(data) }, &mobilev1.BluetoothStart{
+	if !b.call("start", func(data []byte) { b.platform.BluetoothStart(data) }, &mobilev1.BluetoothStart{
 		Metadata:  append([]byte(nil), cfg.Metadata...),
 		Advertise: cfg.Advertise,
-	})
+	}) {
+		s.finishOnce.Do(func() {
+			s.cancel()
+			close(s.done)
+			b.mu.Lock()
+			if b.session == s {
+				b.session = nil
+			}
+			b.mu.Unlock()
+		})
+		return errors.New("mobile: the bluetooth start callback failed")
+	}
 	b.metrics.SessionStarted()
 	b.log.Debug("bluetooth session started", "advertise", cfg.Advertise, "metadata_bytes", len(cfg.Metadata))
 	go b.watchSession(s)
@@ -162,7 +177,7 @@ func (b *bluetoothBridge) UpdateMetadata(metadata []byte) error {
 	if s == nil {
 		return net.ErrClosed
 	}
-	if !b.call("metadata", func(data []byte) { b.platform.BluetoothUpdateMetadata(data) },
+	if !b.sessionCall(s, "metadata", func(data []byte) { b.platform.BluetoothUpdateMetadata(data) },
 		&mobilev1.BluetoothMetadata{Metadata: append([]byte(nil), metadata...)}) {
 		return errors.New("mobile: the bluetooth metadata callback failed")
 	}
@@ -189,7 +204,7 @@ func (b *bluetoothBridge) Scan(ctx context.Context) (<-chan ports.BluetoothCandi
 	s.scans[sc.id] = sc
 	b.mu.Unlock()
 
-	if !b.call("scan start", func(data []byte) { b.platform.BluetoothScan(data) },
+	if !b.sessionCall(s, "scan start", func(data []byte) { b.platform.BluetoothScan(data) },
 		&mobilev1.BluetoothScan{ScanId: sc.id, Active: true}) {
 		b.finishScan(s, sc, false)
 		return nil, errors.New("mobile: the bluetooth scan callback failed")
@@ -226,7 +241,7 @@ func (b *bluetoothBridge) Connect(ctx context.Context, candidate ports.Bluetooth
 	b.mu.Unlock()
 
 	b.metrics.DialStarted()
-	if !b.call("connect", func(data []byte) { b.platform.BluetoothConnect(data) },
+	if !b.sessionCall(s, "connect", func(data []byte) { b.platform.BluetoothConnect(data) },
 		&mobilev1.BluetoothConnect{LinkId: id, CandidateId: candidate.ID}) {
 		b.metrics.DialFailed()
 		l.teardown(ports.ErrBluetoothBusy, false)
@@ -322,6 +337,8 @@ func (b *bluetoothBridge) finishSession(s *btSession, reason bluetooth.CloseReas
 		s.cancel()
 		close(s.done)
 
+		b.platformMu.Lock()
+		defer b.platformMu.Unlock()
 		b.mu.Lock()
 		if b.session == s {
 			b.session = nil
@@ -342,7 +359,7 @@ func (b *bluetoothBridge) finishSession(s *btSession, reason bluetooth.CloseReas
 			b.finishScan(s, sc, false)
 		}
 		for _, l := range links {
-			l.teardown(net.ErrClosed, true)
+			l.teardown(net.ErrClosed, false)
 		}
 		b.call("stop", func(data []byte) { b.platform.BluetoothStop(data) },
 			&mobilev1.BluetoothStop{Reason: reason.String()})
@@ -379,7 +396,7 @@ func (b *bluetoothBridge) finishScan(s *btSession, sc *btScan, notify bool) {
 		b.mu.Unlock()
 	})
 	if first && notify {
-		b.call("scan stop", func(data []byte) { b.platform.BluetoothScan(data) },
+		b.sessionCall(s, "scan stop", func(data []byte) { b.platform.BluetoothScan(data) },
 			&mobilev1.BluetoothScan{ScanId: sc.id, Active: false})
 	}
 }
@@ -436,11 +453,10 @@ func (s *btScan) offer(candidate ports.BluetoothCandidate) bool {
 // connectResult completes an outgoing link.
 func (b *bluetoothBridge) connectResult(msg *mobilev1.BluetoothConnectResult) {
 	l := b.link(msg.GetLinkId())
-	if l == nil || l.ready == nil || l.isClosed() {
+	if l == nil || l.ready == nil || l.isClosed() || !l.takeConnectResult() {
 		return
 	}
 	if !msg.GetOk() {
-		b.metrics.DialFailed()
 		err := bluetoothError(msg.GetError(), msg.GetDetail())
 		l.signalReady(err)
 		l.teardown(err, false)
@@ -634,6 +650,19 @@ func radioUnavailable(state ports.BluetoothState) bool {
 
 // call serializes one message and invokes a platform callback. It never holds a
 // bridge lock and turns a host panic into a logged failure.
+// sessionCall serializes a host command and drops it after its session ended.
+func (b *bluetoothBridge) sessionCall(s *btSession, what string, fn func([]byte), msg proto.Message) bool {
+	b.platformMu.Lock()
+	defer b.platformMu.Unlock()
+	b.mu.Lock()
+	active := b.session == s
+	b.mu.Unlock()
+	if !active {
+		return false
+	}
+	return b.call(what, fn, msg)
+}
+
 func (b *bluetoothBridge) call(what string, fn func([]byte), msg proto.Message) (ok bool) {
 	data, err := proto.Marshal(msg)
 	if err != nil {
@@ -656,9 +685,9 @@ func (b *bluetoothBridge) call(what string, fn func([]byte), msg proto.Message) 
 }
 
 // closeCallback asks the host to close a link.
-func (b *bluetoothBridge) closeCallback(id string) {
-	b.call("close", func(data []byte) { b.platform.BluetoothClose(data) },
-		&mobilev1.BluetoothClose{LinkId: id})
+func (b *bluetoothBridge) closeCallback(l *bridgeLink) {
+	b.sessionCall(l.session, "close", func(data []byte) { b.platform.BluetoothClose(data) },
+		&mobilev1.BluetoothClose{LinkId: l.id})
 }
 
 // decode reads one bounded bridge message.
@@ -700,9 +729,10 @@ type bridgeLink struct {
 	sends   map[uint64]chan error
 	nextSeq uint64
 
-	ready     chan error
-	readyOnce sync.Once
-	closeOnce sync.Once
+	ready      chan error
+	resultOnce sync.Once
+	readyOnce  sync.Once
+	closeOnce  sync.Once
 }
 
 var _ ports.BluetoothLink = (*bridgeLink)(nil)
@@ -819,8 +849,14 @@ func (l *bridgeLink) Close() error {
 
 // ReadFragment returns the next fragment the host delivered.
 func (l *bridgeLink) ReadFragment(ctx context.Context) ([]byte, error) {
+	if err := l.stopErr(); err != nil {
+		return nil, err
+	}
 	select {
 	case data := <-l.inbound:
+		if err := l.stopErr(); err != nil {
+			return nil, err
+		}
 		return data, nil
 	case <-l.done:
 		return nil, l.stopErr()
@@ -855,7 +891,7 @@ func (l *bridgeLink) WriteFragment(ctx context.Context, fragment []byte) error {
 		Seq:    seq,
 		Data:   append([]byte(nil), fragment...),
 	}
-	if !l.bridge.call("send", func(data []byte) { l.bridge.platform.BluetoothSend(data) }, msg) {
+	if !l.bridge.sessionCall(l.session, "send", func(data []byte) { l.bridge.platform.BluetoothSend(data) }, msg) {
 		l.dropSend(seq)
 		return errors.New("mobile: the bluetooth send callback failed")
 	}
@@ -874,7 +910,12 @@ func (l *bridgeLink) WriteFragment(ctx context.Context, fragment []byte) error {
 
 // push queues one fragment without blocking the host.
 func (l *bridgeLink) push(data []byte) {
+	if l.isClosed() {
+		return
+	}
 	select {
+	case <-l.done:
+		return
 	case l.inbound <- data:
 	default:
 		l.dropped.Add(1)
@@ -967,6 +1008,13 @@ func (l *bridgeLink) failSends(err error) {
 	}
 }
 
+// takeConnectResult reports whether this is the first host result of the dial.
+func (l *bridgeLink) takeConnectResult() bool {
+	first := false
+	l.resultOnce.Do(func() { first = true })
+	return first
+}
+
 // signalReady completes a pending connect.
 func (l *bridgeLink) signalReady(err error) {
 	if l.ready == nil {
@@ -1022,7 +1070,7 @@ func (l *bridgeLink) teardown(err error, notify bool) {
 		}
 	})
 	if first && notify {
-		l.bridge.closeCallback(l.id)
+		l.bridge.closeCallback(l)
 	}
 }
 

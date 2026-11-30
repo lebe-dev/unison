@@ -592,6 +592,19 @@ func TestBluetoothDiscoveryDeduplicated(t *testing.T) {
 
 // TestBluetoothMetadataTags checks that the advertised metadata carries the
 // group discovery tag of the current epoch.
+func TestBluetoothDiscoveryExpiresWithoutAnotherCandidate(t *testing.T) {
+	n := newTestNode(t, vnet.NewNetwork(), fake.NewBus(), 25004)
+	clock := fake.NewClock(time.Now())
+	n.clock = clock
+	n.rememberBluetoothCandidate(ports.BluetoothCandidate{
+		ID: "link-8", Addr: bluetooth.NewAddr("link-8"),
+	})
+	clock.Advance(bluetoothCandidateTTL + time.Second)
+	if candidates := n.bluetoothCandidates(); len(candidates) != 0 {
+		t.Fatalf("%d expired candidates remained", len(candidates))
+	}
+}
+
 func TestBluetoothMetadataTags(t *testing.T) {
 	n := newTestNode(t, vnet.NewNetwork(), fake.NewBus(), 25100)
 	n.start(t)
