@@ -13,6 +13,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import app.unison.R
+import app.unison.bluetooth.BluetoothPlatform
 import app.unison.clipboard.HeldItems
 import app.unison.clipboard.HeldNotifications
 import app.unison.core.CoreClient
@@ -78,6 +79,7 @@ class UnisonService : Service() {
     private var transferNames = emptyList<String>()
     private var transfersCanceled = false
     private lateinit var discovery: NsdDiscovery
+    private lateinit var bluetooth: BluetoothPlatform
     private lateinit var network: NetworkMonitor
     private lateinit var blobs: BlobSink
     private lateinit var downloads: HistoryDownloads
@@ -89,6 +91,9 @@ class UnisonService : Service() {
         Journal.info("service created")
         NotificationChannels.create(this)
         discovery = NsdDiscovery(this)
+        // The backend exists before the core so the first state report reaches it.
+        bluetooth = BluetoothPlatform(this)
+        bluetooth.start()
         network = NetworkMonitor(this, ::onNetworkConditions)
         blobs = BlobSink(this, scope)
         downloads = HistoryDownloads(this, client)
@@ -134,24 +139,23 @@ class UnisonService : Service() {
             startInForeground(getString(R.string.service_starting))
         }
         startCore()
-        if (intent?.action == ACTION_DOWNLOAD_ITEM) {
-            intent.getStringExtra(EXTRA_ITEM_ID)?.let(::download)
-        }
-        if (intent?.action == ACTION_CANCEL_TRANSFERS) {
-            cancelTransfers()
-        }
-        if (intent?.action == ACTION_APPLY_ITEM) {
-            intent.getStringExtra(EXTRA_ITEM_ID)?.let(::applyItem)
-        }
-        if (intent?.action == ACTION_ACCEPT_REQUEST || intent?.action == ACTION_DECLINE_REQUEST) {
-            val requestId = intent.getStringExtra(EXTRA_REQUEST_ID)
-            if (requestId != null) {
+        runAction(intent)
+        return START_STICKY
+    }
+
+    /** Runs the action a notification or a screen asked for. */
+    private fun runAction(intent: Intent?) {
+        when (intent?.action) {
+            ACTION_DOWNLOAD_ITEM -> intent.getStringExtra(EXTRA_ITEM_ID)?.let(::download)
+            ACTION_CANCEL_TRANSFERS -> cancelTransfers()
+            ACTION_APPLY_ITEM -> intent.getStringExtra(EXTRA_ITEM_ID)?.let(::applyItem)
+            ACTION_REFRESH_BLUETOOTH -> refreshBluetoothState()
+            ACTION_ACCEPT_REQUEST, ACTION_DECLINE_REQUEST -> {
+                val requestId = intent.getStringExtra(EXTRA_REQUEST_ID) ?: return
                 answerRequest(requestId, accept = intent.action == ACTION_ACCEPT_REQUEST)
             }
-        }
-        if (intent?.action == ACTION_ACCEPT_MEDIATED || intent?.action == ACTION_DECLINE_MEDIATED) {
-            val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
-            if (sessionId != null) {
+            ACTION_ACCEPT_MEDIATED, ACTION_DECLINE_MEDIATED -> {
+                val sessionId = intent.getStringExtra(EXTRA_SESSION_ID) ?: return
                 answerMediated(
                     sessionId = sessionId,
                     accept = intent.action == ACTION_ACCEPT_MEDIATED,
@@ -159,7 +163,6 @@ class UnisonService : Service() {
                 )
             }
         }
-        return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -184,6 +187,7 @@ class UnisonService : Service() {
         if (coreStarted) {
             runBlocking(Dispatchers.IO) { stopCoreBlocking() }
         }
+        bluetooth.stop()
         super.onDestroy()
     }
 
@@ -258,6 +262,17 @@ class UnisonService : Service() {
         show(getString(R.string.service_waiting_wifi))
     }
 
+    /** Reports the permission and adapter state after the permission flow. */
+    private fun refreshBluetoothState() {
+        scope.launch {
+            coreMutex.withLock {
+                if (coreRunning) {
+                    bluetooth.refreshState()
+                }
+            }
+        }
+    }
+
     /** Sends the last known network conditions to the core. */
     private fun reportNetwork() {
         val state = network.conditions.toProto()
@@ -294,8 +309,10 @@ class UnisonService : Service() {
             // still call back into the platform of that instance.
             stopCoreBlocking()
             discovery.start()
-            Mobile.start(config.toByteArray(), CorePlatform(this, discovery, blobs))
+            Mobile.start(config.toByteArray(), CorePlatform(this, discovery, blobs, bluetooth))
             coreStarted = true
+            // The state has to reach the core before the Bluetooth setting can start a session.
+            bluetooth.refreshState()
             // The service may have been destroyed while the core started; then nobody else stops it.
             if (destroyed) {
                 Log.i(TAG, "core stopped right after the start, the service is gone")
@@ -844,6 +861,9 @@ class UnisonService : Service() {
         /** Stops the outgoing file transfers. */
         const val ACTION_CANCEL_TRANSFERS = "app.unison.action.CANCEL_TRANSFERS"
 
+        /** Reports the Bluetooth permission state after the permission flow. */
+        const val ACTION_REFRESH_BLUETOOTH = "app.unison.action.REFRESH_BLUETOOTH"
+
         /** Applies a clipboard item that waited for a confirmation. */
         const val ACTION_APPLY_ITEM = "app.unison.action.APPLY_ITEM"
 
@@ -878,6 +898,12 @@ class UnisonService : Service() {
 
         fun stop(context: Context) {
             context.stopService(Intent(context, UnisonService::class.java))
+        }
+
+        /** Reads the Bluetooth permission state again, for the screen that requested it. */
+        fun refreshBluetooth(context: Context) {
+            val intent = Intent(context, UnisonService::class.java).setAction(ACTION_REFRESH_BLUETOOTH)
+            ContextCompat.startForegroundService(context, intent)
         }
 
         /** Time between two reads of the running transfers. */

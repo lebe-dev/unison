@@ -19,6 +19,9 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
 
+        // The receiver never touches the radio. The backend opens no scanner or
+        // advertiser until the core starts a session, and the core does that
+        // only when its Bluetooth setting is on.
         try {
             UnisonService.start(context)
         } catch (e: Exception) {
