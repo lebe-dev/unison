@@ -59,6 +59,9 @@ object SpikeControlOp {
 
     /** Central reports its finished central to peripheral transfer. */
     const val BULK_DONE_UP = 0x03
+
+    /** Central reports the ATT payload it negotiated for the link. */
+    const val MTU_REPORT = 0x04
 }
 
 /** Field layout of the spike control characteristic, big endian. */

@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.util.Log
+import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
@@ -37,7 +38,7 @@ class SpikePeripheral(
     private val context: Context,
 ) {
     private companion object {
-        const val FLOW_PERMITS = 8
+        const val FLOW_PERMITS = 4
         const val FLOW_TIMEOUT_MS = 1000L
         const val PACE_MS = 8L
         const val CONNECT_TIMEOUT_MS = 20_000L
@@ -129,6 +130,13 @@ class SpikePeripheral(
     private val receiveLock = Any()
     private val receivedDatagrams = ArrayDeque<ByteArray>()
     private var droppedDatagrams = 0
+
+    private val uplinkDigest = MessageDigest.getInstance("SHA-256")
+    private val uplinkDigestLock = Any()
+    private val uplinkPayloadBytes = AtomicLong()
+    private val uplinkDatagrams = AtomicLong()
+
+    @Volatile private var uplinkVerified: Boolean? = null
 
     private val fragmentsReceived = AtomicLong()
     private val bytesReceived = AtomicLong()
@@ -350,15 +358,38 @@ class SpikePeripheral(
         return indicate(device, report)
     }
 
-    /** Records a central to peripheral bulk transfer and checks its hash. */
+    /** Checks a central to peripheral bulk transfer against the received bytes. */
     fun checkUplink(report: SpikeBulkReport): Boolean {
+        val received = synchronized(uplinkDigestLock) {
+            (uplinkDigest.clone() as MessageDigest).digest()
+        }
         val expected = SpikeSupport.sha256(SpikeSupport.fixedPayload(report.length))
-        val intact = expected.contentEquals(report.sha256)
+        val bytes = uplinkPayloadBytes.get()
+        val intact = bytes == report.length.toLong() && received.contentEquals(expected)
+        uplinkVerified = intact
         if (!intact) {
-            SpikeReport.note("peripheral: uplink payload did not match the fixed pattern")
+            SpikeReport.note(
+                "peripheral: uplink received $bytes of ${report.length} bytes, " +
+                    "sha ${if (received.contentEquals(expected)) "matches" else "differs"}",
+            )
         }
         return intact
     }
+
+    /** Reports the verification of the last uplink transfer, or null. */
+    fun uplinkVerification(): Boolean? = uplinkVerified
+
+    /** Reports the payload bytes the central delivered. */
+    fun uplinkBytesReceived(): Long = uplinkPayloadBytes.get()
+
+    /** Reports the SHA-256 of the uplink payload received so far. */
+    fun uplinkReceivedSha256(): String {
+        val digest = synchronized(uplinkDigestLock) { (uplinkDigest.clone() as MessageDigest).digest() }
+        return digest.joinToString("") { "%02x".format(it) }
+    }
+
+    /** Reports the datagrams the central delivered. */
+    fun uplinkDatagramsReceived(): Long = uplinkDatagrams.get()
 
     private fun aborted(
         length: Int,
@@ -512,10 +543,21 @@ class SpikePeripheral(
                 if (responseNeeded) {
                     server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
                 }
+                if (preparedWrite || offset != 0) {
+                    return
+                }
                 when (characteristic.uuid) {
                     SpikeProtocol.UPLINK -> acceptFragment(value)
                     SpikeProtocol.CONTROL -> acceptControl(value)
                 }
+            }
+
+            override fun onExecuteWrite(
+                device: BluetoothDevice,
+                requestId: Int,
+                execute: Boolean,
+            ) {
+                server?.sendResponse(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
             }
 
             override fun onNotificationSent(
@@ -566,13 +608,28 @@ class SpikePeripheral(
                 thread(name = "btspike-peripheral-bulk") {
                     val outcome = sendBulk(length)
                     if (outcome.aborted != null) {
-                        SpikeReport.note("peripheral: downlink stopped: ${outcome.aborted}")
+                        SpikeReport.note(
+                            "peripheral: downlink stopped after ${outcome.fragments} fragments, " +
+                                "${outcome.throughputKiBS} KiB/s: ${outcome.aborted}",
+                        )
                     }
                     sendBulkReport(
                         SpikeControlOp.BULK_DONE,
                         outcome,
                         SpikeSupport.sha256(SpikeSupport.fixedPayload(outcome.length)),
                     )
+                }
+            }
+            SpikeControlOp.MTU_REPORT -> {
+                if (value.size >= 3) {
+                    val payload = (value[1].toInt() and 0xFF shl 8) or (value[2].toInt() and 0xFF)
+                    val mtu = payload + 3
+                    if (mtu in 23..520) {
+                        Log.i("BtSpike", "mtu report $mtu")
+                        mtuBytes = mtu
+                        mtuEvents.add(mtu)
+                        reassembler = SpikeReassembler(attPayloadBytes())
+                    }
                 }
             }
             SpikeControlOp.BULK_DONE_UP -> {
@@ -608,6 +665,13 @@ class SpikePeripheral(
                 SpikeReport.note("peripheral: reassembly error: ${error.message}")
                 return
             } ?: return
+        if (fragment.channel == SpikeChannel.MAIN) {
+            synchronized(uplinkDigestLock) {
+                uplinkDigest.update(datagram)
+                uplinkPayloadBytes.addAndGet(datagram.size.toLong())
+                uplinkDatagrams.incrementAndGet()
+            }
+        }
         synchronized(receiveLock) {
             if (receivedDatagrams.size >= RECEIVE_QUEUE_DATAGRAMS) {
                 receivedDatagrams.removeFirst()
@@ -623,17 +687,26 @@ class SpikePeripheral(
         value: ByteArray,
         confirm: Boolean,
     ): Boolean {
-        acquirePermit()
-        synchronized(notificationLock) {
-            characteristic.value = value
-            val sent = server?.notifyCharacteristicChanged(device, characteristic, confirm) == true
+        repeat(4) { attempt ->
+            acquirePermit()
+            val sent =
+                synchronized(notificationLock) {
+                    characteristic.value = value
+                    val result = server?.notifyCharacteristicChanged(device, characteristic, confirm) == true
+                    if (result) {
+                        outstandingNotifications.incrementAndGet()
+                    } else {
+                        notifyPermits.release()
+                    }
+                    result
+                }
             if (sent) {
-                outstandingNotifications.incrementAndGet()
-            } else {
-                notifyPermits.release()
+                return true
             }
-            return sent
+            SpikeReport.note("peripheral: notification refused, retry ${attempt + 1}")
+            Thread.sleep(50)
         }
+        return false
     }
 
     private fun indicate(

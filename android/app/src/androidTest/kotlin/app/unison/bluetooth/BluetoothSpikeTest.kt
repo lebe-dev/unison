@@ -203,7 +203,7 @@ class BluetoothSpikeTest {
             )
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(serveMs)
             var bulkSeen = false
-            val bulkDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180)
+            val bulkDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(300)
             while (System.nanoTime() < bulkDeadline && System.nanoTime() < deadline) {
                 if (peripheral.downlinkOutcomes.isNotEmpty() || peripheral.uplinkReports.isNotEmpty()) {
                     bulkSeen = true
@@ -535,6 +535,9 @@ class BluetoothSpikeTest {
         val mtuRaw = peripheral.attMtu()
         val downlink = peripheral.downlinkOutcomes.toList()
         val uplink = peripheral.uplinkReports.toList()
+        val uplinkBytes = peripheral.uplinkBytesReceived()
+        val uplinkSha = peripheral.uplinkReceivedSha256()
+        val uplinkVerified = peripheral.uplinkVerification()
         val peakReassembly = peripheral.reassemblyStats().peakBytes
     }
 
@@ -559,10 +562,9 @@ class BluetoothSpikeTest {
                 connectSamples.add((at - previous) / 1_000_000.0)
             }
         }
-        val uplinkHex = uplink?.sha256?.joinToString("") { "%02x".format(it) }
         val downlinkHex = downlink?.sha256Hex
         val downlinkIntact = downlinkHex == expected
-        val uplinkIntact = uplinkHex == expected
+        val uplinkIntact = snapshot.uplinkVerified == true
         val row =
             JSONObject()
                 .put("name", "peripheral@${snapshot.mtuPayload}")
@@ -590,15 +592,15 @@ class BluetoothSpikeTest {
                 .put("disconnect_ms", JSONObject.NULL)
                 .put("payload_sha256", downlinkHex ?: JSONObject.NULL)
                 .put("corrupted", if (downlink == null) JSONObject.NULL else !downlinkIntact)
-                .put("uplink_bytes", uplink?.length ?: JSONObject.NULL)
+                .put("uplink_bytes", if (snapshot.uplinkBytes > 0) snapshot.uplinkBytes else JSONObject.NULL)
                 .put("uplink_fragments", JSONObject.NULL)
                 .put("uplink_packets", uplink?.packets ?: JSONObject.NULL)
                 .put("uplink_measured_ms", uplink?.elapsedMs ?: JSONObject.NULL)
                 .put(
                     "uplink_throughput_kib_s",
                     uplink?.let { SpikeSupport.throughputKiBS(it.length, it.elapsedMs.toDouble()) } ?: JSONObject.NULL,
-                ).put("uplink_sha256", uplinkHex ?: JSONObject.NULL)
-                .put("uplink_corrupted", if (uplink == null) JSONObject.NULL else !uplinkIntact)
+                ).put("uplink_sha256", if (snapshot.uplinkBytes > 0) snapshot.uplinkSha else JSONObject.NULL)
+                .put("uplink_corrupted", snapshot.uplinkVerified?.let { !it } ?: JSONObject.NULL)
                 .put("connect_count", snapshot.connectAt.size)
                 .put("disconnect_count", snapshot.disconnectAt.size)
                 .put("expected_sha256", expected)
