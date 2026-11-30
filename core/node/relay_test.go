@@ -85,13 +85,15 @@ func setRelay(t *testing.T, n *testNode, url string) {
 	}
 }
 
-// waitPath waits until the node has a session with the peer over the path.
+// waitPath waits until the node has a session with the peer over the path. A
+// link reports the new path as soon as the connection is installed, so the
+// session itself is part of the condition.
 func waitPath(t *testing.T, n *testNode, peer model.DeviceID, path model.Path) {
 	t.Helper()
 
 	deadline := time.Now().Add(testTimeout)
 	for time.Now().Before(deadline) {
-		if state := n.peerState(peer); state.Online && state.Path == path {
+		if state := n.peerState(peer); state.Online && state.Path == path && n.online(peer) {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
