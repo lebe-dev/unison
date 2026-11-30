@@ -75,6 +75,15 @@ just test-keychain        # Keychain integration tests against the login Keychai
 just keychain-reset       # delete the Keychain items of the dev and test services
 just test-pasteboard      # pasteboard integration tests against the real pasteboard
 just test-clipboard       # Win32 clipboard integration tests, run on Windows
+just test-bluetooth       # Bluetooth core unit tests with the race detector
+just test-bluetooth-node  # Bluetooth node scenarios with the race detector
+just test-bluetooth-e2e   # fake-radio end-to-end scenarios of the Bluetooth path
+just test-bluetooth-e2e-negative  # prove the e2e checks reject a duplicate and a corrupt payload
+just test-bluetooth-all   # every Go Bluetooth check of the recipes above
+just fuzz-bluetooth       # fuzz smoke of the Bluetooth metadata and fragment parsers
+just test-bluetooth-android  # Android Bluetooth unit tests and Kotlin checks
+just test-bluetooth-desktop  # desktop Bluetooth and journal component tests
+just build-cross          # build every Go package for Windows and Linux without cgo
 just test-blob-large      # large blob round trip, writes about 1.2 GiB
 just btspike              # Bluetooth spike harness, writes bin/btspike-results.json
 just lint                 # every linter of the repository
@@ -137,52 +146,27 @@ the packaging recipes. In the same way, the Go recipes run `golangci-lint` first
 `just test`, `just e2e-build` and `just aar`, while `just vet-windows` and `just vet-linux` lint
 with the `GOOS` and `GOARCH` of their target so the platform files are covered.
 
-## Bluetooth
-
-The BLE wire formats, the reassembler and the packet connections are in `core/bluetooth`. The
-production files are built without a tag; the spike harness in `internal/btspike` and its copies
-in `core/bluetooth` sit behind the `btspike` tag, so `just btspike` never mixes with the production
-build. The Android backend is Kotlin in `app.unison.bluetooth`; the macOS backend is
-`platform/darwin/bluetooth`, which needs cgo and only works from a signed bundle. Windows and Linux
-have no backend in this release, and a nil, unsupported or denied radio leaves the local network and
-the relay untouched.
-
-The unit tests and the race detector cover the codecs, the fake radio and the node:
-
-```sh
-go test -count=1 ./core/bluetooth ./core/node ./core/pairing ./core/policy ./core/api
-go test -count=1 -race ./core/bluetooth ./core/node
-go test -count=1 -tags btspike ./core/bluetooth ./internal/btspike
-just btspike
-```
-
-The macOS hardware smoke compiles on every host and runs on a Mac with an adapter and a person at
-the keyboard, because the first session needs the Bluetooth permission of the signed bundle:
-
-```sh
-go test -c -tags bluetoothhw ./platform/darwin/bluetooth
-go test -count=1 ./platform/darwin/...
-just build-unisond-host
-```
-
-The smoke covers a 64 KiB loopback transfer in both directions and checks that both ends negotiated
-the same ATT payload. A daemon built with `CGO_ENABLED=0` reports the radio as unsupported.
-
-The Android instrumentation test is `app.unison.bluetooth.BluetoothBackendTest`. It grants the
-nearby device permissions itself, and the central check needs a second device that advertises the
-service and the `btPeer=true` argument:
-
-```sh
-just aar
-./android/gradlew -p android :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=app.unison.bluetooth.BluetoothBackendTest \
-  -Pandroid.testInstrumentationRunnerArguments.btPeer=true
-```
-
 A full Bluetooth pair needs two devices with the adapter on, no local network, and the switch on in
 the app of each side. The states and the troubleshooting are described in the architecture page on
 [Bluetooth](docs/architecture/bluetooth.md).
 
+The Bluetooth checks need no Bluetooth adapter and no second device. `just test-bluetooth` runs the
+core packages with the race detector, `just test-bluetooth-node` runs the node scenarios of the
+path with the race detector, and `just test-bluetooth-e2e` runs the end-to-end scenarios over the
+in-memory radio, the virtual local network and an in-process relay. `just test-bluetooth-all` runs
+all of them. `just test-bluetooth-e2e-negative` repeats two scenarios with `BT_E2E_INJECT=duplicate`
+and `BT_E2E_INJECT=corrupt` and fails when the scenario does not fail, which proves that a passing
+run is not vacuous.
+
+`just test-bluetooth-android` rebuilds `android/core/core.aar` and runs the Android Bluetooth unit
+tests with ktlint and detekt, so it needs the Android SDK and the NDK. `just test-bluetooth-desktop`
+runs the Bluetooth, journal and history component tests and needs `yarn install` in `desktop/`.
+`just build-cross` builds every Go package for Windows and Linux, and `just vet-windows` and
+`just vet-linux` add `go vet` and `golangci-lint` for their target. Windows and Linux have no
+Bluetooth backend yet, so these checks prove that the shared code compiles and do not run it.
+`just vet-windows`, `just vet-linux` and `just lint-go` pass `--allow-parallel-runners` to
+`golangci-lint`, so they may run next to each other; keep the Android and desktop recipes apart
+because Gradle and yarn share their own locks.
 
 ## Releases
 
