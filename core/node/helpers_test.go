@@ -289,8 +289,8 @@ func waitNewSession(t *testing.T, n *testNode, peer model.DeviceID, before uint6
 		t.Fatalf("the node has no link to %s", peer)
 	}
 	l.mu.Lock()
-	state := fmt.Sprintf("gen %d, want above %d, online %v, conn %v, session %v, blocked %v, dialing %v, attempts %d",
-		l.gen, before, l.online, l.conn != nil, l.sess != nil, l.blocked, l.dialing, l.attempts)
+	state := fmt.Sprintf("gen %d, want above %d, online %v, conn %v, session %v, blocked %v, dialing %v/%v, attempts %d",
+		l.gen, before, l.online, l.conn != nil, l.sess != nil, l.blocked, l.dialingLAN, l.dialingBT, l.attempts)
 	l.mu.Unlock()
 	t.Fatalf("the node did not open a new session with %s within %v (%s)", peer, testTimeout, state)
 }
@@ -364,8 +364,8 @@ func (n *testNode) linkState(peer model.DeviceID) string {
 
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return fmt.Sprintf("gen %d, online %v, conn %v, session %v, blocked %v, dialing %v, upgrade %v, attempts %d, sockets %v",
-		l.gen, l.online, l.conn != nil, l.sess != nil, l.blocked, l.dialing, l.upgrade, l.attempts, n.sockets.boundAddrs())
+	return fmt.Sprintf("gen %d, online %v, conn %v, session %v, path %v, blocked %v, dialing %v/%v, upgrade %v, attempts %d, sockets %v",
+		l.gen, l.online, l.conn != nil, l.sess != nil, l.path, l.blocked, l.dialingLAN, l.dialingBT, l.upgrade, l.attempts, n.sockets.boundAddrs())
 }
 
 // waitClipboard waits until the clipboard holds the plain text want.

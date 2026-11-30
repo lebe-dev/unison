@@ -95,11 +95,16 @@ func (n *Node) BluetoothEnabled(ctx context.Context) (bool, error) {
 }
 
 // SetBluetoothEnabled stores whether the Bluetooth path may be used. A disabled
-// path keeps LAN and relay unchanged.
+// path keeps LAN and relay unchanged: the radio session stops and the Bluetooth
+// bearer disappears, while an enabled one starts when the radio is ready.
 func (n *Node) SetBluetoothEnabled(ctx context.Context, enabled bool) error {
 	if err := n.db.Settings().SetBool(ctx, SettingBluetoothEnabled, enabled); err != nil {
 		return fmt.Errorf("node: store the Bluetooth setting: %w", err)
 	}
+	if !enabled {
+		n.stopBluetoothSession()
+	}
+	n.wakeBluetooth()
 	n.log.Info("Bluetooth setting changed", "enabled", enabled)
 	return nil
 }

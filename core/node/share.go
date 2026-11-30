@@ -64,6 +64,21 @@ func (p sharePolicy) DecideShare(ctx context.Context, peer model.DeviceID, size 
 	}
 }
 
+// guardShareSend refuses a file offer to a peer that is reachable over
+// Bluetooth only: that bearer carries clipboard text, so the files need the
+// local network or the relay.
+func (n *Node) guardShareSend(_ context.Context, peer model.DeviceID) error {
+	l := n.lookup(peer)
+	if l == nil || !l.pathIs(model.PathBluetooth) {
+		return nil
+	}
+	// A non-text item on a Bluetooth session asks the link loop for the relay,
+	// so a retry can use it.
+	l.noteTraffic(model.KindFiles)
+	l.wake()
+	return policy.BluetoothRefusal(model.KindFiles)
+}
+
 // openShare creates the file transfer service of the node.
 func (n *Node) openShare(db *store.Store) error {
 	service, err := share.New(share.Options{
@@ -71,6 +86,7 @@ func (n *Node) openShare(db *store.Store) error {
 		Trust:      n.trust,
 		Fetcher:    n.fetcher,
 		Policy:     sharePolicy{node: n},
+		SendGuard:  n.guardShareSend,
 		Settings:   db.Settings(),
 		Downloads:  n.cfg.ShareDownloads,
 		Sink:       n.cfg.ShareSink,

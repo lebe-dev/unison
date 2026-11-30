@@ -1,0 +1,684 @@
+package node
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"net"
+	"time"
+
+	"github.com/lebe-dev/unison/core/bluetooth"
+	"github.com/lebe-dev/unison/core/discovery"
+	"github.com/lebe-dev/unison/core/model"
+	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/core/session"
+	"github.com/lebe-dev/unison/core/transport"
+)
+
+// Bluetooth path parameters.
+const (
+	// BluetoothScanWindow bounds one discovery burst. A burst starts with a
+	// text item that has no local network path and never runs in a loop.
+	BluetoothScanWindow = 5 * time.Second
+	// bluetoothStatePoll is how often a stopped radio session looks at the
+	// adapter and permission again.
+	bluetoothStatePoll = 2 * time.Second
+	// bluetoothMetadataInterval refreshes the advertised discovery tags, so a
+	// tag epoch change reaches the peers without a radio restart.
+	bluetoothMetadataInterval = 5 * time.Minute
+	// maxBluetoothCandidates bounds the in-memory candidates.
+	maxBluetoothCandidates = 32
+	// bluetoothCandidateTTL is how long a remembered candidate stays usable.
+	bluetoothCandidateTTL = 10 * time.Minute
+)
+
+// bluetoothCandidate is one discovered Bluetooth device. It lives in memory
+// only and never leaves the process.
+type bluetoothCandidate struct {
+	endpoint Endpoint
+	metadata []byte
+	seen     time.Time
+}
+
+// bluetoothBurst is one bounded discovery burst. It serves every peer that
+// needs a Bluetooth text path when it started.
+type bluetoothBurst struct {
+	cancel context.CancelFunc
+	// want holds the peers the burst looks for.
+	want map[model.DeviceID]struct{}
+	// pending holds the text items that had no bearer and are announced again
+	// once a session opens.
+	pending map[model.DeviceID]model.ClipItem
+	// tried holds the peer and candidate pairs already dialed by the burst.
+	tried map[string]struct{}
+}
+
+// bluetoothLoop keeps the Bluetooth path in step with the setting and the radio
+// state until the node stops. A radio that is unsupported, switched off or not
+// permitted is retried later and never fails the node.
+func (n *Node) bluetoothLoop(ctx context.Context) {
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		if !n.bluetoothWanted(ctx) {
+			n.stopBluetoothSession()
+			if !n.waitBluetooth(ctx, 0) {
+				return
+			}
+			continue
+		}
+		if state := n.bt.State(); !bluetoothUsable(state) {
+			n.log.Debug("bluetooth path is unavailable",
+				"supported", state.Supported,
+				"permission", state.Permission.String(),
+				"adapter", state.Adapter.String(),
+			)
+			if !n.waitBluetooth(ctx, bluetoothStatePoll) {
+				return
+			}
+			continue
+		}
+		if err := n.serveBluetoothSession(ctx); err != nil && ctx.Err() == nil {
+			n.log.Debug("bluetooth session ended", "error", err)
+		}
+		if !n.waitBluetooth(ctx, bluetoothStatePoll) {
+			return
+		}
+	}
+}
+
+// bluetoothWanted reports whether the stored setting enables the path.
+func (n *Node) bluetoothWanted(ctx context.Context) bool {
+	enabled, err := n.BluetoothEnabled(ctx)
+	if err != nil {
+		n.log.Debug("reading the Bluetooth setting failed", "error", err)
+		return false
+	}
+	return enabled
+}
+
+// serveBluetoothSession starts one radio session and serves its incoming links
+// until the session or the node ends.
+func (n *Node) serveBluetoothSession(ctx context.Context) error {
+	metadata, err := n.bluetoothMetadata(ctx)
+	if err != nil {
+		n.log.Warn("building the Bluetooth metadata failed", "error", err)
+		metadata = nil
+	}
+	if metadata == nil {
+		metadata, _ = bluetooth.EncodeMetadata(bluetooth.Metadata{})
+	}
+
+	sessionCtx, cancel := context.WithCancel(ctx)
+	if err := n.bt.Start(sessionCtx, ports.BluetoothConfig{Metadata: metadata, Advertise: true}); err != nil {
+		cancel()
+		return err
+	}
+
+	n.btMu.Lock()
+	n.btRun = true
+	n.btCancel = cancel
+	n.btMu.Unlock()
+
+	n.spawn(func() { n.bluetoothMetadataLoop(sessionCtx) })
+	err = n.bluetoothAcceptLoop(sessionCtx)
+
+	n.btMu.Lock()
+	wasRun := n.btRun
+	n.btRun = false
+	n.btCancel = nil
+	n.btMu.Unlock()
+	cancel()
+	if wasRun {
+		_ = n.bt.Stop()
+	}
+	if errors.Is(err, context.Canceled) || errors.Is(err, net.ErrClosed) {
+		return nil
+	}
+	return err
+}
+
+// bluetoothAcceptLoop serves the links a peer opens. Each link carries one
+// authenticated session and is closed with it.
+func (n *Node) bluetoothAcceptLoop(ctx context.Context) error {
+	for {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		link, err := n.bt.Accept(ctx)
+		if err != nil {
+			return err
+		}
+		if link == nil {
+			continue
+		}
+		n.spawn(func() { n.serveBluetoothLink(ctx, link) })
+	}
+}
+
+// serveBluetoothLink opens the main channel of an incoming link and waits for
+// the peer connection. The peer goes through the same verifier as every other
+// bearer, so an unknown or revoked device is closed before the session Hello.
+func (n *Node) serveBluetoothLink(ctx context.Context, link ports.BluetoothLink) {
+	bearer, err := openBluetoothBearer(link, n.identity, n.bluetoothVerifier(), n.cfg.Transport, true)
+	if err != nil {
+		n.log.Debug("opening an incoming Bluetooth link failed", "error", err)
+		return
+	}
+
+	acceptCtx, cancel := context.WithTimeout(ctx, n.limits.DialTimeout)
+	defer cancel()
+	conn, err := bearer.listener.Accept(acceptCtx)
+	if err != nil {
+		n.log.Debug("incoming Bluetooth connection was refused", "error", err)
+		bearer.close()
+		return
+	}
+	if _, err := n.attachRelease(ctx, conn, true, bearer.release()); err != nil && !errors.Is(err, errSuperseded) {
+		n.log.Debug("incoming Bluetooth connection dropped", "error", err)
+	}
+}
+
+// dialBluetooth opens a link to a candidate and returns an authenticated
+// connection with the release of its bearer.
+func (n *Node) dialBluetooth(ctx context.Context, candidate ports.BluetoothCandidate) (*transport.Conn, func(), error) {
+	if candidate.Addr == nil {
+		return nil, nil, errors.New("node: bluetooth candidate has no address")
+	}
+	ctx, cancel := context.WithTimeout(ctx, n.limits.DialTimeout)
+	defer cancel()
+
+	link, err := n.bt.Connect(ctx, candidate)
+	if err != nil {
+		return nil, nil, err
+	}
+	bearer, err := openBluetoothBearer(link, n.identity, n.bluetoothVerifier(), n.cfg.Transport, false)
+	if err != nil {
+		return nil, nil, err
+	}
+	conn, err := bearer.dialer.Dial(ctx, candidate.Addr)
+	if err != nil {
+		bearer.close()
+		return nil, nil, err
+	}
+	return conn, bearer.release(), nil
+}
+
+// bluetoothVerifier returns the verifier every Bluetooth connection uses.
+func (n *Node) bluetoothVerifier() peerVerifier {
+	return peerVerifier{trust: n.trust, friendsOn: n.friendsOn}
+}
+
+// bluetoothMetadata builds the metadata record of the radio session: the group
+// discovery tags and, while the friends mode is on, the friend tags.
+func (n *Node) bluetoothMetadata(ctx context.Context) ([]byte, error) {
+	now := n.clock.Now()
+	metadata := bluetooth.Metadata{}
+
+	keys, err := n.trust.DiscoveryKeys(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, key := range keys {
+		if len(metadata.MainTags) >= bluetooth.MaxMainTags {
+			break
+		}
+		var tag bluetooth.Tag
+		copy(tag[:], discovery.TagBytes(key, now))
+		metadata.MainTags = append(metadata.MainTags, tag)
+	}
+	if len(metadata.MainTags) > 0 {
+		metadata.Flags |= bluetooth.MetadataFlagMain
+	}
+
+	if n.friendsOn() {
+		keys, err := n.trust.FriendsDiscoveryKeys(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, key := range keys {
+			if len(metadata.FriendTags) >= bluetooth.MaxFriendTags {
+				break
+			}
+			var tag bluetooth.Tag
+			copy(tag[:], discovery.TagBytes(key, now))
+			metadata.FriendTags = append(metadata.FriendTags, tag)
+		}
+		if len(metadata.FriendTags) > 0 {
+			metadata.Flags |= bluetooth.MetadataFlagFriends
+		}
+	}
+
+	return bluetooth.EncodeMetadata(metadata)
+}
+
+// updateBluetoothMetadata replaces the advertised metadata after the discovery
+// key, the friends mode or the pairing window changed.
+func (n *Node) updateBluetoothMetadata(ctx context.Context) {
+	if !n.bluetoothRunning() {
+		return
+	}
+	metadata, err := n.bluetoothMetadata(ctx)
+	if err != nil {
+		n.log.Debug("building the Bluetooth metadata failed", "error", err)
+		return
+	}
+	if err := n.bt.UpdateMetadata(metadata); err != nil {
+		n.log.Debug("updating the Bluetooth metadata failed", "error", err)
+	}
+}
+
+// bluetoothMetadataLoop refreshes the advertised tags at the epoch change.
+func (n *Node) bluetoothMetadataLoop(ctx context.Context) {
+	ticker := time.NewTicker(bluetoothMetadataInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			n.updateBluetoothMetadata(ctx)
+		}
+	}
+}
+
+// noteTraffic records the kind of item the link has to carry and moves the
+// session towards the bearer that serves it: a text item without a local
+// network starts a bounded discovery burst, and a non-text item on a Bluetooth
+// session asks for the relay.
+func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, delivered bool) {
+	l.noteTraffic(item.Kind)
+	if l.pathIs(model.PathLAN) {
+		return
+	}
+	if item.Kind != model.KindText {
+		if l.pathIs(model.PathBluetooth) {
+			// The link loop sees the new kind and opens the relay path.
+			l.wake()
+		}
+		return
+	}
+	if l.pathIs(model.PathBluetooth) {
+		return
+	}
+	if n.bt == nil {
+		return
+	}
+	prefer, err := n.BluetoothPreferText(ctx)
+	if err != nil {
+		n.log.Debug("reading the Bluetooth text preference failed", "error", err)
+		return
+	}
+	if !prefer || !n.bluetoothRunning() {
+		return
+	}
+	n.startBluetoothBurst(l.id, item, !delivered)
+}
+
+// startBluetoothBurst looks for the peer over Bluetooth. One burst serves every
+// peer that needs a text path when it starts, so a second item does not start a
+// second scan.
+func (n *Node) startBluetoothBurst(peer model.DeviceID, item model.ClipItem, resend bool) {
+	runCtx := n.runContext()
+	if runCtx == nil {
+		return
+	}
+
+	n.btMu.Lock()
+	if !n.btRun {
+		n.btMu.Unlock()
+		return
+	}
+	if burst := n.btBurst; burst != nil {
+		burst.want[peer] = struct{}{}
+		if resend {
+			burst.pending[peer] = item
+		}
+		n.btMu.Unlock()
+		return
+	}
+
+	ctx, cancel := context.WithCancel(runCtx)
+	burst := &bluetoothBurst{
+		cancel:  cancel,
+		want:    map[model.DeviceID]struct{}{peer: {}},
+		pending: make(map[model.DeviceID]model.ClipItem),
+		tried:   make(map[string]struct{}),
+	}
+	if resend {
+		burst.pending[peer] = item
+	}
+	n.btBurst = burst
+	n.btMu.Unlock()
+
+	n.spawn(func() { n.runBluetoothBurst(ctx, burst) })
+}
+
+// runBluetoothBurst scans for the peers of the burst until the window ends, the
+// node stops, or every peer found a session.
+func (n *Node) runBluetoothBurst(ctx context.Context, burst *bluetoothBurst) {
+	defer n.finishBluetoothBurst(burst)
+
+	scanCtx, cancel := context.WithTimeout(ctx, BluetoothScanWindow)
+	defer cancel()
+
+	candidates, err := n.bt.Scan(scanCtx)
+	if err != nil {
+		n.log.Debug("Bluetooth discovery burst failed", "error", err)
+		return
+	}
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case candidate, ok := <-candidates:
+			if !ok {
+				return
+			}
+			n.handleBluetoothCandidate(scanCtx, burst, candidate)
+		}
+	}
+}
+
+// handleBluetoothCandidate filters one candidate and dials it for every peer of
+// the burst that has not tried it yet.
+func (n *Node) handleBluetoothCandidate(ctx context.Context, burst *bluetoothBurst, candidate ports.BluetoothCandidate) {
+	if candidate.ID == "" || candidate.Addr == nil {
+		return
+	}
+	if !n.bluetoothCandidateTrusted(ctx, candidate) {
+		return
+	}
+	n.rememberBluetoothCandidate(candidate)
+
+	n.btMu.Lock()
+	peers := make([]model.DeviceID, 0, len(burst.want))
+	items := make(map[model.DeviceID]model.ClipItem, len(burst.want))
+	for peer := range burst.want {
+		key := peer.String() + "\x00" + candidate.ID
+		if _, ok := burst.tried[key]; ok {
+			continue
+		}
+		burst.tried[key] = struct{}{}
+		peers = append(peers, peer)
+		if item, ok := burst.pending[peer]; ok {
+			items[peer] = item
+		}
+	}
+	n.btMu.Unlock()
+
+	for _, peer := range peers {
+		item := items[peer]
+		n.spawn(func() { n.tryBluetoothCandidate(ctx, peer, item, candidate) })
+	}
+}
+
+// tryBluetoothCandidate dials one candidate for one peer. A failed attempt backs
+// off the Bluetooth path only and never marks the peer unreachable. The dial is
+// bounded by the burst; the session that follows belongs to the node, so a
+// burst that stops when another peer connected does not cut it off.
+func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, item model.ClipItem, candidate ports.BluetoothCandidate) {
+	if ctx.Err() != nil || !n.bluetoothRunning() {
+		return
+	}
+	l := n.lookup(peer)
+	if l == nil || !l.beginBluetoothDial(n.clock.Now()) {
+		return
+	}
+	defer l.endBluetoothDial()
+
+	conn, release, err := n.dialBluetooth(ctx, candidate)
+	if err != nil {
+		if ctx.Err() == nil {
+			l.bluetoothFailed(n.clock.Now(), n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)
+			n.log.Debug("Bluetooth peer did not answer",
+				"endpoint", EndpointFromAddr(candidate.Addr).String(), "error", err)
+		}
+		return
+	}
+
+	runCtx := n.runContext()
+	if runCtx == nil {
+		_ = conn.Close()
+		release()
+		return
+	}
+	sess, err := n.attachRelease(runCtx, conn, false, release)
+	if err != nil {
+		n.log.Debug("Bluetooth connection refused",
+			"endpoint", EndpointFromAddr(candidate.Addr).String(), "superseded", errors.Is(err, errSuperseded), "error", err)
+		return
+	}
+	if sess == nil || sess.DeviceID() != peer {
+		return
+	}
+	l.bluetoothConnected()
+	if item.ID.IsZero() {
+		return
+	}
+	if err := n.announceClip(runCtx, sess, item); err != nil {
+		n.log.Debug("clipboard announcement over Bluetooth failed", "peer", peer, "error", err)
+	}
+}
+
+// bluetoothCandidateTrusted reports whether the metadata of a candidate names
+// this group. A device without any tag is dialed, like an untagged local network
+// announcement: the handshake still decides whether it is a paired peer.
+func (n *Node) bluetoothCandidateTrusted(ctx context.Context, candidate ports.BluetoothCandidate) bool {
+	metadata, err := bluetooth.DecodeMetadata(candidate.Metadata)
+	if err != nil {
+		return false
+	}
+	if len(metadata.MainTags) == 0 && len(metadata.FriendTags) == 0 {
+		return true
+	}
+
+	now := n.clock.Now()
+	if len(metadata.MainTags) > 0 {
+		keys, err := n.trust.DiscoveryKeys(ctx)
+		if err != nil {
+			n.log.Debug("reading the discovery keys failed", "error", err)
+		}
+		for _, tag := range metadata.MainTags {
+			for _, key := range keys {
+				if bytes.Equal(tag[:], discovery.TagBytes(key, now)) {
+					return true
+				}
+			}
+		}
+	}
+	if n.friendsOn() && len(metadata.FriendTags) > 0 {
+		keys, err := n.trust.FriendsDiscoveryKeys(ctx)
+		if err != nil {
+			n.log.Debug("reading the friends keys failed", "error", err)
+		}
+		for _, tag := range metadata.FriendTags {
+			for _, key := range keys {
+				if bytes.Equal(tag[:], discovery.TagBytes(key, now)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
+}
+
+// rememberBluetoothCandidate caches a candidate by its ID, so a metadata update
+// of the same device does not make a second entry.
+func (n *Node) rememberBluetoothCandidate(candidate ports.BluetoothCandidate) {
+	if candidate.ID == "" || candidate.Addr == nil {
+		return
+	}
+	endpoint := EndpointFromAddr(candidate.Addr)
+	if endpoint.Kind != EndpointBluetooth {
+		return
+	}
+
+	now := n.clock.Now()
+	n.btMu.Lock()
+	defer n.btMu.Unlock()
+	for id, known := range n.btSeen {
+		if now.Sub(known.seen) > bluetoothCandidateTTL {
+			delete(n.btSeen, id)
+		}
+	}
+	if _, ok := n.btSeen[candidate.ID]; !ok && len(n.btSeen) >= maxBluetoothCandidates {
+		n.evictBluetoothCandidateLocked()
+	}
+	n.btSeen[candidate.ID] = bluetoothCandidate{
+		endpoint: endpoint,
+		metadata: bytes.Clone(candidate.Metadata),
+		seen:     now,
+	}
+}
+
+// evictBluetoothCandidateLocked drops the oldest candidate. The caller must
+// hold btMu.
+func (n *Node) evictBluetoothCandidateLocked() {
+	oldest := ""
+	var seen time.Time
+	for id, known := range n.btSeen {
+		if oldest == "" || known.seen.Before(seen) {
+			oldest, seen = id, known.seen
+		}
+	}
+	delete(n.btSeen, oldest)
+}
+
+// bluetoothCandidates returns a snapshot of the cached candidates.
+func (n *Node) bluetoothCandidates() map[string]Endpoint {
+	n.btMu.Lock()
+	defer n.btMu.Unlock()
+	candidates := make(map[string]Endpoint, len(n.btSeen))
+	for id, known := range n.btSeen {
+		candidates[id] = known.endpoint
+	}
+	return candidates
+}
+
+// bluetoothAttached settles the text need of a peer that opened a session and
+// stops a burst that has nothing left to find.
+func (n *Node) bluetoothAttached(id model.DeviceID) {
+	n.btMu.Lock()
+	burst := n.btBurst
+	if burst == nil {
+		n.btMu.Unlock()
+		return
+	}
+	delete(burst.want, id)
+	delete(burst.pending, id)
+	if len(burst.want) == 0 {
+		n.btBurst = nil
+		burst.cancel()
+	}
+	n.btMu.Unlock()
+}
+
+// finishBluetoothBurst clears the burst after its goroutine ends.
+func (n *Node) finishBluetoothBurst(burst *bluetoothBurst) {
+	n.btMu.Lock()
+	if n.btBurst == burst {
+		n.btBurst = nil
+	}
+	n.btMu.Unlock()
+	burst.cancel()
+}
+
+// bluetoothRunning reports whether a radio session runs.
+func (n *Node) bluetoothRunning() bool {
+	n.btMu.Lock()
+	defer n.btMu.Unlock()
+	return n.btRun
+}
+
+// stopBluetoothSession stops the radio session and everything it carries.
+func (n *Node) stopBluetoothSession() {
+	n.btMu.Lock()
+	running := n.btRun
+	cancel := n.btCancel
+	n.btRun = false
+	n.btCancel = nil
+	n.btMu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	if running && n.bt != nil {
+		_ = n.bt.Stop()
+	}
+}
+
+// stopBluetooth releases every Bluetooth resource of the node.
+func (n *Node) stopBluetooth() {
+	n.stopBluetoothSession()
+
+	n.btMu.Lock()
+	if burst := n.btBurst; burst != nil {
+		n.btBurst = nil
+		burst.cancel()
+	}
+	clear(n.btSeen)
+	n.btMu.Unlock()
+
+	if n.bt == nil {
+		return
+	}
+	if err := n.bt.Stop(); err != nil && !errors.Is(err, net.ErrClosed) {
+		n.log.Debug("stopping the Bluetooth radio failed", "error", err)
+	}
+}
+
+// BluetoothState returns the state of the radio and whether the path is
+// running. A node without a radio reports an empty state.
+func (n *Node) BluetoothState() (ports.BluetoothState, bool) {
+	if n.bt == nil {
+		return ports.BluetoothState{}, false
+	}
+	return n.bt.State(), n.bluetoothRunning()
+}
+
+// wakeBluetooth tells the Bluetooth loop to look at the setting again.
+func (n *Node) wakeBluetooth() {
+	select {
+	case n.btSig <- struct{}{}:
+	default:
+	}
+}
+
+// waitBluetooth waits for the delay, a setting change or the end of the node. A
+// zero delay waits for the setting change only.
+func (n *Node) waitBluetooth(ctx context.Context, delay time.Duration) bool {
+	var timer <-chan time.Time
+	if delay > 0 {
+		timer = time.After(delay)
+	}
+	select {
+	case <-ctx.Done():
+		return false
+	case <-n.btSig:
+		return true
+	case <-timer:
+		return true
+	}
+}
+
+// runContext returns the lifecycle context of the node, or nil before it runs.
+func (n *Node) runContext() context.Context {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.state != stateRunning || n.ctx == nil {
+		return nil
+	}
+	return n.ctx
+}
+
+// bluetoothUsable reports whether the radio can run a session.
+func bluetoothUsable(state ports.BluetoothState) bool {
+	return state.Supported && state.Permission == ports.PermissionGranted && state.Adapter == ports.AdapterOn
+}
+
+// announceClip sends one item on one session.
+func (n *Node) announceClip(ctx context.Context, sess *session.Session, item model.ClipItem) error {
+	return sess.Send(ctx, clipMessage(item))
+}

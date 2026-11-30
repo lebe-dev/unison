@@ -23,11 +23,7 @@ var (
 func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
 	n.publish(Event{Kind: EventClipboard, Local: true, Item: item})
 
-	msg := &wirev1.ControlMessage{
-		Body: &wirev1.ControlMessage_ClipAnnounce{
-			ClipAnnounce: &wirev1.ClipAnnounce{Item: protoconv.ClipItemToProto(item)},
-		},
-	}
+	msg := clipMessage(item)
 
 	var (
 		delivered int
@@ -36,8 +32,16 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
 	for _, l := range n.linkList() {
 		sess, peer, ok := l.clipTarget()
 		if !ok {
+			// An offline peer still decides the bearer from the item: a text
+			// item starts a discovery burst. A live link that refuses the
+			// item is left alone.
+			if online, _ := l.status(); !online {
+				n.noteTraffic(ctx, l, item, false)
+			}
 			continue
 		}
+		// The kind of the item decides which bearer serves the peer.
+		n.noteTraffic(ctx, l, item, true)
 		if err := sess.Send(ctx, msg); err != nil {
 			failures = append(failures, fmt.Errorf("peer %s: %w", peer.DeviceID(), err))
 			continue
@@ -52,6 +56,15 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
 		n.log.Warn("clipboard announcement failed", "error", err)
 	}
 	return nil
+}
+
+// clipMessage returns the announcement of one clipboard item.
+func clipMessage(item model.ClipItem) *wirev1.ControlMessage {
+	return &wirev1.ControlMessage{
+		Body: &wirev1.ControlMessage_ClipAnnounce{
+			ClipAnnounce: &wirev1.ClipAnnounce{Item: protoconv.ClipItemToProto(item)},
+		},
+	}
 }
 
 // Report delivers the outcome of an incoming item to the subscribers.
@@ -80,7 +93,7 @@ type clipJob struct {
 // download its payload, and the answer to the availability query comes over the
 // control stream the handler runs on, so the handler returns at once.
 func (n *Node) clipHandler(sess *session.Session) session.Handler {
-	return func(_ context.Context, msg *wirev1.ControlMessage) error {
+	return func(ctx context.Context, msg *wirev1.ControlMessage) error {
 		announce := msg.GetClipAnnounce()
 		if announce == nil {
 			return nil
@@ -88,6 +101,11 @@ func (n *Node) clipHandler(sess *session.Session) session.Handler {
 		item, err := protoconv.ClipItemFromProto(announce.GetItem())
 		if err != nil {
 			return fmt.Errorf("node: clip announcement: %w", err)
+		}
+		// The kind of the received item decides which bearer the link should
+		// use next: an image on a Bluetooth session asks for the relay.
+		if l := n.lookup(sess.DeviceID()); l != nil {
+			n.noteTraffic(ctx, l, item, true)
 		}
 
 		select {
