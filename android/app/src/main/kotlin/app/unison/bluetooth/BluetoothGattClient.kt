@@ -13,6 +13,7 @@ import android.bluetooth.le.ScanResult
 import android.os.Build
 import android.os.Handler
 import android.util.Log
+import java.util.concurrent.ConcurrentHashMap
 
 /** Reports of the central role to the backend. All calls run on the Bluetooth thread. */
 interface CentralSink {
@@ -115,6 +116,7 @@ class BluetoothGattClient(
         if (!sessionActive || scans.containsKey(scanId)) {
             return
         }
+        val seen = ConcurrentHashMap.newKeySet<String>()
         lateinit var callback: ScanCallback
         callback =
             object : ScanCallback() {
@@ -122,6 +124,9 @@ class BluetoothGattClient(
                     callbackType: Int,
                     result: ScanResult,
                 ) {
+                    if (!seen.add(result.device.address)) {
+                        return
+                    }
                     handler.post { handleResult(scanId, callback, result) }
                 }
 
@@ -391,6 +396,8 @@ class BluetoothGattClient(
                 capacity = SEND_CAPACITY,
                 sender = { data -> writeFragment(data) },
                 complete = { seq, ok -> sink.sent(id, seq, ok) },
+                maxAttempts = ATTEMPTS,
+                scheduleRetry = { task -> handler.postDelayed(task, RETRY_PAUSE_MS) },
             )
 
         private val deadline = Runnable { fail(BluetoothFailure.TIMEOUT, "the link did not open in time") }
@@ -519,15 +526,7 @@ class BluetoothGattClient(
         private fun writeFragment(data: ByteArray): Boolean {
             val gatt = gatt ?: return false
             val characteristic = uplink ?: return false
-            repeat(ATTEMPTS) { attempt ->
-                if (write(characteristic, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE, gatt)) {
-                    return true
-                }
-                if (attempt < ATTEMPTS - 1) {
-                    Thread.sleep(RETRY_PAUSE_MS)
-                }
-            }
-            return false
+            return write(characteristic, data, BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE, gatt)
         }
 
         private fun write(

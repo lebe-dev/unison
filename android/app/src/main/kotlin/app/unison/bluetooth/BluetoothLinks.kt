@@ -22,15 +22,25 @@ class SendPump(
     private val capacity: Int,
     private val sender: (ByteArray) -> Boolean,
     private val complete: (seq: Long, ok: Boolean) -> Unit,
+    private val maxAttempts: Int = 1,
+    private val scheduleRetry: ((Runnable) -> Unit)? = null,
 ) {
     private class Pending(
         val seq: Long,
         val data: ByteArray,
+        var attempts: Int = 0,
     )
 
     private val pending = ArrayDeque<Pending>()
     private val inflight = ArrayDeque<Long>()
     private var failed = false
+    private var retrying = false
+
+    private val retryTask =
+        Runnable {
+            retrying = false
+            pump()
+        }
 
     /** Queues one fragment. False means the queue is full and the fragment was not taken. */
     fun submit(
@@ -65,19 +75,33 @@ class SendPump(
     }
 
     private fun pump() {
+        if (retrying) {
+            return
+        }
         while (!failed && inflight.size < window && pending.isNotEmpty()) {
-            val next = pending.removeFirst()
-            if (!sender(next.data)) {
-                complete(next.seq, false)
-                failRest()
+            val next = pending.first()
+            if (sender(next.data)) {
+                pending.removeFirst()
+                inflight.addLast(next.seq)
+                continue
+            }
+            next.attempts++
+            val retry = scheduleRetry
+            if (retry != null && next.attempts < maxAttempts) {
+                retrying = true
+                retry(retryTask)
                 return
             }
-            inflight.addLast(next.seq)
+            pending.removeFirst()
+            complete(next.seq, false)
+            failRest()
+            return
         }
     }
 
     private fun failRest() {
         failed = true
+        retrying = false
         while (inflight.isNotEmpty()) {
             complete(inflight.removeFirst(), false)
         }

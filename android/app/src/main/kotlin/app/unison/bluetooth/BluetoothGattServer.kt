@@ -78,6 +78,8 @@ class BluetoothGattServer(
                 capacity = SEND_CAPACITY,
                 sender = { data -> notifyDownlink(this@Connection, data) },
                 complete = { seq, ok -> completeSend(this@Connection, seq, ok) },
+                maxAttempts = ATTEMPTS,
+                scheduleRetry = { task -> handler.postDelayed(task, RETRY_PAUSE_MS) },
             )
     }
 
@@ -88,6 +90,7 @@ class BluetoothGattServer(
     private var metadata: ByteArray = ByteArray(0)
 
     private val connections = HashMap<String, Connection>()
+    private val connectionsByLinkId = HashMap<String, Connection>()
     private val downlinkSubscribed = HashSet<String>()
     private val metadataSubscribed = HashSet<String>()
     private var sessionActive = false
@@ -97,6 +100,14 @@ class BluetoothGattServer(
     private var uplink: BluetoothGattCharacteristic? = null
     private var metadataCharacteristic: BluetoothGattCharacteristic? = null
     private var control: BluetoothGattCharacteristic? = null
+
+    private val restartAdvertisingTask =
+        Runnable {
+            if (sessionActive && advertiseWanted) {
+                radio.stopAdvertising(advertiseCallback)
+                startAdvertising()
+            }
+        }
 
     private val advertiseCallback =
         object : AdvertiseCallback() {
@@ -115,7 +126,7 @@ class BluetoothGattServer(
         advertise: Boolean,
     ) {
         stop()
-        metadata = record.copyOf(BluetoothAtt.MAX_METADATA)
+        metadata = record.copyOf(minOf(record.size, BluetoothAtt.MAX_METADATA))
         sessionActive = true
         advertiseWanted = advertise
         val opened = radio.openGattServer(callback)
@@ -133,7 +144,11 @@ class BluetoothGattServer(
 
     /** Replaces the metadata a connected peer reads. */
     fun setMetadata(record: ByteArray) {
-        metadata = record.copyOf(BluetoothAtt.MAX_METADATA)
+        val next = record.copyOf(minOf(record.size, BluetoothAtt.MAX_METADATA))
+        if (metadata.contentEquals(next)) {
+            return
+        }
+        metadata = next
         metadataCharacteristic?.value = metadata
         for (address in metadataSubscribed.toList()) {
             val connection = connections[address] ?: continue
@@ -146,9 +161,11 @@ class BluetoothGattServer(
         sessionActive = false
         advertiseWanted = false
         advertising = false
+        handler.removeCallbacks(restartAdvertisingTask)
         radio.stopAdvertising(advertiseCallback)
         val open = connections.values.toList()
         connections.clear()
+        connectionsByLinkId.clear()
         downlinkSubscribed.clear()
         metadataSubscribed.clear()
         for (connection in open) {
@@ -187,10 +204,11 @@ class BluetoothGattServer(
         drop(connection)
     }
 
-    private fun connectionOf(linkId: String): Connection? = connections.values.firstOrNull { it.linkId == linkId }
+    private fun connectionOf(linkId: String): Connection? = connectionsByLinkId[linkId]
 
     private fun drop(connection: Connection) {
         connections.remove(connection.device.address)
+        connection.linkId?.let(connectionsByLinkId::remove)
         downlinkSubscribed.remove(connection.device.address)
         metadataSubscribed.remove(connection.device.address)
         runCatching { server?.cancelConnection(connection.device) }
@@ -299,6 +317,7 @@ class BluetoothGattServer(
         downlinkSubscribed.remove(address)
         metadataSubscribed.remove(address)
         connection.linkId?.let { linkId ->
+            connectionsByLinkId.remove(linkId)
             links.detach(linkId)
             connection.pump.failAll()
             sink.closed(linkId)
@@ -310,15 +329,8 @@ class BluetoothGattServer(
         if (!sessionActive || !advertiseWanted) {
             return
         }
-        handler.postDelayed(
-            {
-                if (sessionActive && advertiseWanted) {
-                    radio.stopAdvertising(advertiseCallback)
-                    startAdvertising()
-                }
-            },
-            RESTART_DELAY_MS,
-        )
+        handler.removeCallbacks(restartAdvertisingTask)
+        handler.postDelayed(restartAdvertisingTask, RESTART_DELAY_MS)
     }
 
     private fun handleMtu(
@@ -377,6 +389,7 @@ class BluetoothGattServer(
                 return
             }
             connection.linkId = linkId
+            connectionsByLinkId[linkId] = connection
             links.attach(peripheralLink(linkId))
         }
         sink.fragment(linkId, value)
@@ -405,22 +418,17 @@ class BluetoothGattServer(
         }
         val characteristic = downlink ?: return false
         val server = server ?: return false
-        repeat(ATTEMPTS) { attempt ->
-            val started =
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    server.notifyCharacteristicChanged(connection.device, characteristic, false, data) ==
-                        BluetoothStatusCodes.SUCCESS
-                } else {
-                    characteristic.value = data
-                    server.notifyCharacteristicChanged(connection.device, characteristic, false)
-                }
-            if (started) {
-                connection.sentKinds.addLast(SentKind.FRAGMENT)
-                return true
+        val started =
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                server.notifyCharacteristicChanged(connection.device, characteristic, false, data) ==
+                    BluetoothStatusCodes.SUCCESS
+            } else {
+                characteristic.value = data
+                server.notifyCharacteristicChanged(connection.device, characteristic, false)
             }
-            if (attempt < ATTEMPTS - 1) {
-                Thread.sleep(RETRY_PAUSE_MS)
-            }
+        if (started) {
+            connection.sentKinds.addLast(SentKind.FRAGMENT)
+            return true
         }
         return false
     }

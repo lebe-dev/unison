@@ -140,6 +140,17 @@ func (r *Reassembler) Push(f Fragment) ([]byte, bool, error) {
 	}
 
 	entry := r.entries[f.PacketID]
+	if f.First() && f.Last() && entry == nil {
+		if f.PacketLen > r.cfg.MaxBytes {
+			return nil, false, fmt.Errorf("%w: datagram of %d bytes", ErrReassemblyFull, f.PacketLen)
+		}
+		if f.PacketLen > r.payloadLen() {
+			return nil, false, fmt.Errorf("%w: first fragment has %d bytes, want %d", ErrInconsistent, len(f.Payload), r.payloadLen())
+		}
+		r.stats.PeakBytes = max(r.stats.PeakBytes, min(r.bytes+f.PacketLen, r.cfg.MaxBytes))
+		r.stats.Datagrams++
+		return append([]byte(nil), f.Payload...), true, nil
+	}
 	if f.First() {
 		if entry == nil {
 			var err error
@@ -259,6 +270,9 @@ func (e *reassembly) payloadLen(number int) int {
 
 // expireLocked drops the expired datagrams.
 func (r *Reassembler) expireLocked() int {
+	if len(r.entries) == 0 {
+		return 0
+	}
 	now := r.cfg.Now()
 	dropped := 0
 	for id, entry := range r.entries {

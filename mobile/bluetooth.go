@@ -54,12 +54,16 @@ type bluetoothBridge struct {
 	platformMu sync.Mutex
 	mu         sync.Mutex
 	state      ports.BluetoothState
+	stateCh    chan struct{}
 	session    *btSession
 	nextID     uint64
 	metrics    *bluetooth.Metrics
 }
 
-var _ ports.Bluetooth = (*bluetoothBridge)(nil)
+var (
+	_ ports.Bluetooth              = (*bluetoothBridge)(nil)
+	_ ports.BluetoothStateNotifier = (*bluetoothBridge)(nil)
+)
 
 // btSession is one radio session. Its maps are guarded by the bridge mutex.
 type btSession struct {
@@ -92,7 +96,24 @@ func newBluetoothBridge(platform Platform, clock ports.Clock, log *slog.Logger) 
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &bluetoothBridge{platform: platform, clock: clock, log: log, metrics: bluetooth.NewMetrics()}
+	return &bluetoothBridge{
+		platform: platform,
+		clock:    clock,
+		log:      log,
+		stateCh:  make(chan struct{}, 1),
+		metrics:  bluetooth.NewMetrics(),
+	}
+}
+
+// StateChanged returns a channel signaled when the host reports a state change.
+func (b *bluetoothBridge) StateChanged() <-chan struct{} { return b.stateCh }
+
+// notifyState signals listeners that the radio state changed.
+func (b *bluetoothBridge) notifyState() {
+	select {
+	case b.stateCh <- struct{}{}:
+	default:
+	}
 }
 
 // Start starts one radio session. The session ends when ctx is done or Stop is
@@ -610,10 +631,14 @@ func (b *bluetoothBridge) applyState(msg *mobilev1.BluetoothRadioState) {
 	}
 
 	b.mu.Lock()
+	changed := b.state != state
 	b.state = state
 	s := b.session
 	b.mu.Unlock()
 
+	if changed {
+		b.notifyState()
+	}
 	if s != nil && radioUnavailable(state) {
 		// The host callback must not wait for the session teardown.
 		go b.finishSession(s, bluetooth.CloseLinkLost)
@@ -636,6 +661,7 @@ func (b *bluetoothBridge) sessionFailed(msg *mobilev1.BluetoothSessionFailed) {
 	s := b.session
 	b.mu.Unlock()
 
+	b.notifyState()
 	if s != nil {
 		go b.finishSession(s, bluetooth.CloseFailed)
 	}

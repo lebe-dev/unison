@@ -148,3 +148,10 @@ type Bluetooth interface {
 	// Stop stops the session and closes every link and scan.
 	Stop() error
 }
+
+// BluetoothStateNotifier is an optional interface for Bluetooth backends that
+// push radio state changes instead of relying on periodic polling.
+type BluetoothStateNotifier interface {
+	// StateChanged returns a channel signaled whenever State() may have changed.
+	StateChanged() <-chan struct{}
+}

@@ -20,9 +20,11 @@ const (
 	// BluetoothScanWindow bounds one discovery burst. A burst starts with a
 	// text item that has no local network path and never runs in a loop.
 	BluetoothScanWindow = 5 * time.Second
-	// bluetoothStatePoll is how often a stopped radio session looks at the
-	// adapter and permission again.
+	// bluetoothStatePoll is the initial interval for checking a stopped radio
+	// session when the backend does not push state changes.
 	bluetoothStatePoll = 2 * time.Second
+	// bluetoothStateMaxPoll caps the backoff when the radio stays unavailable.
+	bluetoothStateMaxPoll = 30 * time.Second
 	// bluetoothMetadataInterval refreshes the advertised discovery tags, so a
 	// tag epoch change reaches the peers without a radio restart.
 	bluetoothMetadataInterval = 5 * time.Minute
@@ -57,14 +59,20 @@ type bluetoothBurst struct {
 // state until the node stops. A radio that is unsupported, switched off or not
 // permitted is retried later and never fails the node.
 func (n *Node) bluetoothLoop(ctx context.Context) {
+	var stateCh <-chan struct{}
+	if notifier, ok := n.bt.(ports.BluetoothStateNotifier); ok {
+		stateCh = notifier.StateChanged()
+	}
+	pollDelay := bluetoothStatePoll
 	for {
 		if ctx.Err() != nil {
 			return
 		}
-		n.reportBluetooth(ctx)
-		if !n.bluetoothWanted(ctx) {
+		enabled := n.reportBluetooth(ctx)
+		if !enabled {
+			pollDelay = bluetoothStatePoll
 			n.stopBluetoothSession()
-			if !n.waitBluetooth(ctx, 0) {
+			if !n.waitBluetooth(ctx, stateCh, 0) {
 				return
 			}
 			continue
@@ -75,28 +83,24 @@ func (n *Node) bluetoothLoop(ctx context.Context) {
 				"permission", state.Permission.String(),
 				"adapter", state.Adapter.String(),
 			)
-			if !n.waitBluetooth(ctx, bluetoothStatePoll) {
+			delay := time.Duration(0)
+			if stateCh == nil {
+				delay = pollDelay
+				pollDelay = min(pollDelay*2, bluetoothStateMaxPoll)
+			}
+			if !n.waitBluetooth(ctx, stateCh, delay) {
 				return
 			}
 			continue
 		}
+		pollDelay = bluetoothStatePoll
 		if err := n.serveBluetoothSession(ctx); err != nil && ctx.Err() == nil {
 			n.log.Debug("bluetooth session ended", "error", err)
 		}
-		if !n.waitBluetooth(ctx, bluetoothStatePoll) {
+		if !n.waitBluetooth(ctx, stateCh, bluetoothStatePoll) {
 			return
 		}
 	}
-}
-
-// bluetoothWanted reports whether the stored setting enables the path.
-func (n *Node) bluetoothWanted(ctx context.Context) bool {
-	enabled, err := n.BluetoothEnabled(ctx)
-	if err != nil {
-		n.log.Debug("reading the Bluetooth setting failed", "error", err)
-		return false
-	}
-	return enabled
 }
 
 // serveBluetoothSession starts one radio session and serves its incoming links
@@ -123,6 +127,7 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	n.btMu.Lock()
 	n.btRun = true
 	n.btCancel = cancel
+	n.btLastMeta = bytes.Clone(metadata)
 	n.btMu.Unlock()
 
 	// A pairing window that opened while the session started is not in the
@@ -135,6 +140,7 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	wasRun := n.btRun
 	n.btRun = false
 	n.btCancel = nil
+	n.btLastMeta = nil
 	n.btMu.Unlock()
 	cancel()
 	if wasRun {
@@ -309,9 +315,21 @@ func (n *Node) updateBluetoothMetadata(ctx context.Context) {
 		n.log.Debug("building the Bluetooth metadata failed", "error", err)
 		return
 	}
+	n.btMu.Lock()
+	unchanged := n.btRun && bytes.Equal(n.btLastMeta, metadata)
+	n.btMu.Unlock()
+	if unchanged {
+		return
+	}
 	if err := n.bt.UpdateMetadata(metadata); err != nil {
 		n.log.Debug("updating the Bluetooth metadata failed", "error", err)
+		return
 	}
+	n.btMu.Lock()
+	if n.btRun {
+		n.btLastMeta = bytes.Clone(metadata)
+	}
+	n.btMu.Unlock()
 }
 
 // bluetoothMetadataLoop refreshes the advertised tags at the epoch change.
@@ -748,13 +766,14 @@ func (n *Node) BluetoothStatus(ctx context.Context) (BluetoothStatus, error) {
 	}, nil
 }
 
-// reportBluetooth publishes the Bluetooth state when it changed. A client keeps
-// its switches in step with the radio without polling.
-func (n *Node) reportBluetooth(ctx context.Context) {
+// reportBluetooth publishes the Bluetooth state when it changed and reports
+// whether the stored setting enables the path. A client keeps its switches in
+// step with the radio without polling.
+func (n *Node) reportBluetooth(ctx context.Context) bool {
 	status, err := n.BluetoothStatus(ctx)
 	if err != nil {
 		n.log.Debug("reading the Bluetooth state failed", "error", err)
-		return
+		return false
 	}
 
 	n.btMu.Lock()
@@ -766,6 +785,7 @@ func (n *Node) reportBluetooth(ctx context.Context) {
 	if changed {
 		n.publish(Event{Kind: EventBluetoothState, Bluetooth: &status})
 	}
+	return status.Enabled
 }
 
 // wakeBluetooth tells the Bluetooth loop to look at the setting again.
@@ -776,19 +796,24 @@ func (n *Node) wakeBluetooth() {
 	}
 }
 
-// waitBluetooth waits for the delay, a setting change or the end of the node. A
-// zero delay waits for the setting change only.
-func (n *Node) waitBluetooth(ctx context.Context, delay time.Duration) bool {
-	var timer <-chan time.Time
+// waitBluetooth waits for the delay, a setting or radio state change, or the
+// end of the node. A zero delay waits for a signal only.
+func (n *Node) waitBluetooth(ctx context.Context, stateCh <-chan struct{}, delay time.Duration) bool {
+	var timer *time.Timer
+	var expiry <-chan time.Time
 	if delay > 0 {
-		timer = time.After(delay)
+		timer = time.NewTimer(delay)
+		defer timer.Stop()
+		expiry = timer.C
 	}
 	select {
 	case <-ctx.Done():
 		return false
 	case <-n.btSig:
 		return true
-	case <-timer:
+	case <-stateCh:
+		return true
+	case <-expiry:
 		return true
 	}
 }

@@ -89,4 +89,60 @@ class SendPumpTest {
         assertFalse(pump.submit(3, fragment(3)))
         assertEquals(2, results.size)
     }
+
+    @Test
+    fun retriesTransientSendFailureWithoutBlocking() {
+        var attempts = 0
+        val scheduled = ArrayList<Runnable>()
+        val completed = ArrayList<Pair<Long, Boolean>>()
+        val pump =
+            SendPump(
+                window = 2,
+                capacity = 4,
+                sender = {
+                    attempts++
+                    attempts >= 3
+                },
+                complete = { seq, ok -> completed.add(seq to ok) },
+                maxAttempts = 3,
+                scheduleRetry = { task -> scheduled.add(task) },
+            )
+
+        assertTrue(pump.submit(1L, fragment(1)))
+        assertEquals(1, attempts)
+        assertEquals(1, scheduled.size)
+        assertTrue(completed.isEmpty())
+
+        scheduled.removeAt(0).run()
+        assertEquals(2, attempts)
+        assertEquals(1, scheduled.size)
+        assertTrue(completed.isEmpty())
+
+        scheduled.removeAt(0).run()
+        assertEquals(3, attempts)
+        assertTrue(scheduled.isEmpty())
+
+        pump.onSent(true)
+        assertEquals(listOf(1L to true), completed)
+    }
+
+    @Test
+    fun failsAfterExhaustingRetryAttempts() {
+        val scheduled = ArrayList<Runnable>()
+        val completed = ArrayList<Pair<Long, Boolean>>()
+        val pump =
+            SendPump(
+                window = 1,
+                capacity = 4,
+                sender = { false },
+                complete = { seq, ok -> completed.add(seq to ok) },
+                maxAttempts = 2,
+                scheduleRetry = { task -> scheduled.add(task) },
+            )
+
+        assertTrue(pump.submit(1L, fragment(1)))
+        assertEquals(1, scheduled.size)
+        scheduled.removeAt(0).run()
+        assertEquals(listOf(1L to false), completed)
+    }
 }

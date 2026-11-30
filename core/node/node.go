@@ -250,6 +250,8 @@ type Node struct {
 	// btLast is the Bluetooth state reported last, so a change is published
 	// once.
 	btLast *BluetoothStatus
+	// btLastMeta holds the last metadata pushed to the running radio session.
+	btLastMeta []byte
 	// btMetrics collects the bounded counters of the Bluetooth path.
 	btMetrics *bluetooth.Metrics
 

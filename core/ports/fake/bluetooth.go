@@ -162,6 +162,7 @@ func (r *Radio) Adapter() *Bluetooth {
 		scans:      make(map[*scan]struct{}),
 		links:      make(map[*BluetoothLink]struct{}),
 		signal:     make(chan struct{}, 1),
+		stateCh:    make(chan struct{}, 1),
 	}
 	r.adapters = append(r.adapters, b)
 	return b
@@ -198,10 +199,25 @@ type Bluetooth struct {
 	accepted   []*BluetoothLink
 	links      map[*BluetoothLink]struct{}
 	signal     chan struct{}
+	stateCh    chan struct{}
 }
 
-// Bluetooth implements ports.Bluetooth.
-var _ ports.Bluetooth = (*Bluetooth)(nil)
+// Bluetooth implements ports.Bluetooth and ports.BluetoothStateNotifier.
+var (
+	_ ports.Bluetooth              = (*Bluetooth)(nil)
+	_ ports.BluetoothStateNotifier = (*Bluetooth)(nil)
+)
+
+// StateChanged returns a channel signaled when the emulated radio state changes.
+func (b *Bluetooth) StateChanged() <-chan struct{} { return b.stateCh }
+
+// notifyState signals listeners that the emulated radio state changed.
+func (b *Bluetooth) notifyState() {
+	select {
+	case b.stateCh <- struct{}{}:
+	default:
+	}
+}
 
 // Start starts a radio session.
 func (b *Bluetooth) Start(ctx context.Context, cfg ports.BluetoothConfig) error {
@@ -439,6 +455,7 @@ func (b *Bluetooth) SetAdapter(on bool) {
 	}
 	b.adapter = state
 	b.radio.mu.Unlock()
+	b.notifyState()
 	if !on {
 		_ = b.Stop()
 	}
@@ -450,6 +467,7 @@ func (b *Bluetooth) SetPermission(permission ports.BluetoothPermission) {
 	b.radio.mu.Lock()
 	b.permission = permission
 	b.radio.mu.Unlock()
+	b.notifyState()
 	if permission != ports.PermissionGranted {
 		_ = b.Stop()
 	}
@@ -461,6 +479,7 @@ func (b *Bluetooth) SetSupported(supported bool) {
 	b.radio.mu.Lock()
 	b.supported = supported
 	b.radio.mu.Unlock()
+	b.notifyState()
 	if !supported {
 		_ = b.Stop()
 	}
@@ -471,6 +490,7 @@ func (b *Bluetooth) SetDetail(detail string) {
 	b.radio.mu.Lock()
 	b.detail = detail
 	b.radio.mu.Unlock()
+	b.notifyState()
 }
 
 // LinkCount returns the number of open links of the adapter.
