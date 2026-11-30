@@ -5,19 +5,23 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/pairing"
 	"github.com/lebe-dev/unison/core/ports"
 )
 
-// PairingCandidate is a device that is open for pairing on the local network.
+// PairingCandidate is a device that is open for pairing on one bearer.
 type PairingCandidate struct {
 	// Addr is the address to pass to StartPairing.
 	Addr string
+	// Endpoint is the typed address of the candidate on its bearer.
+	Endpoint Endpoint
 	// TXT is the service metadata of the candidate.
 	TXT map[string]string
 	// FirstSeen is when the candidate was discovered.
@@ -30,6 +34,9 @@ type pairingWindow struct {
 	ctx        context.Context
 	cancel     context.CancelFunc
 	candidates map[string]PairingCandidate
+	// bluetooth carries the pairing channel of Bluetooth links. It is nil
+	// without a radio.
+	bluetooth *bluetoothPairing
 }
 
 // OpenPairing opens a pairing window that proposes role to the devices it
@@ -54,12 +61,19 @@ func (n *Node) OpenPairing(role model.Role) error {
 		cancel:     cancel,
 		candidates: make(map[string]PairingCandidate),
 	}
+	if n.bt != nil {
+		pw.bluetooth = newBluetoothPairing(n)
+	}
 	n.pairing = pw
 	n.mu.Unlock()
 
 	var pairRelay pairing.Relay
 	if n.relayOn.Load() && n.relayAllowed() {
 		pairRelay = &pairingRelay{node: n}
+	}
+	var pairBluetooth pairing.BluetoothBearer
+	if pw.bluetooth != nil {
+		pairBluetooth = pw.bluetooth
 	}
 
 	window, err := pairing.Open(ctx, pairing.Options{
@@ -74,9 +88,13 @@ func (n *Node) OpenPairing(role model.Role) error {
 		ListenPacket: n.listenPairing,
 		Config:       n.cfg.Transport,
 		Relay:        pairRelay,
+		Bluetooth:    pairBluetooth,
 	})
 	if err != nil {
 		cancel()
+		if pw.bluetooth != nil {
+			pw.bluetooth.close()
+		}
 		n.mu.Lock()
 		if n.pairing == pw {
 			n.pairing = nil
@@ -89,6 +107,7 @@ func (n *Node) OpenPairing(role model.Role) error {
 	pw.window = window
 	n.mu.Unlock()
 
+	n.updateBluetoothMetadata(ctx)
 	n.spawn(func() { n.watchPairing(pw, window) })
 	return nil
 }
@@ -110,7 +129,9 @@ func (n *Node) ClosePairing() error {
 	if pw.window == nil {
 		return nil
 	}
-	return pw.window.Close()
+	err := pw.window.Close()
+	n.updateBluetoothMetadata(n.ctx)
+	return err
 }
 
 // PairingDeadline returns when the window closes and whether a window is open.
@@ -204,22 +225,79 @@ func (n *Node) PairingCandidates() []PairingCandidate {
 }
 
 // StartPairing starts a pairing exchange with the candidate address. The
-// exchange runs in the background and reports through the events.
+// exchange runs in the background and reports through the events. A discovered
+// candidate keeps its typed endpoint, so an address that came from the
+// Bluetooth discovery is dialed over Bluetooth.
 func (n *Node) StartPairing(addr string) error {
 	if addr == "" {
 		return errors.New("node: empty pairing address")
+	}
+	candidate := n.pairingCandidate(addr)
+	pw := n.pairingWindow()
+	if pw == nil {
+		return ErrPairingClosed
+	}
+	n.dialPairing(pw, candidate)
+	return nil
+}
+
+// StartPairingEndpoint starts a pairing exchange with a typed endpoint. It is
+// the address form for a caller that already knows the bearer.
+func (n *Node) StartPairingEndpoint(endpoint Endpoint) error {
+	if endpoint.Kind == EndpointUnknown || endpoint.Addr == nil {
+		return errors.New("node: empty pairing endpoint")
 	}
 	pw := n.pairingWindow()
 	if pw == nil {
 		return ErrPairingClosed
 	}
+	candidate := pairing.Candidate{
+		Bearer: pairingBearer(endpoint),
+		Addr:   endpoint.Addr.String(),
+	}
+	n.dialPairing(pw, candidate)
+	return nil
+}
 
+// dialPairing runs one exchange of the window in the background.
+func (n *Node) dialPairing(pw *pairingWindow, candidate pairing.Candidate) {
 	n.spawn(func() {
-		if err := pw.window.Dial(pw.ctx, addr); err != nil && pw.ctx.Err() == nil {
-			n.log.Info("pairing exchange failed", "addr", addr, "error", err)
+		if err := pw.window.DialCandidate(pw.ctx, candidate); err != nil && pw.ctx.Err() == nil {
+			n.log.Info("pairing exchange failed", "bearer", candidate.Bearer, "error", err)
 		}
 	})
-	return nil
+}
+
+// pairingCandidate returns the typed candidate of a discovered address, or a
+// local network candidate for an address that was entered by hand.
+func (n *Node) pairingCandidate(addr string) pairing.Candidate {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.pairing != nil {
+		if candidate, ok := n.pairing.candidates[addr]; ok {
+			return pairing.Candidate{
+				Bearer: pairingBearer(candidate.Endpoint),
+				Addr:   candidate.Addr,
+				TXT:    candidate.TXT,
+			}
+		}
+	}
+	if pairing.IsRelayAddr(addr) {
+		return pairing.Candidate{Bearer: pairing.BearerRelay, Addr: addr}
+	}
+	return pairing.Candidate{Bearer: pairing.BearerUDP, Addr: addr}
+}
+
+// pairingBearer maps a live endpoint to the bearer of the pairing window.
+func pairingBearer(endpoint Endpoint) pairing.Bearer {
+	switch endpoint.Kind {
+	case EndpointBluetooth:
+		return pairing.BearerBluetooth
+	case EndpointRelay:
+		return pairing.BearerRelay
+	default:
+		return pairing.BearerUDP
+	}
 }
 
 // ConfirmPairing accepts the request of the device.
@@ -256,12 +334,16 @@ func (n *Node) watchPairing(pw *pairingWindow, window *pairing.Window) {
 		n.pairingWindowEvent(pw, event)
 	}
 
+	if pw.bluetooth != nil {
+		pw.bluetooth.close()
+	}
 	n.mu.Lock()
 	if n.pairing == pw {
 		n.pairing = nil
 	}
 	n.mu.Unlock()
 	pw.cancel()
+	n.updateBluetoothMetadata(n.ctx)
 }
 
 // pairingWindowEvent publishes one event of the open window.
@@ -354,10 +436,30 @@ func (n *Node) rememberPairingCandidate(pw *pairingWindow, event pairing.Event) 
 		}
 		delete(pw.candidates, oldest)
 	}
+	firstSeen := n.clock.Now()
+	if known, ok := pw.candidates[event.Addr]; ok {
+		firstSeen = known.FirstSeen
+	}
 	pw.candidates[event.Addr] = PairingCandidate{
 		Addr:      event.Addr,
+		Endpoint:  pairingEndpoint(event),
 		TXT:       event.TXT,
-		FirstSeen: n.clock.Now(),
+		FirstSeen: firstSeen,
+	}
+}
+
+// pairingEndpoint maps a pairing candidate event to its live endpoint.
+func pairingEndpoint(event pairing.Event) Endpoint {
+	switch event.Bearer {
+	case pairing.BearerBluetooth:
+		return Endpoint{Kind: EndpointBluetooth, Addr: bluetooth.NewAddr(event.Addr)}
+	case pairing.BearerRelay:
+		return Endpoint{Kind: EndpointRelay}
+	default:
+		if parsed, err := netip.ParseAddrPort(event.Addr); err == nil {
+			return Endpoint{Kind: EndpointUDP, Addr: net.UDPAddrFromAddrPort(parsed)}
+		}
+		return Endpoint{Kind: EndpointUDP}
 	}
 }
 
