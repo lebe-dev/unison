@@ -185,7 +185,8 @@ class BluetoothSpikeTest {
         assumeTrue("no peer was announced with btspikePeer", peerExpected)
         val budgetMs = arguments.getString("btspikePeerTimeout")?.toLongOrNull() ?: 900_000L
         val serveMs = arguments.getString("btspikeServeMs")?.toLongOrNull() ?: 420_000L
-        var peripheral = SpikePeripheral(context)
+        val window = arguments.getString("btspikeWindow")?.toIntOrNull() ?: 8
+        var peripheral = SpikePeripheral(context, window)
         peripheral.start()
         try {
             val central = peripheral.awaitCentral(budgetMs)
@@ -264,7 +265,7 @@ class BluetoothSpikeTest {
             var reconnectMs: Double? = null
             var reconnectFromOnMs: Double? = null
             if (cameBack) {
-                peripheral = SpikePeripheral(context)
+                peripheral = SpikePeripheral(context, window)
                 var started = false
                 repeat(5) {
                     if (!started) {

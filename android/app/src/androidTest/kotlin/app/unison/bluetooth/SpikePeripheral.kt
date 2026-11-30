@@ -17,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelUuid
 import android.util.Log
+import org.json.JSONObject
 import java.security.MessageDigest
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
@@ -36,9 +37,9 @@ import kotlin.concurrent.thread
  */
 class SpikePeripheral(
     private val context: Context,
+    private val window: Int = 8,
 ) {
     private companion object {
-        const val FLOW_PERMITS = 16
         const val FLOW_TIMEOUT_MS = 500L
         const val PACE_MS = 8L
         const val CONNECT_TIMEOUT_MS = 20_000L
@@ -98,7 +99,9 @@ class SpikePeripheral(
 
     @Volatile private var callbacksReliable = true
 
-    private val notifyPermits = Semaphore(FLOW_PERMITS)
+    @Volatile private var nextFragmentAt = 0L
+
+    private val notifyPermits = Semaphore(window.coerceIn(1, 32))
     private val outstandingNotifications = AtomicInteger()
     private val flowTimeouts = AtomicInteger()
     private var consecutiveTimeouts = 0
@@ -289,6 +292,7 @@ class SpikePeripheral(
             val batchBytes = batch.sumOf { it.size }
             largestBatch = maxOf(largestBatch, batchBytes)
             for (fragment in batch) {
+                paceFragment()
                 if (!sendNotification(device, downlink, fragment, confirm = false)) {
                     return aborted(length, "the stack refused a notification", packets, fragments, started)
                 }
@@ -399,7 +403,7 @@ class SpikePeripheral(
     fun uplinkDatagramsReceived(): Long = uplinkDatagrams.get()
 
     /** Reports the notification callbacks and their spacing. */
-    fun notificationTiming(): org.json.JSONObject {
+    fun notificationTiming(): JSONObject {
         val spacings = callbackSpacings.toList().sorted()
 
         fun percentile(percent: Int): Double {
@@ -410,7 +414,7 @@ class SpikePeripheral(
             return spacings[rank - 1].toDouble()
         }
 
-        return org.json.JSONObject()
+        return JSONObject()
             .put("issued", notificationsIssued.get())
             .put("callbacks", notificationCallbacks.get())
             .put("max_outstanding", maxOutstanding.get())
@@ -716,12 +720,19 @@ class SpikePeripheral(
         value: ByteArray,
         confirm: Boolean,
     ): Boolean {
-        repeat(4) { attempt ->
+        var attempts = 0
+        while (attempts < 3000) {
             acquirePermit()
             val sent =
                 synchronized(notificationLock) {
-                    characteristic.value = value
-                    val result = server?.notifyCharacteristicChanged(device, characteristic, confirm) == true
+                    val result =
+                        if (android.os.Build.VERSION.SDK_INT >= 33) {
+                            server?.notifyCharacteristicChanged(device, characteristic, confirm, value) ==
+                                android.bluetooth.BluetoothStatusCodes.SUCCESS
+                        } else {
+                            characteristic.value = value
+                            server?.notifyCharacteristicChanged(device, characteristic, confirm) == true
+                        }
                     if (result) {
                         outstandingNotifications.incrementAndGet()
                     } else {
@@ -734,8 +745,11 @@ class SpikePeripheral(
                 maxOutstanding.set(maxOf(maxOutstanding.get(), outstandingNotifications.get()))
                 return true
             }
-            SpikeReport.note("peripheral: notification refused, retry ${attempt + 1}")
-            Thread.sleep(50)
+            attempts++
+            if (attempts % 20 == 0) {
+                SpikeReport.note("peripheral: notification refused $attempts times")
+            }
+            Thread.sleep(10)
         }
         return false
     }
@@ -759,6 +773,26 @@ class SpikePeripheral(
         return confirmed
     }
 
+    /** Spaces fragments so the controller can drain the stack queue between events. */
+    private fun paceFragment() {
+        val perEvent = window.coerceIn(1, 8)
+        val slotNanos = 15_000_000L / perEvent
+        val now = System.nanoTime()
+        if (nextFragmentAt == 0L) {
+            nextFragmentAt = now
+        }
+        if (now < nextFragmentAt) {
+            val waitMs = (nextFragmentAt - now) / 1_000_000
+            if (waitMs > 0) {
+                Thread.sleep(waitMs)
+            }
+        }
+        nextFragmentAt += slotNanos
+        if (System.nanoTime() - nextFragmentAt > 60_000_000L) {
+            nextFragmentAt = System.nanoTime()
+        }
+    }
+
     private fun acquirePermit() {
         if (!callbacksReliable) {
             Thread.sleep(PACE_MS)
@@ -771,19 +805,22 @@ class SpikePeripheral(
         flowTimeouts.incrementAndGet()
         consecutiveTimeouts++
         if (consecutiveTimeouts >= 3) {
+            if (callbacksReliable) {
+                SpikeReport.note("peripheral: notification callbacks stopped, continuing without credits")
+            }
             callbacksReliable = false
-            SpikeReport.note("peripheral: notification callbacks stopped, pacing the link instead of credits")
         }
     }
 
     private fun drainNotifications() {
+        Thread.sleep(50)
         if (!callbacksReliable) {
-            Thread.sleep(PACE_MS)
+            Thread.sleep(PACE_MS * 4)
             return
         }
-        val drained = notifyPermits.tryAcquire(FLOW_PERMITS, FLOW_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        val drained = notifyPermits.tryAcquire(window.coerceIn(1, 32), FLOW_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         if (drained) {
-            notifyPermits.release(FLOW_PERMITS)
+            notifyPermits.release(window.coerceIn(1, 32))
         } else {
             flowTimeouts.incrementAndGet()
         }
