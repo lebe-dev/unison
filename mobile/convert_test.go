@@ -37,6 +37,22 @@ func TestEventKindToProto(t *testing.T) {
 	}
 }
 
+// TestPathToProto checks that every path keeps its local API value on the way
+// to the host.
+func TestPathToProto(t *testing.T) {
+	cases := map[model.Path]localv1.Path{
+		model.PathUnknown:   localv1.Path_PATH_UNSPECIFIED,
+		model.PathLAN:       localv1.Path_PATH_LAN,
+		model.PathRelay:     localv1.Path_PATH_RELAY,
+		model.PathBluetooth: localv1.Path_PATH_BLUETOOTH,
+	}
+	for path, want := range cases {
+		if got := pathToProto(path); got != want {
+			t.Errorf("path %s: got %s, want %s", path, got, want)
+		}
+	}
+}
+
 // TestContentToPayloadCarriesTheItemID checks that the host learns which item
 // it writes, so a keyboard can tell the write from a copy of the user.
 func TestContentToPayloadCarriesTheItemID(t *testing.T) {

@@ -25,6 +25,7 @@ enum Path {
   PATH_UNSPECIFIED = 0;
   PATH_LAN = 1;
   PATH_RELAY = 2;
+  PATH_BLUETOOTH = 3;
 }
 
 // Content kind of a clip item.

@@ -31,6 +31,8 @@ const (
 	PathLAN
 	// PathRelay is a connection through the relay.
 	PathRelay
+	// PathBluetooth is a direct Bluetooth link.
+	PathBluetooth
 )
 
 // String returns the lower case name of the path.
@@ -40,6 +42,8 @@ func (p Path) String() string {
 		return "lan"
 	case PathRelay:
 		return "relay"
+	case PathBluetooth:
+		return "bluetooth"
 	default:
 		return "unknown"
 	}
