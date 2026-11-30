@@ -6,6 +6,7 @@ import app.unison.history.HistoryTtl
 import app.unison.policy.PolicyConfig
 import app.unison.service.NotificationSettings
 import app.unison.service.OperatingMode
+import app.unison.ui.Destination
 import app.unison.ui.UpdatePanel
 import unison.local.v1.Local
 
@@ -70,6 +71,12 @@ data class AppSettingsPanel(
     val updates: UpdatePanel,
 )
 
+/** State and callbacks for the bottom bar items. */
+data class NavigationSettingsPanel(
+    val hidden: Set<Destination>,
+    val onItemVisibleChange: (Destination, Boolean) -> Unit = { _, _ -> },
+)
+
 /** All state and callbacks rendered by [SettingsScreen], grouped by topic. */
 data class SettingsPanel(
     val device: DeviceSettingsPanel,
@@ -78,5 +85,6 @@ data class SettingsPanel(
     val history: HistorySettingsPanel,
     val network: NetworkSettingsPanel,
     val app: AppSettingsPanel,
+    val navigation: NavigationSettingsPanel,
     val onRefresh: () -> Unit = {},
 )

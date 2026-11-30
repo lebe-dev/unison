@@ -111,6 +111,12 @@ private fun SettingsPageContent(
                 DashboardSettings(limit = device.dashboardLimit, onLimitChange = device.onDashboardLimitChange)
             }
             SettingsCard {
+                NavigationSettings(
+                    hidden = panel.navigation.hidden,
+                    onItemVisibleChange = panel.navigation.onItemVisibleChange,
+                )
+            }
+            SettingsCard {
                 FriendsDiscoverySection(
                     search = state.status?.friendsDiscovery,
                     onRefresh = panel.onRefresh,

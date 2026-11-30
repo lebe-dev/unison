@@ -120,9 +120,11 @@ fun UnisonRoot(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (destination.inBar) {
+                val pending = requests.pending + mediated.pending
                 BottomBar(
+                    items = BottomBarItems.visible(settings.navigation.hidden, pending, destination),
                     destination = destination,
-                    pending = requests.pending + mediated.pending,
+                    pending = pending,
                     onSelect = { destination = it },
                 )
             }
@@ -225,12 +227,13 @@ fun UnisonRoot(
 /** Bar of the top level destinations. */
 @Composable
 private fun BottomBar(
+    items: List<Destination>,
     destination: Destination,
     pending: Int,
     onSelect: (Destination) -> Unit,
 ) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Destination.entries.filter { it.inBar }.forEach { item ->
+        items.forEach { item ->
             NavigationBarItem(
                 selected = item == destination,
                 onClick = { onSelect(item) },

@@ -120,6 +120,9 @@
     <string name="settings_section_dashboard">Обзор</string>
     <string name="settings_dashboard_items">Элементов на вкладке</string>
     <string name="settings_dashboard_hint">Сколько новых элементов показывает каждая вкладка обзора.</string>
+    <string name="settings_section_navigation">Нижнее меню</string>
+    <string name="settings_navigation_hint">Обзор, Устройства и Настройки остаются всегда. Входящие появляются сами, пока есть запросы, ждущие ответа.</string>
+    <string name="settings_navigation_visible">Показывать в нижнем меню</string>
     <string name="settings_section_downloads">Полученные файлы</string>
     <string name="settings_downloads_default">Download/Unison</string>
     <string name="settings_downloads_hint">Unison получает доступ только к выбранной папке.</string>

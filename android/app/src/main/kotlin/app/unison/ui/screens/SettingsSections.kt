@@ -34,6 +34,8 @@ import app.unison.clipboard.PauseOption
 import app.unison.clipboard.PauseRequest
 import app.unison.service.OperatingMode
 import app.unison.settingsfile.SettingsFile
+import app.unison.ui.BottomBarItems
+import app.unison.ui.Destination
 import app.unison.ui.SectionTitle
 import app.unison.ui.pauseLabel
 import app.unison.ui.state.CoreState
@@ -162,6 +164,34 @@ internal fun DashboardSettings(
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
+        }
+    }
+}
+
+/**
+ * Items of the bottom bar. The dashboard, the devices and the settings always
+ * stay, so only the optional items have switches.
+ */
+@Composable
+internal fun NavigationSettings(
+    hidden: Set<Destination>,
+    onItemVisibleChange: (Destination, Boolean) -> Unit,
+) {
+    SectionTitle(text = stringResource(R.string.settings_section_navigation))
+    Text(
+        text = stringResource(R.string.settings_navigation_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Column(modifier = Modifier.padding(top = 8.dp)) {
+        BottomBarItems.OPTIONAL.forEach { item ->
+            SettingsSwitch(
+                title = stringResource(item.label),
+                hint = stringResource(R.string.settings_navigation_visible),
+                checked = item !in hidden,
+                tag = navItemTag(item),
+                onChange = { onItemVisibleChange(item, it) },
+            )
         }
     }
 }
@@ -543,6 +573,9 @@ internal const val SETTINGS_FILE_IMPORT_TAG = "settings.file.import"
 
 /** Tag of the number of items of a dashboard tab. */
 internal fun dashboardLimitTag(option: Int): String = "settings.dashboard.limit.$option"
+
+/** Tag of the switch of a bottom bar item. */
+internal fun navItemTag(item: Destination): String = "settings.navigation.${item.name.lowercase()}"
 
 /** Types the system picker offers for an imported document. */
 private val SETTINGS_FILE_TYPES =

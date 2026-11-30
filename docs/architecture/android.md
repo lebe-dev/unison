@@ -111,6 +111,14 @@ viewer; `GetHistoryThumbnail` answers up to 8 MiB, while every other response st
 
 Android has no drag and drop out of an application, so the dashboard does not offer it.
 
+## Bottom bar
+
+The bar always keeps the dashboard, the devices and the settings. The inbox and the history are
+optional: the user hides them on the This device page of the settings, and the choice lives in the
+`unison.settings` shared preferences under `navigation.hidden`. A hidden inbox comes back while
+requests wait for an answer, so the bar shows the badge with their number. The open screen stays in
+the bar even when the user hid it, so the bar never loses the selected item.
+
 ## Updates
 
 The app looks for a release of `lebe-dev/unison` on GitHub, verifies the APK against

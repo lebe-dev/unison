@@ -69,6 +69,9 @@ object UnisonSettings {
     /** Number of newest items each tab of the dashboard shows. */
     const val KEY_DASHBOARD_LIMIT = "dashboard.limit"
 
+    /** Names of the optional bottom bar items the user hid. */
+    const val KEY_HIDDEN_NAV_ITEMS = "navigation.hidden"
+
     /** Hide the secrets that the screens find in the clipboard texts. */
     const val KEY_MASK_SENSITIVE = "privacy.mask_sensitive"
 
@@ -196,6 +199,21 @@ object UnisonSettings {
         context
             .getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit { putInt(KEY_DASHBOARD_LIMIT, DashboardLimit.normalize(value)) }
+    }
+
+    /** Names of the optional bottom bar items the user hid. */
+    fun hiddenNavItems(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getStringSet(KEY_HIDDEN_NAV_ITEMS, emptySet()).orEmpty().toSet()
+    }
+
+    fun setHiddenNavItems(
+        context: Context,
+        value: Set<String>,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putStringSet(KEY_HIDDEN_NAV_ITEMS, value) }
     }
 
     /** True when the screens hide the secrets of the clipboard texts. */

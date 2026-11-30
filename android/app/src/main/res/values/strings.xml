@@ -118,6 +118,9 @@
     <string name="settings_section_dashboard">Dashboard</string>
     <string name="settings_dashboard_items">Items in each tab</string>
     <string name="settings_dashboard_hint">How many recent items each tab of the dashboard shows.</string>
+    <string name="settings_section_navigation">Bottom bar</string>
+    <string name="settings_navigation_hint">Dashboard, Devices and Settings always stay. Inbox shows up by itself while requests wait for an answer.</string>
+    <string name="settings_navigation_visible">Show in the bottom bar</string>
     <string name="settings_section_downloads">Received files</string>
     <string name="settings_downloads_default">Download/Unison</string>
     <string name="settings_downloads_hint">Unison gets access to the folder you pick and to nothing else.</string>

@@ -46,6 +46,7 @@ import app.unison.service.UnisonSettings
 import app.unison.settingsfile.SettingsFile
 import app.unison.settingsfile.SettingsFileTransfer
 import app.unison.storage.DownloadsFolder
+import app.unison.ui.BottomBarItems
 import app.unison.ui.Destination
 import app.unison.ui.PromptAnswer
 import app.unison.ui.UnisonRoot
@@ -56,6 +57,7 @@ import app.unison.ui.screens.DashboardPanel
 import app.unison.ui.screens.DeviceSettingsPanel
 import app.unison.ui.screens.FilesSettingsPanel
 import app.unison.ui.screens.HistorySettingsPanel
+import app.unison.ui.screens.NavigationSettingsPanel
 import app.unison.ui.screens.NetworkSettingsPanel
 import app.unison.ui.screens.OnboardingScreen
 import app.unison.ui.screens.SettingsPanel
@@ -86,6 +88,7 @@ class MainActivity : ComponentActivity() {
     private var deviceName by mutableStateOf("")
     private var operatingMode by mutableStateOf(OperatingMode.DEFAULT)
     private var dashboardLimit by mutableStateOf(DashboardLimit.DEFAULT)
+    private var hiddenNavItems by mutableStateOf(emptySet<Destination>())
     private var maskSensitive by mutableStateOf(true)
     private var downloadsFolder by mutableStateOf<String?>(null)
     private var policy by mutableStateOf(PolicyDefaults.config)
@@ -115,6 +118,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         core = RunningCore(this)
         dashboardLimit = UnisonSettings.dashboardLimit(this)
+        hiddenNavItems = BottomBarItems.hidden(UnisonSettings.hiddenNavItems(this))
         maskSensitive = UnisonSettings.maskSensitive(this)
         thumbnails = HistoryThumbnails.cache(core::historyThumbnail)
         outbox = HistoryOutbox(this)
@@ -328,6 +332,11 @@ class MainActivity : ComponentActivity() {
                     onExportSettings = ::exportSettings,
                     onImportSettings = ::importSettings,
                     updates = updatePanel,
+                ),
+            navigation =
+                NavigationSettingsPanel(
+                    hidden = hiddenNavItems,
+                    onItemVisibleChange = ::saveNavItemVisible,
                 ),
             onRefresh = ::refresh,
         )
@@ -619,6 +628,15 @@ class MainActivity : ComponentActivity() {
         UnisonSettings.setDashboardLimit(this, normalized)
         dashboardLimit = normalized
         appState.setDashboardLimit(normalized)
+    }
+
+    /** Stores whether the bottom bar shows an optional item. */
+    private fun saveNavItemVisible(
+        item: Destination,
+        visible: Boolean,
+    ) {
+        hiddenNavItems = if (visible) hiddenNavItems - item else hiddenNavItems + item
+        UnisonSettings.setHiddenNavItems(this, BottomBarItems.names(hiddenNavItems))
     }
 
     /** Stores whether the screens hide the secrets of the clipboard texts. */

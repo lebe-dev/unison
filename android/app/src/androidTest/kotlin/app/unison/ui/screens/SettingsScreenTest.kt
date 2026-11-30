@@ -23,6 +23,7 @@ import app.unison.policy.PolicyDefaults
 import app.unison.service.NotificationSettings
 import app.unison.service.OperatingMode
 import app.unison.testString
+import app.unison.ui.Destination
 import app.unison.ui.UpdatePanel
 import app.unison.ui.state.CoreState
 import app.unison.ui.theme.UnisonTheme
@@ -110,6 +111,17 @@ class SettingsScreenTest {
         compose.onNodeWithTag(dashboardLimitTag(48)).performScrollTo().performClick()
 
         assertEquals(48, limit)
+    }
+
+    @Test
+    fun bottomBarItemsCanBeHidden() {
+        var changed: Pair<Destination, Boolean>? = null
+        setContent(onNavItemVisibleChange = { item, visible -> changed = item to visible })
+        open(SettingsPage.DEVICE)
+
+        compose.onNodeWithTag(navItemTag(Destination.REQUESTS)).performScrollTo().performClick()
+
+        assertEquals(Destination.REQUESTS to false, changed)
     }
 
     @Test
@@ -375,9 +387,11 @@ class SettingsScreenTest {
         settings: Local.Settings = Local.Settings.getDefaultInstance(),
         ttl: HistoryTtl = HistoryTtlDefaults.values,
         dashboardLimit: Int = app.unison.ui.state.DashboardLimit.DEFAULT,
+        hiddenNavItems: Set<Destination> = emptySet(),
         onDeviceNameChange: (String) -> Unit = {},
         onOperatingModeChange: (OperatingMode) -> Unit = {},
         onDashboardLimitChange: (Int) -> Unit = {},
+        onNavItemVisibleChange: (Destination, Boolean) -> Unit = { _, _ -> },
         onPause: (PauseRequest) -> Unit = {},
         onRelaySave: (url: String, token: String?, filesOnRequest: Boolean?) -> Unit = { _, _, _ -> },
         onRelayOff: () -> Unit = {},
@@ -453,6 +467,11 @@ class SettingsScreenTest {
                                     onExportSettings = onExportSettings,
                                     onImportSettings = onImportSettings,
                                     updates = updates(),
+                                ),
+                            navigation =
+                                NavigationSettingsPanel(
+                                    hidden = hiddenNavItems,
+                                    onItemVisibleChange = onNavItemVisibleChange,
                                 ),
                         ),
                 )
