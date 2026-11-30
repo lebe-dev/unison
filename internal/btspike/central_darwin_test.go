@@ -4,6 +4,7 @@ package btspike
 
 import (
 	"context"
+	"errors"
 	"os"
 	"testing"
 	"time"
@@ -13,19 +14,30 @@ import (
 // the shared service. It runs only when BTSPIKE_HARDWARE is set and a peer is
 // available.
 func TestDarwinCentral(t *testing.T) {
-	if !hardwareEnabled() {
+	enabled, cleanup := hardwareEnabled()
+	if !enabled {
 		t.Skip("set BTSPIKE_HARDWARE=1 to run against the local controller")
 	}
+	defer cleanup()
 	opts := DefaultCentralOptions()
+	// The whole hardware test has a bounded budget, so an absent peer ends the
+	// run instead of the Go test timeout.
+	budget := 60 * time.Second
 	if value := os.Getenv("BTSPIKE_PEER_WAIT"); value != "" {
 		wait, err := time.ParseDuration(value)
 		if err != nil {
 			t.Fatalf("BTSPIKE_PEER_WAIT: %v", err)
 		}
-		opts.PeerWait = wait
+		budget = wait
 	}
+	opts.PeerWait = budget
+	ctx, cancel := context.WithTimeout(context.Background(), budget)
+	defer cancel()
 
-	report, err := RunCentral(context.Background(), opts, t.Logf)
+	report, err := RunCentral(ctx, opts, t.Logf)
+	if errors.Is(err, ErrNoPeer) {
+		t.Skipf("no peer: %v", err)
+	}
 	path := os.Getenv("BTSPIKE_RESULT")
 	if path == "" {
 		path = "/tmp/unison-t04-central.json"

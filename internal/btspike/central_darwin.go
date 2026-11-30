@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -80,6 +81,9 @@ type CPUUsage struct {
 	Wakeups *int    `json:"wakeups"`
 }
 
+// ErrNoPeer reports that no peripheral answered within the peer wait.
+var ErrNoPeer = errors.New("btspike: no peer")
+
 // CentralOptions configures one central run.
 type CentralOptions struct {
 	// PeerWait bounds how long the run waits for the peripheral to advertise.
@@ -113,7 +117,7 @@ func RunCentral(ctx context.Context, opts CentralOptions, logf func(string, ...a
 	// Wait for the peer to advertise.
 	first, err := waitForPeer(ctx, opts.PeerWait, logf)
 	if err != nil {
-		return report, err
+		return report, fmt.Errorf("%w: %v", ErrNoPeer, err)
 	}
 	report.MTU = first.MTU()
 	if first.PeerPayload() == 0 {

@@ -7,30 +7,47 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/lebe-dev/unison/core/bluetooth"
 )
 
-// hardwareEnabled reports whether the run may touch the local controller. The
-// environment covers a terminal run, the flag and the marker file cover a bundle
-// that launchd starts without the environment of the shell.
-func hardwareEnabled() bool {
+// MarkerFile enables a hardware run for a bundle that launchd starts without
+// the environment of the shell.
+const MarkerFile = "/tmp/unison-btspike-hardware"
+
+// MarkerTTL bounds the age of the marker. A stale marker must not enable a
+// hardware run on an unattended machine.
+const MarkerTTL = 15 * time.Minute
+
+// hardwareEnabled reports whether the run may touch the local controller, and
+// returns a cleanup that consumes the marker when it was used.
+func hardwareEnabled() (bool, func()) {
 	if os.Getenv("BTSPIKE_HARDWARE") == "1" || slices.Contains(os.Args, "-btspike-hardware") {
-		return true
+		return true, func() {}
 	}
-	_, err := os.Stat("/tmp/unison-btspike-hardware")
-	return err == nil
+	info, err := os.Stat(MarkerFile)
+	if err != nil || time.Since(info.ModTime()) > MarkerTTL {
+		return false, func() {}
+	}
+	value, err := os.ReadFile(MarkerFile)
+	if err != nil || strings.TrimSpace(string(value)) != "btspike-hardware" {
+		return false, func() {}
+	}
+	return true, func() { _ = os.Remove(MarkerFile) }
 }
 
 // TestDarwinHarness measures a real CoreBluetooth link. It needs a local
 // controller whose peer is reachable, and it runs only when BTSPIKE_HARDWARE is
 // set.
 func TestDarwinHarness(t *testing.T) {
-	if !hardwareEnabled() {
+	enabled, cleanup := hardwareEnabled()
+	if !enabled {
 		t.Skip("set BTSPIKE_HARDWARE=1 or pass -btspike-hardware to run against the local controller")
 	}
+	defer cleanup()
 
 	measure, err := MeasureDarwinLink()
 	if err != nil {
@@ -115,5 +132,44 @@ func TestWallClockFollowsTheHost(t *testing.T) {
 	stop()
 	if elapsed < 15*time.Millisecond || elapsed > 500*time.Millisecond {
 		t.Fatalf("clock advanced by %s", elapsed)
+	}
+}
+
+// TestHardwareMarker checks that only a fresh marker with the explicit intent
+// enables a hardware run, and that the run consumes it.
+func TestHardwareMarker(t *testing.T) {
+	t.Setenv("BTSPIKE_HARDWARE", "")
+	_ = os.Remove(MarkerFile)
+	defer func() { _ = os.Remove(MarkerFile) }()
+
+	if enabled, _ := hardwareEnabled(); enabled {
+		t.Fatal("no marker: hardware is enabled")
+	}
+	if err := os.WriteFile(MarkerFile, []byte("something-else\n"), 0o600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+	if enabled, _ := hardwareEnabled(); enabled {
+		t.Fatal("marker without the intent: hardware is enabled")
+	}
+	if err := os.WriteFile(MarkerFile, []byte("btspike-hardware\n"), 0o600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+	old := time.Now().Add(-MarkerTTL - time.Minute)
+	if err := os.Chtimes(MarkerFile, old, old); err != nil {
+		t.Fatalf("age marker: %v", err)
+	}
+	if enabled, _ := hardwareEnabled(); enabled {
+		t.Fatal("stale marker: hardware is enabled")
+	}
+	if err := os.WriteFile(MarkerFile, []byte("btspike-hardware\n"), 0o600); err != nil {
+		t.Fatalf("write marker: %v", err)
+	}
+	enabled, cleanup := hardwareEnabled()
+	if !enabled {
+		t.Fatal("fresh marker: hardware is disabled")
+	}
+	cleanup()
+	if _, err := os.Stat(MarkerFile); !os.IsNotExist(err) {
+		t.Fatalf("marker was not consumed: %v", err)
 	}
 }

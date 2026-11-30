@@ -122,12 +122,19 @@ func Open(ctx context.Context) (*Link, error) {
 // service and finishes the handshake that reports the ATT payload of the peer.
 func OpenCentral(ctx context.Context) (*Link, error) {
 	id := nextID.Add(1)
+	timeout := openTimeout
+	if deadline, ok := ctx.Deadline(); ok {
+		timeout = min(timeout, time.Until(deadline))
+	}
+	if timeout <= 0 {
+		return nil, ctx.Err()
+	}
 	var setup C.int64_t
 	var maxWrite C.int
-	switch rc := C.unbt_central_open(C.int(id), C.int(openTimeout/time.Millisecond), &setup, &maxWrite); rc {
+	switch rc := C.unbt_central_open(C.int(id), C.int(timeout/time.Millisecond), &setup, &maxWrite); rc {
 	case C.UNBT_OK:
 	case C.UNBT_ERR_TIMEOUT:
-		return nil, fmt.Errorf("%w: no peripheral found within %s", ErrUnsupported, openTimeout)
+		return nil, fmt.Errorf("%w: no peripheral found within %s", ErrUnsupported, timeout)
 	default:
 		return nil, fmt.Errorf("%w: open failed with %d", ErrUnsupported, int(rc))
 	}
