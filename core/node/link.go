@@ -464,13 +464,9 @@ func takesOver(local, peer model.DeviceID, incoming, currentIncoming bool, curre
 	return bytes.Compare(local[:], peer[:]) < 0
 }
 
-// pathOf returns the path a connection uses. A relay packet connection reports
-// its own network name.
+// pathOf returns the path a connection uses.
 func pathOf(addr net.Addr) model.Path {
-	if addr != nil && addr.Network() == "relay" {
-		return model.PathRelay
-	}
-	return model.PathLAN
+	return EndpointFromAddr(addr).Path()
 }
 
 // shouldUpgrade reports whether the local device has to replace a connection

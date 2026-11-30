@@ -68,6 +68,8 @@ func pathToProto(p model.Path) localv1.Path {
 		return localv1.Path_PATH_LAN
 	case model.PathRelay:
 		return localv1.Path_PATH_RELAY
+	case model.PathBluetooth:
+		return localv1.Path_PATH_BLUETOOTH
 	default:
 		return localv1.Path_PATH_UNSPECIFIED
 	}

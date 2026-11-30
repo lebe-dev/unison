@@ -134,6 +134,7 @@ const (
 	Path_PATH_UNSPECIFIED Path = 0
 	Path_PATH_LAN         Path = 1
 	Path_PATH_RELAY       Path = 2
+	Path_PATH_BLUETOOTH   Path = 3
 )
 
 // Enum value maps for Path.
@@ -142,11 +143,13 @@ var (
 		0: "PATH_UNSPECIFIED",
 		1: "PATH_LAN",
 		2: "PATH_RELAY",
+		3: "PATH_BLUETOOTH",
 	}
 	Path_value = map[string]int32{
 		"PATH_UNSPECIFIED": 0,
 		"PATH_LAN":         1,
 		"PATH_RELAY":       2,
+		"PATH_BLUETOOTH":   3,
 	}
 )
 
@@ -8783,12 +8786,13 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x0ePLATFORM_MACOS\x10\x01\x12\x14\n" +
 	"\x10PLATFORM_WINDOWS\x10\x02\x12\x14\n" +
 	"\x10PLATFORM_ANDROID\x10\x03\x12\x12\n" +
-	"\x0ePLATFORM_LINUX\x10\x04*:\n" +
+	"\x0ePLATFORM_LINUX\x10\x04*N\n" +
 	"\x04Path\x12\x14\n" +
 	"\x10PATH_UNSPECIFIED\x10\x00\x12\f\n" +
 	"\bPATH_LAN\x10\x01\x12\x0e\n" +
 	"\n" +
-	"PATH_RELAY\x10\x02*K\n" +
+	"PATH_RELAY\x10\x02\x12\x12\n" +
+	"\x0ePATH_BLUETOOTH\x10\x03*K\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\r\n" +
 	"\tKIND_TEXT\x10\x01\x12\x0e\n" +

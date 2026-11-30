@@ -254,6 +254,10 @@ public final class Local {
      * <code>PATH_RELAY = 2;</code>
      */
     PATH_RELAY(2),
+    /**
+     * <code>PATH_BLUETOOTH = 3;</code>
+     */
+    PATH_BLUETOOTH(3),
     UNRECOGNIZED(-1),
     ;
 
@@ -269,6 +273,10 @@ public final class Local {
      * <code>PATH_RELAY = 2;</code>
      */
     public static final int PATH_RELAY_VALUE = 2;
+    /**
+     * <code>PATH_BLUETOOTH = 3;</code>
+     */
+    public static final int PATH_BLUETOOTH_VALUE = 3;
 
 
     @java.lang.Override
@@ -294,6 +302,7 @@ public final class Local {
         case 0: return PATH_UNSPECIFIED;
         case 1: return PATH_LAN;
         case 2: return PATH_RELAY;
+        case 3: return PATH_BLUETOOTH;
         default: return null;
       }
     }

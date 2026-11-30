@@ -22,3 +22,34 @@ func TestPlatformToProto(t *testing.T) {
 		}
 	}
 }
+
+// TestPathToProto checks that every path has a local API value.
+func TestPathToProto(t *testing.T) {
+	cases := map[model.Path]localv1.Path{
+		model.PathUnknown:   localv1.Path_PATH_UNSPECIFIED,
+		model.PathLAN:       localv1.Path_PATH_LAN,
+		model.PathRelay:     localv1.Path_PATH_RELAY,
+		model.PathBluetooth: localv1.Path_PATH_BLUETOOTH,
+	}
+	for path, want := range cases {
+		if got := pathToProto(path); got != want {
+			t.Errorf("path %s: got %s, want %s", path, got, want)
+		}
+	}
+}
+
+// TestPathProtoValues keeps the numbers of the local API paths stable: the
+// Bluetooth path is appended and the stored values of the older paths stay.
+func TestPathProtoValues(t *testing.T) {
+	cases := map[localv1.Path]int32{
+		localv1.Path_PATH_UNSPECIFIED: 0,
+		localv1.Path_PATH_LAN:         1,
+		localv1.Path_PATH_RELAY:       2,
+		localv1.Path_PATH_BLUETOOTH:   3,
+	}
+	for path, want := range cases {
+		if got := int32(path); got != want {
+			t.Errorf("path %s has value %d, want %d", path, got, want)
+		}
+	}
+}
