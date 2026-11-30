@@ -1,0 +1,549 @@
+//go:build !btspike
+
+package bluetooth
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"sync"
+	"time"
+
+	corebt "github.com/lebe-dev/unison/core/bluetooth"
+	"github.com/lebe-dev/unison/core/ports"
+)
+
+// Backend implements ports.Bluetooth over the macOS radio.
+//
+// One backend owns one radio session. The session starts with a context and
+// stops when that context ends or Stop is called; both paths close the platform
+// session and every link and scan it created, so a callback of a stopped
+// session has nowhere to go.
+type Backend struct {
+	radio platform
+
+	// startMu serializes Start and Stop, which open and close one session.
+	startMu sync.Mutex
+	// poll is how often a running session checks the radio state.
+	poll time.Duration
+
+	mu      sync.Mutex
+	session platformSession
+	ctx     context.Context
+	cancel  context.CancelFunc
+	links   map[*link]struct{}
+	scans   map[*scan]struct{}
+	pumping bool
+	pumpGen uint64
+}
+
+// Backend implements ports.Bluetooth.
+var _ ports.Bluetooth = (*Backend)(nil)
+
+// New returns a backend over the CoreBluetooth radio of the process.
+func New() *Backend {
+	return newBackend(newPlatform())
+}
+
+// newBackend returns a backend over the given platform.
+func newBackend(radio platform) *Backend {
+	return &Backend{
+		radio: radio,
+		poll:  stateInterval,
+		links: make(map[*link]struct{}),
+		scans: make(map[*scan]struct{}),
+	}
+}
+
+// Start starts a radio session with the given metadata and advertisement.
+func (b *Backend) Start(ctx context.Context, cfg ports.BluetoothConfig) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if len(cfg.Metadata) > corebt.MaxMetadataSize {
+		return fmt.Errorf("%w: metadata of %d bytes", errConfig, len(cfg.Metadata))
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if err := availability(b.radio.State()); err != nil {
+		return err
+	}
+	metadata := bytes.Clone(cfg.Metadata)
+
+	b.startMu.Lock()
+	defer b.startMu.Unlock()
+
+	b.mu.Lock()
+	if b.session != nil {
+		b.mu.Unlock()
+		return ports.ErrBluetoothBusy
+	}
+	b.mu.Unlock()
+
+	session, err := b.radio.Open(ctx, platformConfig{Metadata: metadata, Advertise: cfg.Advertise})
+	if err != nil {
+		return err
+	}
+
+	sessionCtx, cancel := context.WithCancel(ctx) //nolint:gosec // Stop calls the cancel function.
+	b.mu.Lock()
+	b.session = session
+	b.ctx = sessionCtx
+	b.cancel = cancel
+	b.mu.Unlock()
+
+	go b.watch(sessionCtx, session)
+	return nil
+}
+
+// watch stops the session when its context ends or the radio becomes unusable.
+func (b *Backend) watch(ctx context.Context, session platformSession) {
+	interval := b.poll
+	if interval <= 0 {
+		interval = stateInterval
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			b.stop(session)
+			return
+		case <-ticker.C:
+			if availability(b.radio.State()) == nil {
+				continue
+			}
+			b.stop(session)
+			return
+		}
+	}
+}
+
+// UpdateMetadata replaces the metadata record of the running session.
+func (b *Backend) UpdateMetadata(metadata []byte) error {
+	if len(metadata) > corebt.MaxMetadataSize {
+		return fmt.Errorf("%w: metadata of %d bytes", errConfig, len(metadata))
+	}
+	b.mu.Lock()
+	session := b.session
+	b.mu.Unlock()
+	if session == nil {
+		return errSession
+	}
+	return session.SetMetadata(bytes.Clone(metadata))
+}
+
+// Scan runs one discovery burst until ctx is done.
+func (b *Backend) Scan(ctx context.Context) (<-chan ports.BluetoothCandidate, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	s := newScan()
+	if err := availability(b.radio.State()); err != nil {
+		return nil, err
+	}
+
+	b.mu.Lock()
+	session := b.session
+	if session == nil {
+		b.mu.Unlock()
+		return nil, errSession
+	}
+	if len(b.scans) == 0 {
+		if err := session.StartScan(); err != nil {
+			b.mu.Unlock()
+			return nil, err
+		}
+	}
+	b.scans[s] = struct{}{}
+	pump := !b.pumping
+	b.pumping = true
+	if pump {
+		b.pumpGen++
+	}
+	gen := b.pumpGen
+	b.mu.Unlock()
+
+	if pump {
+		go b.pump(session, gen)
+	}
+	go func() {
+		<-ctx.Done()
+		b.endScan(s)
+	}()
+	return s.events, nil
+}
+
+// pump delivers the candidates of the session to every running burst.
+func (b *Backend) pump(session platformSession, gen uint64) {
+	for {
+		b.mu.Lock()
+		if b.pumpGen != gen || b.session != session {
+			b.mu.Unlock()
+			return
+		}
+		if len(b.scans) == 0 {
+			b.pumping = false
+			b.pumpGen++
+			b.mu.Unlock()
+			return
+		}
+		targets := make([]*scan, 0, len(b.scans))
+		for s := range b.scans {
+			targets = append(targets, s)
+		}
+		b.mu.Unlock()
+
+		found, err := session.NextCandidate(candidateWait)
+		switch {
+		case errors.Is(err, errTimeout):
+			continue
+		case err != nil:
+			b.endAllScans()
+			return
+		}
+		for _, s := range targets {
+			s.offer(found)
+		}
+	}
+}
+
+// endScan removes one burst and stops discovery with the last one.
+func (b *Backend) endScan(s *scan) {
+	b.mu.Lock()
+	if _, ok := b.scans[s]; !ok {
+		b.mu.Unlock()
+		s.close()
+		return
+	}
+	delete(b.scans, s)
+	last := len(b.scans) == 0
+	session := b.session
+	b.mu.Unlock()
+
+	if last && session != nil {
+		_ = session.StopScan()
+	}
+	s.close()
+}
+
+// endAllScans closes every burst after the session stopped.
+func (b *Backend) endAllScans() {
+	b.mu.Lock()
+	scans := make([]*scan, 0, len(b.scans))
+	for s := range b.scans {
+		scans = append(scans, s)
+	}
+	b.scans = make(map[*scan]struct{})
+	b.pumping = false
+	b.pumpGen++
+	b.mu.Unlock()
+
+	for _, s := range scans {
+		s.close()
+	}
+}
+
+// Connect opens a link to a candidate.
+func (b *Backend) Connect(ctx context.Context, c ports.BluetoothCandidate) (ports.BluetoothLink, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if c.ID == "" {
+		return nil, fmt.Errorf("%w: empty candidate ID", errCandidate)
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	b.mu.Lock()
+	session := b.session
+	b.mu.Unlock()
+	if session == nil {
+		return nil, errSession
+	}
+
+	bearer, err := session.Connect(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
+	return b.adopt(session, bearer)
+}
+
+// Accept returns the next link a peer opened.
+func (b *Backend) Accept(ctx context.Context) (ports.BluetoothLink, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		b.mu.Lock()
+		session := b.session
+		b.mu.Unlock()
+		if session == nil {
+			return nil, errSession
+		}
+
+		bearer, err := session.Accept(acceptWait)
+		switch {
+		case errors.Is(err, errTimeout):
+			continue
+		case err != nil:
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return nil, ctxErr
+			}
+			return nil, err
+		}
+		return b.adopt(session, bearer)
+	}
+}
+
+// State returns the state of the radio.
+func (b *Backend) State() ports.BluetoothState {
+	return b.radio.State()
+}
+
+// Stop stops the session and closes every link and scan.
+func (b *Backend) Stop() error {
+	b.startMu.Lock()
+	defer b.startMu.Unlock()
+
+	b.mu.Lock()
+	session := b.session
+	b.mu.Unlock()
+	if session != nil {
+		b.stop(session)
+	}
+	return nil
+}
+
+// stop closes one session exactly once. It runs after the session was removed,
+// so a concurrent Stop finds nothing to close.
+func (b *Backend) stop(session platformSession) {
+	b.mu.Lock()
+	if b.session != session {
+		b.mu.Unlock()
+		return
+	}
+	b.session = nil
+	cancel := b.cancel
+	b.cancel = nil
+	b.ctx = nil
+
+	links := make([]*link, 0, len(b.links))
+	for l := range b.links {
+		links = append(links, l)
+	}
+	b.links = make(map[*link]struct{})
+	scans := make([]*scan, 0, len(b.scans))
+	for s := range b.scans {
+		scans = append(scans, s)
+	}
+	b.scans = make(map[*scan]struct{})
+	b.pumping = false
+	b.pumpGen++
+	b.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+	_ = session.Close()
+	for _, l := range links {
+		_ = l.Close()
+	}
+	for _, s := range scans {
+		s.close()
+	}
+}
+
+// adopt wraps a platform link and registers it with the session.
+func (b *Backend) adopt(session platformSession, bearer platformLink) (ports.BluetoothLink, error) {
+	if bearer == nil {
+		return nil, corebt.ErrLinkLost
+	}
+
+	b.mu.Lock()
+	parent := b.ctx
+	current := b.session == session && parent != nil
+	b.mu.Unlock()
+	if !current {
+		_ = bearer.Close()
+		return nil, corebt.ErrClosed
+	}
+
+	ctx, cancel := context.WithCancel(parent) //nolint:gosec // Close calls the cancel function.
+	mtu := clampMTU(bearer.MTU())
+	l := &link{
+		backend: b,
+		bearer:  boundedBearer{platformLink: bearer, mtu: mtu},
+		peer:    corebt.NewAddr(bearer.ID()),
+		mtu:     mtu,
+		ctx:     ctx,
+		cancel:  cancel,
+	}
+
+	b.mu.Lock()
+	if b.session != session {
+		b.mu.Unlock()
+		cancel()
+		_ = bearer.Close()
+		return nil, corebt.ErrClosed
+	}
+	b.links[l] = struct{}{}
+	b.mu.Unlock()
+	return l, nil
+}
+
+// forget removes a link that was closed by its owner.
+func (b *Backend) forget(l *link) {
+	b.mu.Lock()
+	delete(b.links, l)
+	b.mu.Unlock()
+}
+
+// scan is one discovery burst. A candidate is offered once per burst until its
+// metadata changes.
+type scan struct {
+	events chan ports.BluetoothCandidate
+
+	mu     sync.Mutex
+	seen   map[string][]byte
+	closed bool
+}
+
+// newScan returns an empty burst.
+func newScan() *scan {
+	return &scan{
+		events: make(chan ports.BluetoothCandidate, scanBuffer),
+		seen:   make(map[string][]byte),
+	}
+}
+
+// offer delivers a candidate without blocking the pump.
+func (s *scan) offer(c candidate) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	if previous, ok := s.seen[c.id]; ok && bytes.Equal(previous, c.metadata) {
+		return
+	}
+	s.seen[c.id] = bytes.Clone(c.metadata)
+	select {
+	case s.events <- ports.BluetoothCandidate{
+		ID:       c.id,
+		Addr:     corebt.NewAddr(c.id),
+		Metadata: bytes.Clone(c.metadata),
+	}:
+	default:
+	}
+}
+
+// close closes the candidate channel.
+func (s *scan) close() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return
+	}
+	s.closed = true
+	close(s.events)
+}
+
+// boundedBearer reports the clamped ATT payload to the packet layer, so a
+// platform that negotiates more than the fragment format accepts still works.
+type boundedBearer struct {
+	platformLink
+	mtu int
+}
+
+// MTU returns the clamped ATT payload.
+func (b boundedBearer) MTU() int { return b.mtu }
+
+// link is one physical link of the session. It owns the packet layer of the
+// bearer and the two logical channels of the port.
+type link struct {
+	backend *Backend
+	bearer  platformLink
+	peer    corebt.Addr
+	mtu     int
+
+	ctx    context.Context
+	cancel context.CancelFunc
+
+	mu        sync.Mutex
+	packet    *corebt.Link
+	closed    bool
+	closeOnce sync.Once
+}
+
+// link implements ports.BluetoothLink.
+var _ ports.BluetoothLink = (*link)(nil)
+
+// Peer returns the redacted address of the peer.
+func (l *link) Peer() net.Addr { return l.peer }
+
+// MTU returns the ATT payload size of the link.
+func (l *link) MTU() int { return l.mtu }
+
+// OpenMain returns the main packet channel.
+func (l *link) OpenMain() (net.PacketConn, error) { return l.open(corebt.ChannelMain) }
+
+// OpenPairing returns the pairing packet channel.
+func (l *link) OpenPairing() (net.PacketConn, error) { return l.open(corebt.ChannelPairing) }
+
+// open returns the packet connection of one logical channel.
+func (l *link) open(channel corebt.Channel) (net.PacketConn, error) {
+	packet, err := l.packetConn()
+	if err != nil {
+		return nil, err
+	}
+	return packet.Open(channel)
+}
+
+// packetConn returns the packet layer of the link, opened on first use.
+func (l *link) packetConn() (*corebt.Link, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return nil, corebt.ErrClosed
+	}
+	if l.packet != nil {
+		return l.packet, nil
+	}
+	packet, err := corebt.NewLink(l.ctx, l.bearer, corebt.LinkConfig{
+		Local: corebt.NewAddr("local"),
+		Peer:  l.peer,
+	})
+	if err != nil {
+		return nil, err
+	}
+	l.packet = packet
+	return packet, nil
+}
+
+// Close closes the link and both of its channels.
+func (l *link) Close() error {
+	l.closeOnce.Do(func() {
+		l.mu.Lock()
+		l.closed = true
+		packet := l.packet
+		l.mu.Unlock()
+
+		l.cancel()
+		if packet != nil {
+			_ = packet.Close()
+		}
+		_ = l.bearer.Close()
+		l.backend.forget(l)
+	})
+	return nil
+}
