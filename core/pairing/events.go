@@ -77,6 +77,8 @@ type Event struct {
 	Method Method
 	// Addr is the candidate address, set on EventCandidate.
 	Addr string
+	// Bearer is the transport of the candidate, set on EventCandidate.
+	Bearer Bearer
 	// TXT is the candidate service metadata, set on EventCandidate.
 	TXT map[string]string
 	// DeviceID identifies the peer of a request or of a result.

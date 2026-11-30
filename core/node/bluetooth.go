@@ -121,6 +121,9 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	n.btCancel = cancel
 	n.btMu.Unlock()
 
+	// A pairing window that opened while the session started is not in the
+	// metadata that was built before it.
+	n.updateBluetoothMetadata(sessionCtx)
 	n.spawn(func() { n.bluetoothMetadataLoop(sessionCtx) })
 	err = n.bluetoothAcceptLoop(sessionCtx)
 
@@ -157,27 +160,54 @@ func (n *Node) bluetoothAcceptLoop(ctx context.Context) error {
 	}
 }
 
-// serveBluetoothLink opens the main channel of an incoming link and waits for
-// the peer connection. The peer goes through the same verifier as every other
-// bearer, so an unknown or revoked device is closed before the session Hello.
+// serveBluetoothLink serves an incoming link. The pairing channel goes to an
+// open pairing window and the main channel waits for the trusted peer
+// connection; the first owner of the physical link keeps it. The trusted peer
+// goes through the same verifier as every other bearer, so an unknown or
+// revoked device is closed before the session Hello.
 func (n *Node) serveBluetoothLink(ctx context.Context, link ports.BluetoothLink) {
+	handoff := n.offerPairingLink(link)
+
 	bearer, err := openBluetoothBearer(link, n.identity, n.bluetoothVerifier(), n.cfg.Transport, true)
 	if err != nil {
+		if handoff != nil {
+			handoff.release()
+		}
 		n.log.Debug("opening an incoming Bluetooth link failed", "error", err)
 		return
 	}
 
 	acceptCtx, cancel := context.WithTimeout(ctx, n.limits.DialTimeout)
-	defer cancel()
 	conn, err := bearer.listener.Accept(acceptCtx)
+	cancel()
 	if err != nil {
-		n.log.Debug("incoming Bluetooth connection was refused", "error", err)
+		if handoff != nil {
+			// The pairing window may hold the link until its exchange ends.
+			handoff.wait(ctx)
+		} else {
+			n.log.Debug("incoming Bluetooth connection was refused", "error", err)
+		}
 		bearer.close()
 		return
+	}
+	if handoff != nil {
+		handoff.cancel()
 	}
 	if _, err := n.attachRelease(ctx, conn, true, bearer.release()); err != nil && !errors.Is(err, errSuperseded) {
 		n.log.Debug("incoming Bluetooth connection dropped", "error", err)
 	}
+}
+
+// offerPairingLink gives the pairing channel of an incoming link to an open
+// pairing window. It returns nil when no window runs.
+func (n *Node) offerPairingLink(link ports.BluetoothLink) *pairingLink {
+	n.mu.Lock()
+	pw := n.pairing
+	n.mu.Unlock()
+	if pw == nil || pw.bluetooth == nil {
+		return nil
+	}
+	return pw.bluetooth.offer(link)
 }
 
 // dialBluetooth opens a link to a candidate and returns an authenticated
@@ -247,6 +277,14 @@ func (n *Node) bluetoothMetadata(ctx context.Context) ([]byte, error) {
 		}
 		if len(metadata.FriendTags) > 0 {
 			metadata.Flags |= bluetooth.MetadataFlagFriends
+		}
+	}
+
+	if pw := n.pairingWindow(); pw != nil {
+		if locator, ok := pw.window.Locator(); ok {
+			tag := bluetooth.Locator(locator)
+			metadata.Flags |= bluetooth.MetadataFlagPairing
+			metadata.PairingLocator = &tag
 		}
 	}
 
