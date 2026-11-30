@@ -115,6 +115,71 @@ func (EventType) EnumDescriptor() ([]byte, []int) {
 	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{0}
 }
 
+// Error of one Bluetooth platform operation.
+type BluetoothError int32
+
+const (
+	BluetoothError_BLUETOOTH_ERROR_UNSPECIFIED BluetoothError = 0
+	BluetoothError_BLUETOOTH_ERROR_UNSUPPORTED BluetoothError = 1
+	BluetoothError_BLUETOOTH_ERROR_PERMISSION  BluetoothError = 2
+	BluetoothError_BLUETOOTH_ERROR_ADAPTER_OFF BluetoothError = 3
+	BluetoothError_BLUETOOTH_ERROR_BUSY        BluetoothError = 4
+	BluetoothError_BLUETOOTH_ERROR_LINK_LOST   BluetoothError = 5
+	BluetoothError_BLUETOOTH_ERROR_TIMEOUT     BluetoothError = 6
+	BluetoothError_BLUETOOTH_ERROR_FAILED      BluetoothError = 7
+)
+
+// Enum value maps for BluetoothError.
+var (
+	BluetoothError_name = map[int32]string{
+		0: "BLUETOOTH_ERROR_UNSPECIFIED",
+		1: "BLUETOOTH_ERROR_UNSUPPORTED",
+		2: "BLUETOOTH_ERROR_PERMISSION",
+		3: "BLUETOOTH_ERROR_ADAPTER_OFF",
+		4: "BLUETOOTH_ERROR_BUSY",
+		5: "BLUETOOTH_ERROR_LINK_LOST",
+		6: "BLUETOOTH_ERROR_TIMEOUT",
+		7: "BLUETOOTH_ERROR_FAILED",
+	}
+	BluetoothError_value = map[string]int32{
+		"BLUETOOTH_ERROR_UNSPECIFIED": 0,
+		"BLUETOOTH_ERROR_UNSUPPORTED": 1,
+		"BLUETOOTH_ERROR_PERMISSION":  2,
+		"BLUETOOTH_ERROR_ADAPTER_OFF": 3,
+		"BLUETOOTH_ERROR_BUSY":        4,
+		"BLUETOOTH_ERROR_LINK_LOST":   5,
+		"BLUETOOTH_ERROR_TIMEOUT":     6,
+		"BLUETOOTH_ERROR_FAILED":      7,
+	}
+)
+
+func (x BluetoothError) Enum() *BluetoothError {
+	p := new(BluetoothError)
+	*p = x
+	return p
+}
+
+func (x BluetoothError) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (BluetoothError) Descriptor() protoreflect.EnumDescriptor {
+	return file_unison_mobile_v1_mobile_proto_enumTypes[1].Descriptor()
+}
+
+func (BluetoothError) Type() protoreflect.EnumType {
+	return &file_unison_mobile_v1_mobile_proto_enumTypes[1]
+}
+
+func (x BluetoothError) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use BluetoothError.Descriptor instead.
+func (BluetoothError) EnumDescriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{1}
+}
+
 // Event delivered to the mobile host.
 type Event struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -822,6 +887,888 @@ func (x *CandidateTxt) GetRecords() map[string]string {
 	return nil
 }
 
+// State of the Bluetooth radio reported by the host.
+type BluetoothRadioState struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Supported bool                   `protobuf:"varint,1,opt,name=supported,proto3" json:"supported,omitempty"`
+	// State of the system permission.
+	Permission v1.BluetoothPermission `protobuf:"varint,2,opt,name=permission,proto3,enum=unison.local.v1.BluetoothPermission" json:"permission,omitempty"`
+	// State of the local adapter.
+	Adapter v1.BluetoothAdapter `protobuf:"varint,3,opt,name=adapter,proto3,enum=unison.local.v1.BluetoothAdapter" json:"adapter,omitempty"`
+	// Short explanation of an unavailable state.
+	Detail        string `protobuf:"bytes,4,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothRadioState) Reset() {
+	*x = BluetoothRadioState{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothRadioState) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothRadioState) ProtoMessage() {}
+
+func (x *BluetoothRadioState) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothRadioState.ProtoReflect.Descriptor instead.
+func (*BluetoothRadioState) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *BluetoothRadioState) GetSupported() bool {
+	if x != nil {
+		return x.Supported
+	}
+	return false
+}
+
+func (x *BluetoothRadioState) GetPermission() v1.BluetoothPermission {
+	if x != nil {
+		return x.Permission
+	}
+	return v1.BluetoothPermission(0)
+}
+
+func (x *BluetoothRadioState) GetAdapter() v1.BluetoothAdapter {
+	if x != nil {
+		return x.Adapter
+	}
+	return v1.BluetoothAdapter(0)
+}
+
+func (x *BluetoothRadioState) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// Start of a radio session. The core sends it before scanning or accepting.
+type BluetoothStart struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Raw v1 metadata record of the session.
+	Metadata []byte `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	// Publish the service UUID while the session runs.
+	Advertise     bool `protobuf:"varint,2,opt,name=advertise,proto3" json:"advertise,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothStart) Reset() {
+	*x = BluetoothStart{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothStart) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothStart) ProtoMessage() {}
+
+func (x *BluetoothStart) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothStart.ProtoReflect.Descriptor instead.
+func (*BluetoothStart) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *BluetoothStart) GetMetadata() []byte {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+func (x *BluetoothStart) GetAdvertise() bool {
+	if x != nil {
+		return x.Advertise
+	}
+	return false
+}
+
+// Replacement metadata of a running radio session.
+type BluetoothMetadata struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Metadata      []byte                 `protobuf:"bytes,1,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothMetadata) Reset() {
+	*x = BluetoothMetadata{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothMetadata) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothMetadata) ProtoMessage() {}
+
+func (x *BluetoothMetadata) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothMetadata.ProtoReflect.Descriptor instead.
+func (*BluetoothMetadata) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *BluetoothMetadata) GetMetadata() []byte {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+// Control of one discovery burst. A scan never runs outside its burst.
+type BluetoothScan struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ID of the burst, chosen by the core.
+	ScanId string `protobuf:"bytes,1,opt,name=scan_id,json=scanId,proto3" json:"scan_id,omitempty"`
+	// Start the burst, or stop it when false.
+	Active        bool `protobuf:"varint,2,opt,name=active,proto3" json:"active,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothScan) Reset() {
+	*x = BluetoothScan{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothScan) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothScan) ProtoMessage() {}
+
+func (x *BluetoothScan) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothScan.ProtoReflect.Descriptor instead.
+func (*BluetoothScan) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *BluetoothScan) GetScanId() string {
+	if x != nil {
+		return x.ScanId
+	}
+	return ""
+}
+
+func (x *BluetoothScan) GetActive() bool {
+	if x != nil {
+		return x.Active
+	}
+	return false
+}
+
+// A peer found by a discovery burst.
+type BluetoothCandidate struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ID of the burst that found the candidate.
+	ScanId string `protobuf:"bytes,1,opt,name=scan_id,json=scanId,proto3" json:"scan_id,omitempty"`
+	// Opaque candidate ID. It is not a hardware address.
+	CandidateId string `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	// Raw v1 metadata record of the candidate.
+	Metadata      []byte `protobuf:"bytes,3,opt,name=metadata,proto3" json:"metadata,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothCandidate) Reset() {
+	*x = BluetoothCandidate{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothCandidate) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothCandidate) ProtoMessage() {}
+
+func (x *BluetoothCandidate) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothCandidate.ProtoReflect.Descriptor instead.
+func (*BluetoothCandidate) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *BluetoothCandidate) GetScanId() string {
+	if x != nil {
+		return x.ScanId
+	}
+	return ""
+}
+
+func (x *BluetoothCandidate) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+func (x *BluetoothCandidate) GetMetadata() []byte {
+	if x != nil {
+		return x.Metadata
+	}
+	return nil
+}
+
+// Open of an outgoing link to a candidate.
+type BluetoothConnect struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// ID of the link, chosen by the core.
+	LinkId        string `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	CandidateId   string `protobuf:"bytes,2,opt,name=candidate_id,json=candidateId,proto3" json:"candidate_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothConnect) Reset() {
+	*x = BluetoothConnect{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothConnect) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothConnect) ProtoMessage() {}
+
+func (x *BluetoothConnect) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothConnect.ProtoReflect.Descriptor instead.
+func (*BluetoothConnect) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *BluetoothConnect) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothConnect) GetCandidateId() string {
+	if x != nil {
+		return x.CandidateId
+	}
+	return ""
+}
+
+// Result of opening an outgoing link.
+type BluetoothConnectResult struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	Ok     bool                   `protobuf:"varint,2,opt,name=ok,proto3" json:"ok,omitempty"`
+	// Negotiated ATT payload size, 20 to 512.
+	Mtu   int32          `protobuf:"varint,3,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	Error BluetoothError `protobuf:"varint,4,opt,name=error,proto3,enum=unison.mobile.v1.BluetoothError" json:"error,omitempty"`
+	// Short explanation of a failure, without hardware identifiers.
+	Detail        string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothConnectResult) Reset() {
+	*x = BluetoothConnectResult{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothConnectResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothConnectResult) ProtoMessage() {}
+
+func (x *BluetoothConnectResult) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothConnectResult.ProtoReflect.Descriptor instead.
+func (*BluetoothConnectResult) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *BluetoothConnectResult) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothConnectResult) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *BluetoothConnectResult) GetMtu() int32 {
+	if x != nil {
+		return x.Mtu
+	}
+	return 0
+}
+
+func (x *BluetoothConnectResult) GetError() BluetoothError {
+	if x != nil {
+		return x.Error
+	}
+	return BluetoothError_BLUETOOTH_ERROR_UNSPECIFIED
+}
+
+func (x *BluetoothConnectResult) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// An incoming link a peer opened.
+type BluetoothIncomingLink struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Redacted peer label for logs. It is not a hardware address.
+	Peer string `protobuf:"bytes,1,opt,name=peer,proto3" json:"peer,omitempty"`
+	// Negotiated ATT payload size, 20 to 512.
+	Mtu           int32 `protobuf:"varint,2,opt,name=mtu,proto3" json:"mtu,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothIncomingLink) Reset() {
+	*x = BluetoothIncomingLink{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothIncomingLink) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothIncomingLink) ProtoMessage() {}
+
+func (x *BluetoothIncomingLink) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothIncomingLink.ProtoReflect.Descriptor instead.
+func (*BluetoothIncomingLink) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *BluetoothIncomingLink) GetPeer() string {
+	if x != nil {
+		return x.Peer
+	}
+	return ""
+}
+
+func (x *BluetoothIncomingLink) GetMtu() int32 {
+	if x != nil {
+		return x.Mtu
+	}
+	return 0
+}
+
+// One fragment received from a link.
+type BluetoothFragment struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	// One encoded fragment, at most the MTU of the link.
+	Data          []byte `protobuf:"bytes,2,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothFragment) Reset() {
+	*x = BluetoothFragment{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothFragment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothFragment) ProtoMessage() {}
+
+func (x *BluetoothFragment) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothFragment.ProtoReflect.Descriptor instead.
+func (*BluetoothFragment) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *BluetoothFragment) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothFragment) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+// One fragment the host has to send. The host reports every send with a
+// BluetoothSendResult that matches the link and the sequence number.
+type BluetoothSend struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	// Per-link sequence number of the send.
+	Seq uint64 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	// One encoded fragment, at most the MTU of the link.
+	Data          []byte `protobuf:"bytes,3,opt,name=data,proto3" json:"data,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothSend) Reset() {
+	*x = BluetoothSend{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothSend) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothSend) ProtoMessage() {}
+
+func (x *BluetoothSend) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothSend.ProtoReflect.Descriptor instead.
+func (*BluetoothSend) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{19}
+}
+
+func (x *BluetoothSend) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothSend) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *BluetoothSend) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+// Completion of one BluetoothSend.
+type BluetoothSendResult struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	Seq    uint64                 `protobuf:"varint,2,opt,name=seq,proto3" json:"seq,omitempty"`
+	Ok     bool                   `protobuf:"varint,3,opt,name=ok,proto3" json:"ok,omitempty"`
+	Error  BluetoothError         `protobuf:"varint,4,opt,name=error,proto3,enum=unison.mobile.v1.BluetoothError" json:"error,omitempty"`
+	// Short explanation of a failure, without hardware identifiers.
+	Detail        string `protobuf:"bytes,5,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothSendResult) Reset() {
+	*x = BluetoothSendResult{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothSendResult) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothSendResult) ProtoMessage() {}
+
+func (x *BluetoothSendResult) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothSendResult.ProtoReflect.Descriptor instead.
+func (*BluetoothSendResult) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *BluetoothSendResult) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothSendResult) GetSeq() uint64 {
+	if x != nil {
+		return x.Seq
+	}
+	return 0
+}
+
+func (x *BluetoothSendResult) GetOk() bool {
+	if x != nil {
+		return x.Ok
+	}
+	return false
+}
+
+func (x *BluetoothSendResult) GetError() BluetoothError {
+	if x != nil {
+		return x.Error
+	}
+	return BluetoothError_BLUETOOTH_ERROR_UNSPECIFIED
+}
+
+func (x *BluetoothSendResult) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// Close of a link reported by the host.
+type BluetoothLinkClosed struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	LinkId string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	Error  BluetoothError         `protobuf:"varint,2,opt,name=error,proto3,enum=unison.mobile.v1.BluetoothError" json:"error,omitempty"`
+	// Short explanation of the close, without hardware identifiers.
+	Detail        string `protobuf:"bytes,3,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothLinkClosed) Reset() {
+	*x = BluetoothLinkClosed{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothLinkClosed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothLinkClosed) ProtoMessage() {}
+
+func (x *BluetoothLinkClosed) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothLinkClosed.ProtoReflect.Descriptor instead.
+func (*BluetoothLinkClosed) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *BluetoothLinkClosed) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+func (x *BluetoothLinkClosed) GetError() BluetoothError {
+	if x != nil {
+		return x.Error
+	}
+	return BluetoothError_BLUETOOTH_ERROR_UNSPECIFIED
+}
+
+func (x *BluetoothLinkClosed) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
+// Close of a link requested by the core.
+type BluetoothClose struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	LinkId        string                 `protobuf:"bytes,1,opt,name=link_id,json=linkId,proto3" json:"link_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothClose) Reset() {
+	*x = BluetoothClose{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothClose) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothClose) ProtoMessage() {}
+
+func (x *BluetoothClose) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothClose.ProtoReflect.Descriptor instead.
+func (*BluetoothClose) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *BluetoothClose) GetLinkId() string {
+	if x != nil {
+		return x.LinkId
+	}
+	return ""
+}
+
+// End of a radio session. Every link is closed before it is sent.
+type BluetoothStop struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Short reason of the end, for logs only.
+	Reason        string `protobuf:"bytes,1,opt,name=reason,proto3" json:"reason,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothStop) Reset() {
+	*x = BluetoothStop{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothStop) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothStop) ProtoMessage() {}
+
+func (x *BluetoothStop) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothStop.ProtoReflect.Descriptor instead.
+func (*BluetoothStop) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *BluetoothStop) GetReason() string {
+	if x != nil {
+		return x.Reason
+	}
+	return ""
+}
+
+// Failure of a radio session the host could not start.
+type BluetoothSessionFailed struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Error BluetoothError         `protobuf:"varint,1,opt,name=error,proto3,enum=unison.mobile.v1.BluetoothError" json:"error,omitempty"`
+	// Short explanation, without hardware identifiers.
+	Detail        string `protobuf:"bytes,2,opt,name=detail,proto3" json:"detail,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *BluetoothSessionFailed) Reset() {
+	*x = BluetoothSessionFailed{}
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *BluetoothSessionFailed) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*BluetoothSessionFailed) ProtoMessage() {}
+
+func (x *BluetoothSessionFailed) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_mobile_v1_mobile_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use BluetoothSessionFailed.ProtoReflect.Descriptor instead.
+func (*BluetoothSessionFailed) Descriptor() ([]byte, []int) {
+	return file_unison_mobile_v1_mobile_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *BluetoothSessionFailed) GetError() BluetoothError {
+	if x != nil {
+		return x.Error
+	}
+	return BluetoothError_BLUETOOTH_ERROR_UNSPECIFIED
+}
+
+func (x *BluetoothSessionFailed) GetDetail() string {
+	if x != nil {
+		return x.Detail
+	}
+	return ""
+}
+
 var File_unison_mobile_v1_mobile_proto protoreflect.FileDescriptor
 
 const file_unison_mobile_v1_mobile_proto_rawDesc = "" +
@@ -889,7 +1836,62 @@ const file_unison_mobile_v1_mobile_proto_rawDesc = "" +
 	"\arecords\x18\x01 \x03(\v2+.unison.mobile.v1.CandidateTxt.RecordsEntryR\arecords\x1a:\n" +
 	"\fRecordsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01*\x90\x04\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xce\x01\n" +
+	"\x13BluetoothRadioState\x12\x1c\n" +
+	"\tsupported\x18\x01 \x01(\bR\tsupported\x12D\n" +
+	"\n" +
+	"permission\x18\x02 \x01(\x0e2$.unison.local.v1.BluetoothPermissionR\n" +
+	"permission\x12;\n" +
+	"\aadapter\x18\x03 \x01(\x0e2!.unison.local.v1.BluetoothAdapterR\aadapter\x12\x16\n" +
+	"\x06detail\x18\x04 \x01(\tR\x06detail\"J\n" +
+	"\x0eBluetoothStart\x12\x1a\n" +
+	"\bmetadata\x18\x01 \x01(\fR\bmetadata\x12\x1c\n" +
+	"\tadvertise\x18\x02 \x01(\bR\tadvertise\"/\n" +
+	"\x11BluetoothMetadata\x12\x1a\n" +
+	"\bmetadata\x18\x01 \x01(\fR\bmetadata\"@\n" +
+	"\rBluetoothScan\x12\x17\n" +
+	"\ascan_id\x18\x01 \x01(\tR\x06scanId\x12\x16\n" +
+	"\x06active\x18\x02 \x01(\bR\x06active\"l\n" +
+	"\x12BluetoothCandidate\x12\x17\n" +
+	"\ascan_id\x18\x01 \x01(\tR\x06scanId\x12!\n" +
+	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\x12\x1a\n" +
+	"\bmetadata\x18\x03 \x01(\fR\bmetadata\"N\n" +
+	"\x10BluetoothConnect\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12!\n" +
+	"\fcandidate_id\x18\x02 \x01(\tR\vcandidateId\"\xa3\x01\n" +
+	"\x16BluetoothConnectResult\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12\x0e\n" +
+	"\x02ok\x18\x02 \x01(\bR\x02ok\x12\x10\n" +
+	"\x03mtu\x18\x03 \x01(\x05R\x03mtu\x126\n" +
+	"\x05error\x18\x04 \x01(\x0e2 .unison.mobile.v1.BluetoothErrorR\x05error\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"=\n" +
+	"\x15BluetoothIncomingLink\x12\x12\n" +
+	"\x04peer\x18\x01 \x01(\tR\x04peer\x12\x10\n" +
+	"\x03mtu\x18\x02 \x01(\x05R\x03mtu\"@\n" +
+	"\x11BluetoothFragment\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12\x12\n" +
+	"\x04data\x18\x02 \x01(\fR\x04data\"N\n" +
+	"\rBluetoothSend\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x12\n" +
+	"\x04data\x18\x03 \x01(\fR\x04data\"\xa0\x01\n" +
+	"\x13BluetoothSendResult\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x12\x10\n" +
+	"\x03seq\x18\x02 \x01(\x04R\x03seq\x12\x0e\n" +
+	"\x02ok\x18\x03 \x01(\bR\x02ok\x126\n" +
+	"\x05error\x18\x04 \x01(\x0e2 .unison.mobile.v1.BluetoothErrorR\x05error\x12\x16\n" +
+	"\x06detail\x18\x05 \x01(\tR\x06detail\"~\n" +
+	"\x13BluetoothLinkClosed\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\x126\n" +
+	"\x05error\x18\x02 \x01(\x0e2 .unison.mobile.v1.BluetoothErrorR\x05error\x12\x16\n" +
+	"\x06detail\x18\x03 \x01(\tR\x06detail\")\n" +
+	"\x0eBluetoothClose\x12\x17\n" +
+	"\alink_id\x18\x01 \x01(\tR\x06linkId\"'\n" +
+	"\rBluetoothStop\x12\x16\n" +
+	"\x06reason\x18\x01 \x01(\tR\x06reason\"h\n" +
+	"\x16BluetoothSessionFailed\x126\n" +
+	"\x05error\x18\x01 \x01(\x0e2 .unison.mobile.v1.BluetoothErrorR\x05error\x12\x16\n" +
+	"\x06detail\x18\x02 \x01(\tR\x06detail*\x90\x04\n" +
 	"\tEventType\x12\x1a\n" +
 	"\x16EVENT_TYPE_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18EVENT_TYPE_CLIP_RECEIVED\x10\x01\x12\x1e\n" +
@@ -907,7 +1909,16 @@ const file_unison_mobile_v1_mobile_proto_rawDesc = "" +
 	"\x1eEVENT_TYPE_MEDIATED_PAIR_OFFER\x10\f\x12$\n" +
 	" EVENT_TYPE_MEDIATED_PAIR_UPDATED\x10\r\x12&\n" +
 	"\"EVENT_TYPE_MEDIATED_PAIR_COMPLETED\x10\x0e\x12%\n" +
-	"!EVENT_TYPE_MEDIATED_PAIR_CANCELED\x10\x0fB<Z:github.com/lebe-dev/unison/proto/unison/mobile/v1;mobilev1b\x06proto3"
+	"!EVENT_TYPE_MEDIATED_PAIR_CANCELED\x10\x0f*\x85\x02\n" +
+	"\x0eBluetoothError\x12\x1f\n" +
+	"\x1bBLUETOOTH_ERROR_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bBLUETOOTH_ERROR_UNSUPPORTED\x10\x01\x12\x1e\n" +
+	"\x1aBLUETOOTH_ERROR_PERMISSION\x10\x02\x12\x1f\n" +
+	"\x1bBLUETOOTH_ERROR_ADAPTER_OFF\x10\x03\x12\x18\n" +
+	"\x14BLUETOOTH_ERROR_BUSY\x10\x04\x12\x1d\n" +
+	"\x19BLUETOOTH_ERROR_LINK_LOST\x10\x05\x12\x1b\n" +
+	"\x17BLUETOOTH_ERROR_TIMEOUT\x10\x06\x12\x1a\n" +
+	"\x16BLUETOOTH_ERROR_FAILED\x10\aB<Z:github.com/lebe-dev/unison/proto/unison/mobile/v1;mobilev1b\x06proto3"
 
 var (
 	file_unison_mobile_v1_mobile_proto_rawDescOnce sync.Once
@@ -921,37 +1932,61 @@ func file_unison_mobile_v1_mobile_proto_rawDescGZIP() []byte {
 	return file_unison_mobile_v1_mobile_proto_rawDescData
 }
 
-var file_unison_mobile_v1_mobile_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_unison_mobile_v1_mobile_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_unison_mobile_v1_mobile_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_unison_mobile_v1_mobile_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_unison_mobile_v1_mobile_proto_goTypes = []any{
-	(EventType)(0),       // 0: unison.mobile.v1.EventType
-	(*Event)(nil),        // 1: unison.mobile.v1.Event
-	(*ClipPart)(nil),     // 2: unison.mobile.v1.ClipPart
-	(*ClipPayload)(nil),  // 3: unison.mobile.v1.ClipPayload
-	(*NetworkState)(nil), // 4: unison.mobile.v1.NetworkState
-	(*Config)(nil),       // 5: unison.mobile.v1.Config
-	(*CallRequest)(nil),  // 6: unison.mobile.v1.CallRequest
-	(*CallResponse)(nil), // 7: unison.mobile.v1.CallResponse
-	(*FilePayload)(nil),  // 8: unison.mobile.v1.FilePayload
-	(*Announcement)(nil), // 9: unison.mobile.v1.Announcement
-	(*CandidateTxt)(nil), // 10: unison.mobile.v1.CandidateTxt
-	nil,                  // 11: unison.mobile.v1.Announcement.TxtEntry
-	nil,                  // 12: unison.mobile.v1.CandidateTxt.RecordsEntry
-	(*v1.Event)(nil),     // 13: unison.local.v1.Event
+	(EventType)(0),                 // 0: unison.mobile.v1.EventType
+	(BluetoothError)(0),            // 1: unison.mobile.v1.BluetoothError
+	(*Event)(nil),                  // 2: unison.mobile.v1.Event
+	(*ClipPart)(nil),               // 3: unison.mobile.v1.ClipPart
+	(*ClipPayload)(nil),            // 4: unison.mobile.v1.ClipPayload
+	(*NetworkState)(nil),           // 5: unison.mobile.v1.NetworkState
+	(*Config)(nil),                 // 6: unison.mobile.v1.Config
+	(*CallRequest)(nil),            // 7: unison.mobile.v1.CallRequest
+	(*CallResponse)(nil),           // 8: unison.mobile.v1.CallResponse
+	(*FilePayload)(nil),            // 9: unison.mobile.v1.FilePayload
+	(*Announcement)(nil),           // 10: unison.mobile.v1.Announcement
+	(*CandidateTxt)(nil),           // 11: unison.mobile.v1.CandidateTxt
+	(*BluetoothRadioState)(nil),    // 12: unison.mobile.v1.BluetoothRadioState
+	(*BluetoothStart)(nil),         // 13: unison.mobile.v1.BluetoothStart
+	(*BluetoothMetadata)(nil),      // 14: unison.mobile.v1.BluetoothMetadata
+	(*BluetoothScan)(nil),          // 15: unison.mobile.v1.BluetoothScan
+	(*BluetoothCandidate)(nil),     // 16: unison.mobile.v1.BluetoothCandidate
+	(*BluetoothConnect)(nil),       // 17: unison.mobile.v1.BluetoothConnect
+	(*BluetoothConnectResult)(nil), // 18: unison.mobile.v1.BluetoothConnectResult
+	(*BluetoothIncomingLink)(nil),  // 19: unison.mobile.v1.BluetoothIncomingLink
+	(*BluetoothFragment)(nil),      // 20: unison.mobile.v1.BluetoothFragment
+	(*BluetoothSend)(nil),          // 21: unison.mobile.v1.BluetoothSend
+	(*BluetoothSendResult)(nil),    // 22: unison.mobile.v1.BluetoothSendResult
+	(*BluetoothLinkClosed)(nil),    // 23: unison.mobile.v1.BluetoothLinkClosed
+	(*BluetoothClose)(nil),         // 24: unison.mobile.v1.BluetoothClose
+	(*BluetoothStop)(nil),          // 25: unison.mobile.v1.BluetoothStop
+	(*BluetoothSessionFailed)(nil), // 26: unison.mobile.v1.BluetoothSessionFailed
+	nil,                            // 27: unison.mobile.v1.Announcement.TxtEntry
+	nil,                            // 28: unison.mobile.v1.CandidateTxt.RecordsEntry
+	(*v1.Event)(nil),               // 29: unison.local.v1.Event
+	(v1.BluetoothPermission)(0),    // 30: unison.local.v1.BluetoothPermission
+	(v1.BluetoothAdapter)(0),       // 31: unison.local.v1.BluetoothAdapter
 }
 var file_unison_mobile_v1_mobile_proto_depIdxs = []int32{
 	0,  // 0: unison.mobile.v1.Event.type:type_name -> unison.mobile.v1.EventType
-	3,  // 1: unison.mobile.v1.Event.clip:type_name -> unison.mobile.v1.ClipPayload
-	4,  // 2: unison.mobile.v1.Event.network:type_name -> unison.mobile.v1.NetworkState
-	13, // 3: unison.mobile.v1.Event.event:type_name -> unison.local.v1.Event
-	2,  // 4: unison.mobile.v1.ClipPayload.parts:type_name -> unison.mobile.v1.ClipPart
-	11, // 5: unison.mobile.v1.Announcement.txt:type_name -> unison.mobile.v1.Announcement.TxtEntry
-	12, // 6: unison.mobile.v1.CandidateTxt.records:type_name -> unison.mobile.v1.CandidateTxt.RecordsEntry
-	7,  // [7:7] is the sub-list for method output_type
-	7,  // [7:7] is the sub-list for method input_type
-	7,  // [7:7] is the sub-list for extension type_name
-	7,  // [7:7] is the sub-list for extension extendee
-	0,  // [0:7] is the sub-list for field type_name
+	4,  // 1: unison.mobile.v1.Event.clip:type_name -> unison.mobile.v1.ClipPayload
+	5,  // 2: unison.mobile.v1.Event.network:type_name -> unison.mobile.v1.NetworkState
+	29, // 3: unison.mobile.v1.Event.event:type_name -> unison.local.v1.Event
+	3,  // 4: unison.mobile.v1.ClipPayload.parts:type_name -> unison.mobile.v1.ClipPart
+	27, // 5: unison.mobile.v1.Announcement.txt:type_name -> unison.mobile.v1.Announcement.TxtEntry
+	28, // 6: unison.mobile.v1.CandidateTxt.records:type_name -> unison.mobile.v1.CandidateTxt.RecordsEntry
+	30, // 7: unison.mobile.v1.BluetoothRadioState.permission:type_name -> unison.local.v1.BluetoothPermission
+	31, // 8: unison.mobile.v1.BluetoothRadioState.adapter:type_name -> unison.local.v1.BluetoothAdapter
+	1,  // 9: unison.mobile.v1.BluetoothConnectResult.error:type_name -> unison.mobile.v1.BluetoothError
+	1,  // 10: unison.mobile.v1.BluetoothSendResult.error:type_name -> unison.mobile.v1.BluetoothError
+	1,  // 11: unison.mobile.v1.BluetoothLinkClosed.error:type_name -> unison.mobile.v1.BluetoothError
+	1,  // 12: unison.mobile.v1.BluetoothSessionFailed.error:type_name -> unison.mobile.v1.BluetoothError
+	13, // [13:13] is the sub-list for method output_type
+	13, // [13:13] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_unison_mobile_v1_mobile_proto_init() }
@@ -964,8 +1999,8 @@ func file_unison_mobile_v1_mobile_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_unison_mobile_v1_mobile_proto_rawDesc), len(file_unison_mobile_v1_mobile_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   12,
+			NumEnums:      2,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
