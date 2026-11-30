@@ -149,9 +149,12 @@ export const ru: { [K in MessageKey]: Message } = {
     "Включенный переключатель пропускает элементы сразу. Выключенный оставляет их в запросе.",
   "devices.role": "Роль",
   "devices.system": "Система",
+  "devices.path": "Подключение",
   "devices.deviceID": "ID устройства",
   "devices.added": "Добавлено",
   "devices.lastSeen": "Последняя активность",
+  "devices.bluetoothTextOnly":
+    "По Bluetooth передаётся только текст из буфера обмена. Изображения и файлы идут через локальную сеть или ретранслятор.",
   "devices.revokeDialogAria": "Отозвать устройство",
   "devices.revokeQuestion":
     "Отозвать {name}? Все личные устройства группы перестанут ему доверять, и оно не сможет подключиться, пока его не сопрягут снова.",
@@ -397,6 +400,7 @@ export const ru: { [K in MessageKey]: Message } = {
   "format.platform.unknown": "Неизвестная система",
   "format.path.lan": "LAN",
   "format.path.relay": "Ретранслятор",
+  "format.path.bluetooth": "Bluetooth",
   "format.kind.text": "Текст",
   "format.kind.image": "Изображение",
   "format.kind.files": "Файлы",
@@ -600,6 +604,32 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.chooseFolder": "Выбрать папку",
   "settings.receivedFooter":
     "Файлы, которые отправляют другие устройства, сохраняются в этой папке.",
+  "settings.bluetooth": "Bluetooth",
+  "settings.bluetoothEnable": "Передавать текст по Bluetooth",
+  "settings.bluetoothPreferText": "Предпочитать Bluetooth ретранслятору для текста",
+  "settings.bluetoothPreferTextHint":
+    "Если выключено, текст остаётся на ретрансляторе, пока у устройств нет общей локальной сети.",
+  "settings.bluetoothTextOnly":
+    "По Bluetooth передаётся только текст из буфера обмена. Изображения и файлы всегда идут через локальную сеть или ретранслятор.",
+  "settings.bluetoothState.on": "Включено",
+  "settings.bluetoothState.off": "Выключено",
+  "settings.bluetoothState.unsupported": "Недоступно",
+  "settings.bluetoothState.permission": "Нужно разрешение",
+  "settings.bluetoothState.adapterOff": "Bluetooth выключен",
+  "settings.bluetoothState.unavailable": "Не работает",
+  "settings.bluetoothHint.on": "Текст идёт по Bluetooth, когда локальная сеть недоступна.",
+  "settings.bluetoothHint.off": "Текст идёт через локальную сеть или ретранслятор.",
+  "settings.bluetoothHint.unsupported":
+    "В этой сборке нет поддержки Bluetooth для этой системы, поэтому текст идёт через локальную сеть или ретранслятор.",
+  "settings.bluetoothHint.permission":
+    "Разрешите Unison использовать Bluetooth в настройках приватности системы.",
+  "settings.bluetoothHint.permissionMac":
+    "Разрешите Unison использовать Bluetooth в Системных настройках, раздел Конфиденциальность и безопасность > Bluetooth.",
+  "settings.bluetoothHint.permissionWindows":
+    "Разрешите Unison использовать Bluetooth в Параметрах, раздел Конфиденциальность и безопасность > Bluetooth.",
+  "settings.bluetoothHint.adapterOff": "Включите Bluetooth в настройках компьютера.",
+  "settings.bluetoothHint.unavailable": "Служба Bluetooth в демоне сообщила об ошибке.",
+  "settings.bluetoothFailed": "Не удалось изменить настройку Bluetooth.",
   "settings.findFriends": "Искать друзей",
   "settings.searchingFor":
     "Поиск: {time}. Включите его и на другом устройстве; поиск остановится сам.",

@@ -27,6 +27,7 @@ const PLATFORM_LABELS: Record<number, string> = {
 const PATH_LABELS: Record<number, MessageKey> = {
   [Path.LAN]: "format.path.lan",
   [Path.RELAY]: "format.path.relay",
+  [Path.BLUETOOTH]: "format.path.bluetooth",
 };
 
 /** roleLabel returns the name of a device role. */
@@ -44,6 +45,16 @@ export function platformLabel(platform: Platform): string {
 export function pathLabel(path: Path): string {
   const key = PATH_LABELS[path];
   return key ? translate(key) : "";
+}
+
+/** peerPathLabel returns the current path to a paired device, or an empty
+ * string when the device is offline or not known. */
+export function peerPathLabel(
+  devices: readonly Pick<Device, "deviceId" | "online" | "path">[],
+  deviceId: string,
+): string {
+  const device = devices.find((candidate) => candidate.deviceId === deviceId && candidate.online);
+  return device ? pathLabel(device.path) : "";
 }
 
 /** shortDeviceID groups the first characters of a device ID for reading. */

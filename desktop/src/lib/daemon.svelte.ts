@@ -3,6 +3,7 @@ import { client } from "./api/client";
 import {
   EventKind,
   PauseMode,
+  type BluetoothState,
   type Device,
   type Event as DaemonEvent,
   type GetStatusResponse,
@@ -95,6 +96,12 @@ class DaemonStore {
 
   get devices(): Device[] {
     return this.status?.devices ?? [];
+  }
+
+  /** bluetooth returns the state of the Bluetooth path, absent when the daemon
+   * does not report one. */
+  get bluetooth(): BluetoothState | undefined {
+    return this.status?.bluetooth;
   }
 
   get onlinePeers(): number {
@@ -335,7 +342,8 @@ class DaemonStore {
             event.kind === EventKind.PEER_ONLINE ||
             event.kind === EventKind.PEER_OFFLINE ||
             event.kind === EventKind.DEVICE_UPDATED ||
-            event.kind === EventKind.PEER_UNREACHABLE
+            event.kind === EventKind.PEER_UNREACHABLE ||
+            event.kind === EventKind.BLUETOOTH
           ) {
             void this.refresh();
           }

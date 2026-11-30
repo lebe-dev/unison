@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen } from "@testing-library/svelte";
-import { GetStatusResponseSchema } from "./api/gen/unison/local/v1/local_pb";
+import {
+  BluetoothAdapter,
+  BluetoothPermission,
+  BluetoothStateSchema,
+  GetStatusResponseSchema,
+} from "./api/gen/unison/local/v1/local_pb";
 import DaemonStatus from "./DaemonStatus.svelte";
 import { daemon } from "./daemon.svelte";
 
@@ -62,6 +67,56 @@ describe("daemon status", () => {
 
     expect(screen.getByText("Daemon offline")).toBeTruthy();
     expect(screen.queryByText(REASON)).toBeNull();
+  });
+
+  it("warns about a Bluetooth switch that the radio cannot follow", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      version: "0.1.0",
+      bluetooth: create(BluetoothStateSchema, {
+        supported: true,
+        enabled: true,
+        permission: BluetoothPermission.GRANTED,
+        adapter: BluetoothAdapter.OFF,
+      }),
+    });
+
+    render(DaemonStatus);
+
+    expect(screen.getByText("Bluetooth is off")).toBeTruthy();
+  });
+
+  it("keeps quiet about a Bluetooth path that works", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      version: "0.1.0",
+      bluetooth: create(BluetoothStateSchema, {
+        supported: true,
+        enabled: true,
+        permission: BluetoothPermission.GRANTED,
+        adapter: BluetoothAdapter.ON,
+      }),
+    });
+
+    render(DaemonStatus);
+
+    expect(screen.queryByText(/^Bluetooth/)).toBeNull();
+  });
+
+  it("keeps quiet about Bluetooth that the user turned off", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      version: "0.1.0",
+      bluetooth: create(BluetoothStateSchema, {
+        supported: true,
+        enabled: false,
+        adapter: BluetoothAdapter.OFF,
+      }),
+    });
+
+    render(DaemonStatus);
+
+    expect(screen.queryByText(/^Bluetooth/)).toBeNull();
   });
 
   it("offers the installation of a missing daemon", async () => {

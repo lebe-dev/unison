@@ -1,5 +1,7 @@
 <script lang="ts">
   import { client } from "../api/client";
+  import { EventKind, type Event as DaemonEvent } from "../api/gen/unison/local/v1/local_pb";
+  import { bluetoothView } from "../bluetooth";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { errorText } from "../errors";
@@ -87,6 +89,8 @@
   let allowRemoteSettings = $state(true);
   let sentryEnabled = $state(false);
   let stripTracking = $state(true);
+  let bluetoothEnabled = $state(false);
+  let bluetoothPreferText = $state(true);
   let policy = $state<PolicyTable | null>(null);
   let ttl = $state<HistoryTTL | null>(null);
   let ttlDrafts = $state<Record<TTLKind, string>>({ text: "", image: "", files: "" });
@@ -113,6 +117,8 @@
   );
 
   const friendsOn = $derived(daemon.status?.friendsDiscovery?.on ?? false);
+
+  const bluetooth = $derived(bluetoothView(daemon.bluetooth));
 
   const friendsLeft = $derived.by(() => {
     const until = Number(daemon.status?.friendsDiscovery?.untilUnixMs ?? 0n);
@@ -181,6 +187,18 @@
     return () => clearInterval(timer);
   });
 
+  // The daemon reports every change of the stored switches and of the radio,
+  // so the section follows a change made elsewhere without reloading the form.
+  $effect(() => {
+    return daemon.onEvent((event: DaemonEvent) => {
+      if (event.kind !== EventKind.BLUETOOTH || !event.bluetooth || busy) {
+        return;
+      }
+      bluetoothEnabled = event.bluetooth.enabled;
+      bluetoothPreferText = event.bluetooth.preferText;
+    });
+  });
+
   async function loadLogin(): Promise<void> {
     try {
       login = await loginItemStatus();
@@ -201,6 +219,8 @@
       dashboard.downloadsDir = downloadsDir;
       sentryEnabled = response.settings?.sentryEnabled ?? false;
       stripTracking = response.settings?.stripTracking ?? true;
+      bluetoothEnabled = response.settings?.bluetoothEnabled ?? false;
+      bluetoothPreferText = response.settings?.bluetoothPreferText ?? true;
       policy = policyFromSettings(response.settings);
       showTTL(ttlFromSettings(response.settings));
       loaded = true;
@@ -331,6 +351,35 @@
       stripTracking,
       value,
       "settings.stripTrackingFailed",
+    );
+  }
+
+  /** setBluetooth stores the switch of the Bluetooth path. The core keeps the
+   * value even when the radio cannot follow it, so the state of the radio is
+   * reported next to the switch. */
+  function setBluetooth(value: boolean): Promise<void> {
+    return updateToggleSetting(
+      { bluetoothEnabled: value },
+      (v) => (bluetoothEnabled = v),
+      (s) => s?.bluetoothEnabled,
+      bluetoothEnabled,
+      value,
+      "settings.bluetoothFailed",
+      () => daemon.refresh(),
+    );
+  }
+
+  /** setBluetoothPreferText stores whether text may leave the relay for
+   * Bluetooth. */
+  function setBluetoothPreferText(value: boolean): Promise<void> {
+    return updateToggleSetting(
+      { bluetoothPreferText: value },
+      (v) => (bluetoothPreferText = v),
+      (s) => s?.bluetoothPreferText,
+      bluetoothPreferText,
+      value,
+      "settings.bluetoothFailed",
+      () => daemon.refresh(),
     );
   }
 
@@ -1151,6 +1200,49 @@
                 </span>
               </label>
             </div>
+          </section>
+
+          <section class="section">
+            <h3 class="section-title">{t("settings.bluetooth")}</h3>
+            <div class="list">
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={bluetoothEnabled}
+                  disabled={busy || !loaded || !bluetooth.supported}
+                  onchange={(event) => void setBluetooth(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.bluetoothEnable")}
+                  {#if bluetooth.blocked}
+                    <small>{t(bluetooth.state)}</small>
+                  {:else}
+                    <small>{t(bluetooth.state)} - {t(bluetooth.hint)}</small>
+                  {/if}
+                </span>
+              </label>
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={bluetoothPreferText}
+                  disabled={busy || !loaded || !bluetooth.supported}
+                  onchange={(event) => void setBluetoothPreferText(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.bluetoothPreferText")}
+                  <small>{t("settings.bluetoothPreferTextHint")}</small>
+                </span>
+              </label>
+            </div>
+            {#if bluetooth.blocked}
+              <p class="notice warn">
+                {t(bluetooth.hint)}
+                {#if bluetooth.detail}
+                  <span class="note">{bluetooth.detail}</span>
+                {/if}
+              </p>
+            {/if}
+            <p class="section-footer">{t("settings.bluetoothTextOnly")}</p>
           </section>
 
           <RelaySection />

@@ -13,6 +13,7 @@ import {
   MediatedPairDirection,
   MediatedPairSchema,
   MediatedPairState,
+  Path,
   Platform,
   RetryDeviceResponseSchema,
   RevokeDeviceResponseSchema,
@@ -154,6 +155,21 @@ describe("devices screen", () => {
 
     expect(screen.getByText("On this device, from MacBook")).toBeTruthy();
     expect(screen.getByText("On MacBook, from this device")).toBeTruthy();
+  });
+
+  it("labels a device that is connected over Bluetooth", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { path: Path.BLUETOOTH })],
+    });
+
+    render(Devices);
+
+    expect(screen.getAllByText("Bluetooth").length).toBeGreaterThan(0);
+    expect(screen.getByText("Connection")).toBeTruthy();
+    expect(screen.getByText(/Bluetooth carries clipboard text only/)).toBeTruthy();
   });
 
   it("turns off the files permission of this device", async () => {
@@ -603,6 +619,7 @@ function personal(
     peerRequireFileConfirmation?: boolean;
     allowRemoteSettings?: boolean;
     online?: boolean;
+    path?: Path;
     protocolNewer?: boolean;
     supportsMediatedPair?: boolean;
   } = {},
