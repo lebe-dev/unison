@@ -151,6 +151,8 @@ type File struct {
 	MTime time.Time
 	// MIME is the content type guessed from the name, empty when unknown.
 	MIME string
+	// Screenshot marks an image identified as a screenshot by the sender.
+	Screenshot bool
 }
 
 // Transfer is the state of one transfer.

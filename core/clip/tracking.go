@@ -11,7 +11,7 @@ func (p *Pipeline) cleanTracking(content ports.Content) ports.Content {
 	if !p.StripTracking() {
 		return content
 	}
-	cleaned := ports.Content{ItemID: content.ItemID}
+	cleaned := ports.Content{ItemID: content.ItemID, Screenshot: content.Screenshot}
 	cleaned.Representations = make([]ports.Representation, len(content.Representations))
 	for i, rep := range content.Representations {
 		cleaned.Representations[i] = rep

@@ -336,6 +336,7 @@
     <string name="history_filter_all">All</string>
     <string name="history_filter_text">Text</string>
     <string name="history_filter_images">Images</string>
+    <string name="history_filter_screenshots">Screenshots</string>
     <string name="history_filter_files">Files</string>
     <string name="history_filter_device">Device: %1$s</string>
     <string name="history_all_devices">All devices</string>
@@ -366,6 +367,7 @@
     <string name="clipboard_apply_failed">Cannot apply the clipboard</string>
 
     <string name="dashboard_empty_images">No images yet</string>
+    <string name="dashboard_empty_screenshots">No screenshots yet</string>
     <string name="dashboard_empty_files">No files yet</string>
     <string name="dashboard_empty_text">No text yet</string>
     <string name="dashboard_empty_body">Items you copy on your devices appear here.</string>

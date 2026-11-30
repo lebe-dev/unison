@@ -62,6 +62,8 @@ message ClipPayload {
   // ID of the clip item being written, the same as ClipItem.id of the local
   // API. Empty when the content is not a recorded item.
   string item_id = 5;
+  // The image was identified as a screenshot by the Android host or core.
+  bool screenshot = 6;
 }
 
 // Network conditions reported by the host.
@@ -111,6 +113,8 @@ message FilePayload {
   // Receivers, device IDs in lowercase hex. Every online paired device is used
   // when empty.
   repeated string device_ids = 4;
+  // The image was identified as a screenshot by the Android host.
+  bool screenshot = 5;
 }
 
 // A service instance to announce or withdraw on the local network.

@@ -16,6 +16,23 @@ import (
 // SendPaths stores the files and offers them to the peers. It returns the ID of
 // the transfer of every peer that received an offer.
 func (s *Service) SendPaths(ctx context.Context, paths []string, peers []model.DeviceID) ([]string, error) {
+	return s.SendPathsWithOptions(ctx, paths, peers, SendPathsOptions{})
+}
+
+// SendPathsOptions carries metadata that is not part of a file on disk.
+type SendPathsOptions struct {
+	// Screenshot marks the single image as a screenshot.
+	Screenshot bool
+}
+
+// SendPathsWithOptions stores the files, applies out-of-band metadata and
+// offers them to the peers.
+func (s *Service) SendPathsWithOptions(
+	ctx context.Context,
+	paths []string,
+	peers []model.DeviceID,
+	opts SendPathsOptions,
+) ([]string, error) {
 	switch {
 	case len(paths) == 0:
 		return nil, ErrNoFiles
@@ -23,6 +40,8 @@ func (s *Service) SendPaths(ctx context.Context, paths []string, peers []model.D
 		return nil, ErrTooManyFiles
 	case len(peers) == 0:
 		return nil, ErrNoPeers
+	case opts.Screenshot && len(paths) != 1:
+		return nil, fmt.Errorf("%w: screenshot transfer must contain one file", ErrInvalidFile)
 	}
 	for _, peer := range peers {
 		if s.session(peer) == nil {
@@ -37,6 +56,9 @@ func (s *Service) SendPaths(ctx context.Context, paths []string, peers []model.D
 			return nil, err
 		}
 		files = append(files, file)
+	}
+	if opts.Screenshot {
+		files[0].Screenshot = true
 	}
 	return s.Send(ctx, files, peers)
 }
@@ -162,11 +184,12 @@ func (s *Service) store(ctx context.Context, path string) (File, error) {
 	}
 	name := download.SafeName(filepath.Base(path))
 	return File{
-		Name:  name,
-		Size:  info.Size(),
-		Hash:  stored.Hash,
-		MTime: info.ModTime(),
-		MIME:  mimeOf(name),
+		Name:       name,
+		Size:       info.Size(),
+		Hash:       stored.Hash,
+		MTime:      info.ModTime(),
+		MIME:       mimeOf(name),
+		Screenshot: screenshotPath(path),
 	}, nil
 }
 

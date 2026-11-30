@@ -214,13 +214,25 @@ class AppState(
             scope.launch {
                 mutableDashboard.update { it.copy(loading = true, failure = null) }
                 try {
-                    val images = core.listHistory(Local.Kind.KIND_IMAGE, limit = limit)
+                    val screenshots =
+                        core.listHistory(
+                            Local.Kind.KIND_IMAGE,
+                            limit = limit,
+                            screenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY,
+                        )
+                    val images =
+                        core.listHistory(
+                            Local.Kind.KIND_IMAGE,
+                            limit = limit,
+                            screenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE,
+                        )
                     val files = core.listHistory(Local.Kind.KIND_FILES, limit = limit)
                     val text = core.listHistory(Local.Kind.KIND_TEXT, limit = limit)
                     mutableDashboard.update {
                         it.copy(
                             loading = false,
                             loaded = true,
+                            screenshots = screenshots.itemsList.take(limit),
                             images = images.itemsList.take(limit),
                             files = files.itemsList.take(limit),
                             text = text.itemsList.take(limit),

@@ -69,6 +69,8 @@ message ClipItem {
   Source source = 8;
   // Tombstone of a manual deletion.
   bool deleted = 9;
+  // The image was identified as a screenshot by its origin device.
+  bool screenshot = 10;
 }
 
 // Metadata of a shared file.
@@ -80,6 +82,8 @@ message FileMeta {
   // File modification time, unix milliseconds.
   int64 mtime_unix_ms = 4;
   string mime_type = 5;
+  // The image was identified as a screenshot by the sender.
+  bool screenshot = 6;
 }
 
 // Content a confirmation flag covers.

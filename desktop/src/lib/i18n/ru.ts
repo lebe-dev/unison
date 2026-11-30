@@ -344,10 +344,12 @@ export const ru: { [K in MessageKey]: Message } = {
 
   // Dashboard screen and store.
   "dashboard.tabsAria": "Недавние элементы",
+  "dashboard.tabScreenshots": "Скриншоты",
   "dashboard.tabImages": "Изображения",
   "dashboard.tabFiles": "Файлы",
   "dashboard.tabText": "Текст",
   "dashboard.loading": "Загрузка недавних элементов...",
+  "dashboard.emptyScreenshots": "Скриншотов пока нет.",
   "dashboard.emptyImages": "Изображений пока нет.",
   "dashboard.emptyFiles": "Файлов пока нет.",
   "dashboard.emptyText": "Текста пока нет.",

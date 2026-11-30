@@ -52,7 +52,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images =
+                    screenshots =
                         listOf(
                             entry(id = "1", kind = Local.Kind.KIND_IMAGE),
                             entry(id = "2", kind = Local.Kind.KIND_IMAGE),
@@ -75,7 +75,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
                 ),
         )
 
@@ -119,6 +119,9 @@ class DashboardScreenTest {
     fun emptyTabsAreExplained() {
         setContent(dashboard = DashboardState(loaded = true))
 
+        compose.onNodeWithText(testString(R.string.dashboard_empty_screenshots)).assertIsDisplayed()
+
+        compose.onNodeWithTag(tabTag(DashboardTab.IMAGES)).performClick()
         compose.onNodeWithText(testString(R.string.dashboard_empty_images)).assertIsDisplayed()
 
         compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
@@ -155,7 +158,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
             thumbnail = { _, _ -> Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap() },
         )
@@ -174,7 +177,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
                 ),
             onDownload = { downloaded = it },
         )
@@ -191,7 +194,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
             thumbnail = { _, _ -> Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap() },
         )
@@ -218,7 +221,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
         )
 

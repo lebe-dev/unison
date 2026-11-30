@@ -62,7 +62,7 @@ func writeClipboard(platform Platform, data []byte) {
 
 // contentToPayload converts clipboard content to its mobile form.
 func contentToPayload(content ports.Content) *mobilev1.ClipPayload {
-	payload := &mobilev1.ClipPayload{ItemId: content.ItemID}
+	payload := &mobilev1.ClipPayload{ItemId: content.ItemID, Screenshot: content.Screenshot}
 	for _, rep := range content.Representations {
 		payload.Parts = append(payload.Parts, &mobilev1.ClipPart{
 			MimeType: rep.MIME,
@@ -105,5 +105,5 @@ func contentFromPayload(payload *mobilev1.ClipPayload) (ports.Content, error) {
 	if len(reps) == 0 {
 		return ports.Content{}, errors.New("mobile: clipboard payload has no data")
 	}
-	return ports.Content{Representations: reps}, nil
+	return ports.Content{Representations: reps, Screenshot: payload.GetScreenshot()}, nil
 }

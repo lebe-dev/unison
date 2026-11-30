@@ -127,6 +127,7 @@ func (n *Node) recordSharedTransfer(ctx context.Context, transfer share.Transfer
 		Kind:            kind,
 		Representations: reps,
 		Source:          model.SourceShare,
+		Screenshot:      kind == model.KindImage && transfer.Files[0].Screenshot,
 	}
 	if _, err := n.history.AppendLocal(ctx, item); err != nil {
 		n.log.Warn("recording shared transfer in history failed", "transfer", transfer.ID, "error", err)

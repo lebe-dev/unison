@@ -3,7 +3,7 @@
   import { Kind, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
-  import { dashboard, type DashboardKind } from "../dashboard.svelte";
+  import { DASHBOARD_KINDS, dashboard, type DashboardKind } from "../dashboard.svelte";
   import { canDragOut, crossedDragThreshold, stageItem, startStagedDrag } from "../dragOut";
   import { errorText } from "../errors";
   import FileBadge from "../FileBadge.svelte";
@@ -36,12 +36,14 @@
   const PREVIEW_SIDE = 1024;
 
   const tabs: readonly { kind: DashboardKind; labelKey: MessageKey; icon: IconName }[] = [
+    { kind: "screenshots", labelKey: "dashboard.tabScreenshots", icon: "image" },
     { kind: "images", labelKey: "dashboard.tabImages", icon: "image" },
     { kind: "files", labelKey: "dashboard.tabFiles", icon: "file" },
     { kind: "text", labelKey: "dashboard.tabText", icon: "clipboard" },
   ];
 
   const EMPTY_KEYS: Record<DashboardKind, MessageKey> = {
+    screenshots: "dashboard.emptyScreenshots",
     images: "dashboard.emptyImages",
     files: "dashboard.emptyFiles",
     text: "dashboard.emptyText",
@@ -62,7 +64,7 @@
     y: number;
   }
 
-  let active = $state<DashboardKind>("images");
+  let active = $state<DashboardKind>("screenshots");
   let previewId = $state<string | null>(null);
   let pending: PendingDrag | null = null;
   let suppressClick = false;
@@ -81,7 +83,7 @@
     if (!previewId) {
       return null;
     }
-    for (const kind of ["images", "files", "text"] as const) {
+    for (const kind of DASHBOARD_KINDS) {
       const found = dashboard.items[kind].find((entry) => entry.item?.id === previewId);
       if (found) {
         return found;
@@ -301,7 +303,7 @@
         </div>
       {:else if items.length === 0}
         <p class="empty">{t(EMPTY_KEYS[active])}</p>
-      {:else if active === "images"}
+      {:else if active === "screenshots" || active === "images"}
         <div class="grid">
           {#each items as item, index (item.item?.id ?? index)}
             {@const info = item.item}
@@ -312,7 +314,7 @@
                 aria-label={historyTitle(info)}
                 onclick={(event) => handleClick(event, item)}
                 oncontextmenu={(event) => openMenu(event, item)}
-                onpointerdown={(event) => handlePointerDown(event, item, "images")}
+                onpointerdown={(event) => handlePointerDown(event, item, active)}
                 onpointermove={handlePointerMove}
                 onpointerup={handlePointerEnd}
                 onpointercancel={handlePointerEnd}

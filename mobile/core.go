@@ -264,10 +264,11 @@ func (c *core) shareFile(ctx context.Context, meta *mobilev1.FilePayload, hash [
 		name = "file"
 	}
 	_, err = c.node.Share().Send(ctx, []share.File{{
-		Name: name,
-		Size: size,
-		Hash: hash,
-		MIME: meta.GetMimeType(),
+		Name:       name,
+		Size:       size,
+		Hash:       hash,
+		MIME:       meta.GetMimeType(),
+		Screenshot: meta.GetScreenshot(),
 	}}, targets)
 	return err
 }

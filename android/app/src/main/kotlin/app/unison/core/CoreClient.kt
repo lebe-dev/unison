@@ -466,6 +466,7 @@ class CoreClient(
         kind: Local.Kind,
         deviceId: String,
         limit: Int,
+        screenshotFilter: Local.ScreenshotFilter,
     ): Local.ListHistoryResponse {
         val request =
             Local.ListHistoryRequest
@@ -473,6 +474,7 @@ class CoreClient(
                 .setKind(kind)
                 .setDeviceId(deviceId)
                 .setLimit(limit)
+                .setScreenshotFilter(screenshotFilter)
                 .build()
         return call(
             method = "ListHistory",
@@ -571,12 +573,14 @@ class CoreClient(
     override suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean,
     ): Local.SendFilesResponse {
         val request =
             Local.SendFilesRequest
                 .newBuilder()
                 .addAllPaths(paths)
                 .addAllDeviceIds(deviceIds)
+                .setScreenshot(screenshot)
                 .build()
         return call(
             method = "SendFiles",

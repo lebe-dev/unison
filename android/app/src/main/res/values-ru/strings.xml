@@ -339,6 +339,7 @@
     <string name="history_filter_all">Все</string>
     <string name="history_filter_text">Текст</string>
     <string name="history_filter_images">Изображения</string>
+    <string name="history_filter_screenshots">Скриншоты</string>
     <string name="history_filter_files">Файлы</string>
     <string name="history_filter_device">Устройство: %1$s</string>
     <string name="history_all_devices">Все устройства</string>
@@ -369,6 +370,7 @@
     <string name="clipboard_apply_failed">Не удалось применить буфер обмена</string>
 
     <string name="dashboard_empty_images">Изображений пока нет</string>
+    <string name="dashboard_empty_screenshots">Скриншотов пока нет</string>
     <string name="dashboard_empty_files">Файлов пока нет</string>
     <string name="dashboard_empty_text">Текста пока нет</string>
     <string name="dashboard_empty_body">Скопированные на ваших устройствах элементы появятся здесь.</string>

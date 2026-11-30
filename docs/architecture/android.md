@@ -85,10 +85,14 @@ The facade supplies all four ports, so the core does not know that it runs in an
 ## Dashboard
 
 The app opens on the dashboard, the first destination of the bottom bar. It shows the newest items
-of the history in three tabs: images as a grid of thumbnails, files as a list with names and sizes,
-and text as snippets. Each tab asks the local API for at most the configured number of items, and
-the pixels arrive through `GetHistoryThumbnail`; the core decodes the image in pure Go, so no image
-payload of a peer reaches a platform decoder.
+of the history in four tabs: screenshots first, other images as a grid of thumbnails, files as a
+list with names and sizes, and text as snippets. Each tab asks the local API for at most the
+configured number of items. Screenshot and image requests use opposite screenshot filters, so an
+entry belongs to exactly one of them. Pixels arrive through `GetHistoryThumbnail`; the core decodes
+the image in pure Go, so no image payload of a peer reaches a platform decoder.
+
+Android marks a shared image as a screenshot from its display name or MediaStore relative path and
+passes the flag to the mobile core separately from the file bytes.
 
 A tap on an image opens a fullscreen viewer with pinch zoom, drag to pan and a double tap that
 toggles between 1x and 2.5x; the close button and the system back return to the grid. A tap on a file

@@ -47,6 +47,7 @@ message-only window on a locked OS thread receives `WM_CLIPBOARDUPDATE` through
 
 - reads cover `CF_UNICODETEXT`, `HTML Format`, PNG and device independent bitmaps, and a dropped file
   list;
+- an image that offers both PNG and a device independent bitmap is marked as a screenshot;
 - the CF_HTML header carries the byte offsets of the document and of the fragment, and writes wrap
   the fragment into such a header again;
 - an image is written as PNG plus a bitmap for applications without PNG support, and files as a

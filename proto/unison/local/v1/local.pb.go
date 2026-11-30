@@ -283,6 +283,59 @@ func (Source) EnumDescriptor() ([]byte, []int) {
 	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{4}
 }
 
+// Screenshot selection for image history queries.
+type ScreenshotFilter int32
+
+const (
+	// Do not filter images by the screenshot flag.
+	ScreenshotFilter_SCREENSHOT_FILTER_UNSPECIFIED ScreenshotFilter = 0
+	// Return screenshots only.
+	ScreenshotFilter_SCREENSHOT_FILTER_ONLY ScreenshotFilter = 1
+	// Return images that are not screenshots.
+	ScreenshotFilter_SCREENSHOT_FILTER_EXCLUDE ScreenshotFilter = 2
+)
+
+// Enum value maps for ScreenshotFilter.
+var (
+	ScreenshotFilter_name = map[int32]string{
+		0: "SCREENSHOT_FILTER_UNSPECIFIED",
+		1: "SCREENSHOT_FILTER_ONLY",
+		2: "SCREENSHOT_FILTER_EXCLUDE",
+	}
+	ScreenshotFilter_value = map[string]int32{
+		"SCREENSHOT_FILTER_UNSPECIFIED": 0,
+		"SCREENSHOT_FILTER_ONLY":        1,
+		"SCREENSHOT_FILTER_EXCLUDE":     2,
+	}
+)
+
+func (x ScreenshotFilter) Enum() *ScreenshotFilter {
+	p := new(ScreenshotFilter)
+	*p = x
+	return p
+}
+
+func (x ScreenshotFilter) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ScreenshotFilter) Descriptor() protoreflect.EnumDescriptor {
+	return file_unison_local_v1_local_proto_enumTypes[5].Descriptor()
+}
+
+func (ScreenshotFilter) Type() protoreflect.EnumType {
+	return &file_unison_local_v1_local_proto_enumTypes[5]
+}
+
+func (x ScreenshotFilter) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ScreenshotFilter.Descriptor instead.
+func (ScreenshotFilter) EnumDescriptor() ([]byte, []int) {
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{5}
+}
+
 // Kind of a daemon event.
 type EventKind int32
 
@@ -389,11 +442,11 @@ func (x EventKind) String() string {
 }
 
 func (EventKind) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[5].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[6].Descriptor()
 }
 
 func (EventKind) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[5]
+	return &file_unison_local_v1_local_proto_enumTypes[6]
 }
 
 func (x EventKind) Number() protoreflect.EnumNumber {
@@ -402,7 +455,7 @@ func (x EventKind) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use EventKind.Descriptor instead.
 func (EventKind) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{5}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{6}
 }
 
 // Why an operation failed, so a client can show a short message in plain
@@ -439,11 +492,11 @@ func (x FailureReason) String() string {
 }
 
 func (FailureReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[6].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[7].Descriptor()
 }
 
 func (FailureReason) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[6]
+	return &file_unison_local_v1_local_proto_enumTypes[7]
 }
 
 func (x FailureReason) Number() protoreflect.EnumNumber {
@@ -452,7 +505,7 @@ func (x FailureReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use FailureReason.Descriptor instead.
 func (FailureReason) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{6}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{7}
 }
 
 // Content a confirmation flag covers.
@@ -491,11 +544,11 @@ func (x ConfirmationScope) String() string {
 }
 
 func (ConfirmationScope) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[7].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[8].Descriptor()
 }
 
 func (ConfirmationScope) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[7]
+	return &file_unison_local_v1_local_proto_enumTypes[8]
 }
 
 func (x ConfirmationScope) Number() protoreflect.EnumNumber {
@@ -504,7 +557,7 @@ func (x ConfirmationScope) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ConfirmationScope.Descriptor instead.
 func (ConfirmationScope) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{7}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{8}
 }
 
 // Device that asks its user before it takes the items of the other one.
@@ -543,11 +596,11 @@ func (x ConfirmationSide) String() string {
 }
 
 func (ConfirmationSide) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[8].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[9].Descriptor()
 }
 
 func (ConfirmationSide) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[8]
+	return &file_unison_local_v1_local_proto_enumTypes[9]
 }
 
 func (x ConfirmationSide) Number() protoreflect.EnumNumber {
@@ -556,7 +609,7 @@ func (x ConfirmationSide) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ConfirmationSide.Descriptor instead.
 func (ConfirmationSide) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{8}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{9}
 }
 
 // Pause mode requested by the client.
@@ -599,11 +652,11 @@ func (x PauseMode) String() string {
 }
 
 func (PauseMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[9].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[10].Descriptor()
 }
 
 func (PauseMode) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[9]
+	return &file_unison_local_v1_local_proto_enumTypes[10]
 }
 
 func (x PauseMode) Number() protoreflect.EnumNumber {
@@ -612,7 +665,7 @@ func (x PauseMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PauseMode.Descriptor instead.
 func (PauseMode) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{9}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{10}
 }
 
 // Direction of a file transfer.
@@ -649,11 +702,11 @@ func (x TransferDirection) String() string {
 }
 
 func (TransferDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[10].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[11].Descriptor()
 }
 
 func (TransferDirection) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[10]
+	return &file_unison_local_v1_local_proto_enumTypes[11]
 }
 
 func (x TransferDirection) Number() protoreflect.EnumNumber {
@@ -662,7 +715,7 @@ func (x TransferDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TransferDirection.Descriptor instead.
 func (TransferDirection) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{10}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{11}
 }
 
 // State of a file transfer.
@@ -716,11 +769,11 @@ func (x TransferState) String() string {
 }
 
 func (TransferState) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[11].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[12].Descriptor()
 }
 
 func (TransferState) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[11]
+	return &file_unison_local_v1_local_proto_enumTypes[12]
 }
 
 func (x TransferState) Number() protoreflect.EnumNumber {
@@ -729,7 +782,7 @@ func (x TransferState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use TransferState.Descriptor instead.
 func (TransferState) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{11}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{12}
 }
 
 // How a pairing exchange was started.
@@ -769,11 +822,11 @@ func (x PairingMethod) String() string {
 }
 
 func (PairingMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[12].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[13].Descriptor()
 }
 
 func (PairingMethod) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[12]
+	return &file_unison_local_v1_local_proto_enumTypes[13]
 }
 
 func (x PairingMethod) Number() protoreflect.EnumNumber {
@@ -782,7 +835,7 @@ func (x PairingMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PairingMethod.Descriptor instead.
 func (PairingMethod) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{12}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{13}
 }
 
 // Outcome of one policy cell for an item that arrives without an explicit
@@ -830,11 +883,11 @@ func (x PolicyAction) String() string {
 }
 
 func (PolicyAction) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[13].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[14].Descriptor()
 }
 
 func (PolicyAction) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[13]
+	return &file_unison_local_v1_local_proto_enumTypes[14]
 }
 
 func (x PolicyAction) Number() protoreflect.EnumNumber {
@@ -843,7 +896,7 @@ func (x PolicyAction) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use PolicyAction.Descriptor instead.
 func (PolicyAction) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{13}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{14}
 }
 
 // Transport of the connection to the relay.
@@ -886,11 +939,11 @@ func (x RelayTransport) String() string {
 }
 
 func (RelayTransport) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[14].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[15].Descriptor()
 }
 
 func (RelayTransport) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[14]
+	return &file_unison_local_v1_local_proto_enumTypes[15]
 }
 
 func (x RelayTransport) Number() protoreflect.EnumNumber {
@@ -899,7 +952,7 @@ func (x RelayTransport) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RelayTransport.Descriptor instead.
 func (RelayTransport) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{14}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{15}
 }
 
 // Reason a relay check of one transport failed.
@@ -977,11 +1030,11 @@ func (x RelayCheckFailure) String() string {
 }
 
 func (RelayCheckFailure) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[15].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[16].Descriptor()
 }
 
 func (RelayCheckFailure) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[15]
+	return &file_unison_local_v1_local_proto_enumTypes[16]
 }
 
 func (x RelayCheckFailure) Number() protoreflect.EnumNumber {
@@ -990,7 +1043,7 @@ func (x RelayCheckFailure) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use RelayCheckFailure.Descriptor instead.
 func (RelayCheckFailure) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{15}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{16}
 }
 
 // Side of a mediated pairing exchange the local device is on.
@@ -1029,11 +1082,11 @@ func (x MediatedPairDirection) String() string {
 }
 
 func (MediatedPairDirection) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[16].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[17].Descriptor()
 }
 
 func (MediatedPairDirection) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[16]
+	return &file_unison_local_v1_local_proto_enumTypes[17]
 }
 
 func (x MediatedPairDirection) Number() protoreflect.EnumNumber {
@@ -1042,7 +1095,7 @@ func (x MediatedPairDirection) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MediatedPairDirection.Descriptor instead.
 func (MediatedPairDirection) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{16}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{17}
 }
 
 // Progress of a mediated pairing exchange.
@@ -1091,11 +1144,11 @@ func (x MediatedPairState) String() string {
 }
 
 func (MediatedPairState) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[17].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[18].Descriptor()
 }
 
 func (MediatedPairState) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[17]
+	return &file_unison_local_v1_local_proto_enumTypes[18]
 }
 
 func (x MediatedPairState) Number() protoreflect.EnumNumber {
@@ -1104,7 +1157,7 @@ func (x MediatedPairState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MediatedPairState.Descriptor instead.
 func (MediatedPairState) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{17}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{18}
 }
 
 // Why a mediated pairing exchange ended without a new device.
@@ -1162,11 +1215,11 @@ func (x MediatedPairCancelReason) String() string {
 }
 
 func (MediatedPairCancelReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_unison_local_v1_local_proto_enumTypes[18].Descriptor()
+	return file_unison_local_v1_local_proto_enumTypes[19].Descriptor()
 }
 
 func (MediatedPairCancelReason) Type() protoreflect.EnumType {
-	return &file_unison_local_v1_local_proto_enumTypes[18]
+	return &file_unison_local_v1_local_proto_enumTypes[19]
 }
 
 func (x MediatedPairCancelReason) Number() protoreflect.EnumNumber {
@@ -1175,7 +1228,7 @@ func (x MediatedPairCancelReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use MediatedPairCancelReason.Descriptor instead.
 func (MediatedPairCancelReason) EnumDescriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{18}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{19}
 }
 
 // Network conditions of the local device.
@@ -1725,7 +1778,9 @@ type ClipItem struct {
 	Representations []*Representation `protobuf:"bytes,7,rep,name=representations,proto3" json:"representations,omitempty"`
 	Source          Source            `protobuf:"varint,8,opt,name=source,proto3,enum=unison.local.v1.Source" json:"source,omitempty"`
 	// Tombstone of a manual deletion.
-	Deleted       bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Deleted bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// The image was identified as a screenshot by its origin device.
+	Screenshot    bool `protobuf:"varint,10,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1819,6 +1874,13 @@ func (x *ClipItem) GetSource() Source {
 func (x *ClipItem) GetDeleted() bool {
 	if x != nil {
 		return x.Deleted
+	}
+	return false
+}
+
+func (x *ClipItem) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
 	}
 	return false
 }
@@ -4484,9 +4546,11 @@ type ListHistoryRequest struct {
 	// device.
 	DeviceId string `protobuf:"bytes,2,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
 	// Maximum number of items. Zero uses the default, the server caps it.
-	Limit         uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Limit uint32 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
+	// Screenshot selection for image entries.
+	ScreenshotFilter ScreenshotFilter `protobuf:"varint,4,opt,name=screenshot_filter,json=screenshotFilter,proto3,enum=unison.local.v1.ScreenshotFilter" json:"screenshot_filter,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ListHistoryRequest) Reset() {
@@ -4538,6 +4602,13 @@ func (x *ListHistoryRequest) GetLimit() uint32 {
 		return x.Limit
 	}
 	return 0
+}
+
+func (x *ListHistoryRequest) GetScreenshotFilter() ScreenshotFilter {
+	if x != nil {
+		return x.ScreenshotFilter
+	}
+	return ScreenshotFilter_SCREENSHOT_FILTER_UNSPECIFIED
 }
 
 type ListHistoryResponse struct {
@@ -5229,8 +5300,10 @@ type TransferFile struct {
 	// BLAKE3 hash of the file in lowercase hex.
 	Blake3 string `protobuf:"bytes,3,opt,name=blake3,proto3" json:"blake3,omitempty"`
 	// File modification time, unix milliseconds.
-	MtimeUnixMs   int64  `protobuf:"varint,4,opt,name=mtime_unix_ms,json=mtimeUnixMs,proto3" json:"mtime_unix_ms,omitempty"`
-	MimeType      string `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	MtimeUnixMs int64  `protobuf:"varint,4,opt,name=mtime_unix_ms,json=mtimeUnixMs,proto3" json:"mtime_unix_ms,omitempty"`
+	MimeType    string `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// The image was identified as a screenshot by the sender.
+	Screenshot    bool `protobuf:"varint,6,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5298,6 +5371,13 @@ func (x *TransferFile) GetMimeType() string {
 		return x.MimeType
 	}
 	return ""
+}
+
+func (x *TransferFile) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
 }
 
 // One file transfer with a paired device.
@@ -5436,7 +5516,9 @@ type SendFilesRequest struct {
 	// Absolute paths of the files.
 	Paths []string `protobuf:"bytes,1,rep,name=paths,proto3" json:"paths,omitempty"`
 	// Receivers, device IDs in lowercase hex. At least one.
-	DeviceIds     []string `protobuf:"bytes,2,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
+	DeviceIds []string `protobuf:"bytes,2,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
+	// Mark the single image in this request as a screenshot.
+	Screenshot    bool `protobuf:"varint,3,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -5483,6 +5565,13 @@ func (x *SendFilesRequest) GetDeviceIds() []string {
 		return x.DeviceIds
 	}
 	return nil
+}
+
+func (x *SendFilesRequest) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
 }
 
 type SendFilesResponse struct {
@@ -8220,7 +8309,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x06blake3\x18\x03 \x01(\tR\x06blake3\x12!\n" +
 	"\finline_bytes\x18\x04 \x01(\fR\vinlineBytes\x12\x1b\n" +
 	"\tfile_name\x18\x05 \x01(\tR\bfileName\x12\"\n" +
-	"\rmtime_unix_ms\x18\x06 \x01(\x03R\vmtimeUnixMs\"\xdf\x02\n" +
+	"\rmtime_unix_ms\x18\x06 \x01(\x03R\vmtimeUnixMs\"\xff\x02\n" +
 	"\bClipItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
 	"\x06origin\x18\x02 \x01(\tR\x06origin\x12\x10\n" +
@@ -8230,7 +8319,11 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x04kind\x18\x06 \x01(\x0e2\x15.unison.local.v1.KindR\x04kind\x12I\n" +
 	"\x0frepresentations\x18\a \x03(\v2\x1f.unison.local.v1.RepresentationR\x0frepresentations\x12/\n" +
 	"\x06source\x18\b \x01(\x0e2\x17.unison.local.v1.SourceR\x06source\x12\x18\n" +
-	"\adeleted\x18\t \x01(\bR\adeleted\"3\n" +
+	"\adeleted\x18\t \x01(\bR\adeleted\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\n" +
+	" \x01(\bR\n" +
+	"screenshot\"3\n" +
 	"\x03Sas\x12\x16\n" +
 	"\x06digits\x18\x01 \x01(\tR\x06digits\x12\x14\n" +
 	"\x05emoji\x18\x02 \x03(\tR\x05emoji\"\x85\x06\n" +
@@ -8394,11 +8487,12 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x04item\x18\x01 \x01(\v2\x19.unison.local.v1.ClipItemR\x04item\"X\n" +
 	"\vHistoryItem\x12-\n" +
 	"\x04item\x18\x01 \x01(\v2\x19.unison.local.v1.ClipItemR\x04item\x12\x1a\n" +
-	"\bcomplete\x18\x02 \x01(\bR\bcomplete\"r\n" +
+	"\bcomplete\x18\x02 \x01(\bR\bcomplete\"\xc2\x01\n" +
 	"\x12ListHistoryRequest\x12)\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x15.unison.local.v1.KindR\x04kind\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\"I\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12N\n" +
+	"\x11screenshot_filter\x18\x04 \x01(\x0e2!.unison.local.v1.ScreenshotFilterR\x10screenshotFilter\"I\n" +
 	"\x13ListHistoryResponse\x122\n" +
 	"\x05items\x18\x01 \x03(\v2\x1c.unison.local.v1.HistoryItemR\x05items\"'\n" +
 	"\x15GetHistoryItemRequest\x12\x0e\n" +
@@ -8429,13 +8523,16 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x17CopyHistoryItemResponse\")\n" +
 	"\x17ApplyHistoryItemRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\"\x1a\n" +
-	"\x18ApplyHistoryItemResponse\"\x8f\x01\n" +
+	"\x18ApplyHistoryItemResponse\"\xaf\x01\n" +
 	"\fTransferFile\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x16\n" +
 	"\x06blake3\x18\x03 \x01(\tR\x06blake3\x12\"\n" +
 	"\rmtime_unix_ms\x18\x04 \x01(\x03R\vmtimeUnixMs\x12\x1b\n" +
-	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"\x95\x03\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x06 \x01(\bR\n" +
+	"screenshot\"\x95\x03\n" +
 	"\bTransfer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12@\n" +
 	"\tdirection\x18\x02 \x01(\x0e2\".unison.local.v1.TransferDirectionR\tdirection\x12\x1b\n" +
@@ -8450,11 +8547,14 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x05paths\x18\t \x03(\tR\x05paths\x12\x14\n" +
 	"\x05error\x18\n" +
 	" \x01(\tR\x05error\x12+\n" +
-	"\x12created_at_unix_ms\x18\v \x01(\x03R\x0fcreatedAtUnixMs\"G\n" +
+	"\x12created_at_unix_ms\x18\v \x01(\x03R\x0fcreatedAtUnixMs\"g\n" +
 	"\x10SendFilesRequest\x12\x14\n" +
 	"\x05paths\x18\x01 \x03(\tR\x05paths\x12\x1d\n" +
 	"\n" +
-	"device_ids\x18\x02 \x03(\tR\tdeviceIds\"L\n" +
+	"device_ids\x18\x02 \x03(\tR\tdeviceIds\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x03 \x01(\bR\n" +
+	"screenshot\"L\n" +
 	"\x11SendFilesResponse\x127\n" +
 	"\ttransfers\x18\x01 \x03(\v2\x19.unison.local.v1.TransferR\ttransfers\"\x16\n" +
 	"\x14ListTransfersRequest\"P\n" +
@@ -8662,7 +8762,11 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x10SOURCE_CLIPBOARD\x10\x01\x12\x10\n" +
 	"\fSOURCE_SHARE\x10\x02\x12\x0e\n" +
 	"\n" +
-	"SOURCE_CLI\x10\x03*\xfe\x04\n" +
+	"SOURCE_CLI\x10\x03*p\n" +
+	"\x10ScreenshotFilter\x12!\n" +
+	"\x1dSCREENSHOT_FILTER_UNSPECIFIED\x10\x00\x12\x1a\n" +
+	"\x16SCREENSHOT_FILTER_ONLY\x10\x01\x12\x1d\n" +
+	"\x19SCREENSHOT_FILTER_EXCLUDE\x10\x02*\xfe\x04\n" +
 	"\tEventKind\x12\x1a\n" +
 	"\x16EVENT_KIND_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16EVENT_KIND_PEER_ONLINE\x10\x01\x12\x1b\n" +
@@ -8831,7 +8935,7 @@ func file_unison_local_v1_local_proto_rawDescGZIP() []byte {
 	return file_unison_local_v1_local_proto_rawDescData
 }
 
-var file_unison_local_v1_local_proto_enumTypes = make([]protoimpl.EnumInfo, 19)
+var file_unison_local_v1_local_proto_enumTypes = make([]protoimpl.EnumInfo, 20)
 var file_unison_local_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 125)
 var file_unison_local_v1_local_proto_goTypes = []any{
 	(Role)(0),                               // 0: unison.local.v1.Role
@@ -8839,344 +8943,346 @@ var file_unison_local_v1_local_proto_goTypes = []any{
 	(Path)(0),                               // 2: unison.local.v1.Path
 	(Kind)(0),                               // 3: unison.local.v1.Kind
 	(Source)(0),                             // 4: unison.local.v1.Source
-	(EventKind)(0),                          // 5: unison.local.v1.EventKind
-	(FailureReason)(0),                      // 6: unison.local.v1.FailureReason
-	(ConfirmationScope)(0),                  // 7: unison.local.v1.ConfirmationScope
-	(ConfirmationSide)(0),                   // 8: unison.local.v1.ConfirmationSide
-	(PauseMode)(0),                          // 9: unison.local.v1.PauseMode
-	(TransferDirection)(0),                  // 10: unison.local.v1.TransferDirection
-	(TransferState)(0),                      // 11: unison.local.v1.TransferState
-	(PairingMethod)(0),                      // 12: unison.local.v1.PairingMethod
-	(PolicyAction)(0),                       // 13: unison.local.v1.PolicyAction
-	(RelayTransport)(0),                     // 14: unison.local.v1.RelayTransport
-	(RelayCheckFailure)(0),                  // 15: unison.local.v1.RelayCheckFailure
-	(MediatedPairDirection)(0),              // 16: unison.local.v1.MediatedPairDirection
-	(MediatedPairState)(0),                  // 17: unison.local.v1.MediatedPairState
-	(MediatedPairCancelReason)(0),           // 18: unison.local.v1.MediatedPairCancelReason
-	(*NetworkState)(nil),                    // 19: unison.local.v1.NetworkState
-	(*Device)(nil),                          // 20: unison.local.v1.Device
-	(*FriendsDiscovery)(nil),                // 21: unison.local.v1.FriendsDiscovery
-	(*Pause)(nil),                           // 22: unison.local.v1.Pause
-	(*Representation)(nil),                  // 23: unison.local.v1.Representation
-	(*ClipItem)(nil),                        // 24: unison.local.v1.ClipItem
-	(*Sas)(nil),                             // 25: unison.local.v1.Sas
-	(*Event)(nil),                           // 26: unison.local.v1.Event
-	(*PairingWindow)(nil),                   // 27: unison.local.v1.PairingWindow
-	(*PairingQr)(nil),                       // 28: unison.local.v1.PairingQr
-	(*PairingCandidate)(nil),                // 29: unison.local.v1.PairingCandidate
-	(*PolicyCell)(nil),                      // 30: unison.local.v1.PolicyCell
-	(*PolicyRow)(nil),                       // 31: unison.local.v1.PolicyRow
-	(*Settings)(nil),                        // 32: unison.local.v1.Settings
-	(*GetStatusRequest)(nil),                // 33: unison.local.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),               // 34: unison.local.v1.GetStatusResponse
-	(*WatchEventsRequest)(nil),              // 35: unison.local.v1.WatchEventsRequest
-	(*WatchEventsResponse)(nil),             // 36: unison.local.v1.WatchEventsResponse
-	(*ListDevicesRequest)(nil),              // 37: unison.local.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),             // 38: unison.local.v1.ListDevicesResponse
-	(*RenameDeviceRequest)(nil),             // 39: unison.local.v1.RenameDeviceRequest
-	(*RenameDeviceResponse)(nil),            // 40: unison.local.v1.RenameDeviceResponse
-	(*RevokeDeviceRequest)(nil),             // 41: unison.local.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),            // 42: unison.local.v1.RevokeDeviceResponse
-	(*SetDeviceConfirmationRequest)(nil),    // 43: unison.local.v1.SetDeviceConfirmationRequest
-	(*SetDeviceConfirmationResponse)(nil),   // 44: unison.local.v1.SetDeviceConfirmationResponse
-	(*SetDeviceRemoteSettingsRequest)(nil),  // 45: unison.local.v1.SetDeviceRemoteSettingsRequest
-	(*SetDeviceRemoteSettingsResponse)(nil), // 46: unison.local.v1.SetDeviceRemoteSettingsResponse
-	(*SetPeerAddressRequest)(nil),           // 47: unison.local.v1.SetPeerAddressRequest
-	(*SetPeerAddressResponse)(nil),          // 48: unison.local.v1.SetPeerAddressResponse
-	(*SetFriendsDiscoveryRequest)(nil),      // 49: unison.local.v1.SetFriendsDiscoveryRequest
-	(*SetFriendsDiscoveryResponse)(nil),     // 50: unison.local.v1.SetFriendsDiscoveryResponse
-	(*OpenPairingWindowRequest)(nil),        // 51: unison.local.v1.OpenPairingWindowRequest
-	(*OpenPairingWindowResponse)(nil),       // 52: unison.local.v1.OpenPairingWindowResponse
-	(*ExtendPairingWindowRequest)(nil),      // 53: unison.local.v1.ExtendPairingWindowRequest
-	(*ExtendPairingWindowResponse)(nil),     // 54: unison.local.v1.ExtendPairingWindowResponse
-	(*ClosePairingWindowRequest)(nil),       // 55: unison.local.v1.ClosePairingWindowRequest
-	(*ClosePairingWindowResponse)(nil),      // 56: unison.local.v1.ClosePairingWindowResponse
-	(*ListPairingCandidatesRequest)(nil),    // 57: unison.local.v1.ListPairingCandidatesRequest
-	(*ListPairingCandidatesResponse)(nil),   // 58: unison.local.v1.ListPairingCandidatesResponse
-	(*StartSasRequest)(nil),                 // 59: unison.local.v1.StartSasRequest
-	(*StartSasResponse)(nil),                // 60: unison.local.v1.StartSasResponse
-	(*ConfirmSasRequest)(nil),               // 61: unison.local.v1.ConfirmSasRequest
-	(*ConfirmSasResponse)(nil),              // 62: unison.local.v1.ConfirmSasResponse
-	(*RejectSasRequest)(nil),                // 63: unison.local.v1.RejectSasRequest
-	(*RejectSasResponse)(nil),               // 64: unison.local.v1.RejectSasResponse
-	(*GetPairingQrRequest)(nil),             // 65: unison.local.v1.GetPairingQrRequest
-	(*GetPairingQrResponse)(nil),            // 66: unison.local.v1.GetPairingQrResponse
-	(*ScanPairingQrRequest)(nil),            // 67: unison.local.v1.ScanPairingQrRequest
-	(*ScanPairingQrResponse)(nil),           // 68: unison.local.v1.ScanPairingQrResponse
-	(*GetClipRequest)(nil),                  // 69: unison.local.v1.GetClipRequest
-	(*GetClipResponse)(nil),                 // 70: unison.local.v1.GetClipResponse
-	(*SetClipRequest)(nil),                  // 71: unison.local.v1.SetClipRequest
-	(*SetClipResponse)(nil),                 // 72: unison.local.v1.SetClipResponse
-	(*HistoryItem)(nil),                     // 73: unison.local.v1.HistoryItem
-	(*ListHistoryRequest)(nil),              // 74: unison.local.v1.ListHistoryRequest
-	(*ListHistoryResponse)(nil),             // 75: unison.local.v1.ListHistoryResponse
-	(*GetHistoryItemRequest)(nil),           // 76: unison.local.v1.GetHistoryItemRequest
-	(*GetHistoryItemResponse)(nil),          // 77: unison.local.v1.GetHistoryItemResponse
-	(*GetHistoryThumbnailRequest)(nil),      // 78: unison.local.v1.GetHistoryThumbnailRequest
-	(*GetHistoryThumbnailResponse)(nil),     // 79: unison.local.v1.GetHistoryThumbnailResponse
-	(*DeleteHistoryItemRequest)(nil),        // 80: unison.local.v1.DeleteHistoryItemRequest
-	(*DeleteHistoryItemResponse)(nil),       // 81: unison.local.v1.DeleteHistoryItemResponse
-	(*ClearHistoryRequest)(nil),             // 82: unison.local.v1.ClearHistoryRequest
-	(*ClearHistoryResponse)(nil),            // 83: unison.local.v1.ClearHistoryResponse
-	(*FetchHistoryItemRequest)(nil),         // 84: unison.local.v1.FetchHistoryItemRequest
-	(*FetchHistoryItemResponse)(nil),        // 85: unison.local.v1.FetchHistoryItemResponse
-	(*CopyHistoryItemRequest)(nil),          // 86: unison.local.v1.CopyHistoryItemRequest
-	(*CopyHistoryItemResponse)(nil),         // 87: unison.local.v1.CopyHistoryItemResponse
-	(*ApplyHistoryItemRequest)(nil),         // 88: unison.local.v1.ApplyHistoryItemRequest
-	(*ApplyHistoryItemResponse)(nil),        // 89: unison.local.v1.ApplyHistoryItemResponse
-	(*TransferFile)(nil),                    // 90: unison.local.v1.TransferFile
-	(*Transfer)(nil),                        // 91: unison.local.v1.Transfer
-	(*SendFilesRequest)(nil),                // 92: unison.local.v1.SendFilesRequest
-	(*SendFilesResponse)(nil),               // 93: unison.local.v1.SendFilesResponse
-	(*ListTransfersRequest)(nil),            // 94: unison.local.v1.ListTransfersRequest
-	(*ListTransfersResponse)(nil),           // 95: unison.local.v1.ListTransfersResponse
-	(*CancelTransferRequest)(nil),           // 96: unison.local.v1.CancelTransferRequest
-	(*CancelTransferResponse)(nil),          // 97: unison.local.v1.CancelTransferResponse
-	(*AcceptTransferRequest)(nil),           // 98: unison.local.v1.AcceptTransferRequest
-	(*AcceptTransferResponse)(nil),          // 99: unison.local.v1.AcceptTransferResponse
-	(*RejectTransferRequest)(nil),           // 100: unison.local.v1.RejectTransferRequest
-	(*RejectTransferResponse)(nil),          // 101: unison.local.v1.RejectTransferResponse
-	(*ShareRequest)(nil),                    // 102: unison.local.v1.ShareRequest
-	(*ListRequestsRequest)(nil),             // 103: unison.local.v1.ListRequestsRequest
-	(*ListRequestsResponse)(nil),            // 104: unison.local.v1.ListRequestsResponse
-	(*DecideRequestRequest)(nil),            // 105: unison.local.v1.DecideRequestRequest
-	(*DecideRequestResponse)(nil),           // 106: unison.local.v1.DecideRequestResponse
-	(*GetPauseRequest)(nil),                 // 107: unison.local.v1.GetPauseRequest
-	(*GetPauseResponse)(nil),                // 108: unison.local.v1.GetPauseResponse
-	(*SetPauseRequest)(nil),                 // 109: unison.local.v1.SetPauseRequest
-	(*SetPauseResponse)(nil),                // 110: unison.local.v1.SetPauseResponse
-	(*GetSettingsRequest)(nil),              // 111: unison.local.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),             // 112: unison.local.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),           // 113: unison.local.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),          // 114: unison.local.v1.UpdateSettingsResponse
-	(*ExportSettingsRequest)(nil),           // 115: unison.local.v1.ExportSettingsRequest
-	(*ExportSettingsResponse)(nil),          // 116: unison.local.v1.ExportSettingsResponse
-	(*ImportSettingsRequest)(nil),           // 117: unison.local.v1.ImportSettingsRequest
-	(*ImportSettingsResponse)(nil),          // 118: unison.local.v1.ImportSettingsResponse
-	(*Relay)(nil),                           // 119: unison.local.v1.Relay
-	(*GetRelayRequest)(nil),                 // 120: unison.local.v1.GetRelayRequest
-	(*GetRelayResponse)(nil),                // 121: unison.local.v1.GetRelayResponse
-	(*SetRelayRequest)(nil),                 // 122: unison.local.v1.SetRelayRequest
-	(*SetRelayResponse)(nil),                // 123: unison.local.v1.SetRelayResponse
-	(*RelayOffRequest)(nil),                 // 124: unison.local.v1.RelayOffRequest
-	(*RelayOffResponse)(nil),                // 125: unison.local.v1.RelayOffResponse
-	(*RelayCheck)(nil),                      // 126: unison.local.v1.RelayCheck
-	(*TestRelayRequest)(nil),                // 127: unison.local.v1.TestRelayRequest
-	(*TestRelayResponse)(nil),               // 128: unison.local.v1.TestRelayResponse
-	(*RetryDeviceRequest)(nil),              // 129: unison.local.v1.RetryDeviceRequest
-	(*RetryDeviceResponse)(nil),             // 130: unison.local.v1.RetryDeviceResponse
-	(*MediatedDevice)(nil),                  // 131: unison.local.v1.MediatedDevice
-	(*MediatedPair)(nil),                    // 132: unison.local.v1.MediatedPair
-	(*StartMediatedPairRequest)(nil),        // 133: unison.local.v1.StartMediatedPairRequest
-	(*StartMediatedPairResponse)(nil),       // 134: unison.local.v1.StartMediatedPairResponse
-	(*ConfirmMediatedPairRequest)(nil),      // 135: unison.local.v1.ConfirmMediatedPairRequest
-	(*ConfirmMediatedPairResponse)(nil),     // 136: unison.local.v1.ConfirmMediatedPairResponse
-	(*RejectMediatedPairRequest)(nil),       // 137: unison.local.v1.RejectMediatedPairRequest
-	(*RejectMediatedPairResponse)(nil),      // 138: unison.local.v1.RejectMediatedPairResponse
-	(*CancelMediatedPairRequest)(nil),       // 139: unison.local.v1.CancelMediatedPairRequest
-	(*CancelMediatedPairResponse)(nil),      // 140: unison.local.v1.CancelMediatedPairResponse
-	(*ListMediatedPairsRequest)(nil),        // 141: unison.local.v1.ListMediatedPairsRequest
-	(*ListMediatedPairsResponse)(nil),       // 142: unison.local.v1.ListMediatedPairsResponse
-	nil,                                     // 143: unison.local.v1.PairingCandidate.TxtEntry
+	(ScreenshotFilter)(0),                   // 5: unison.local.v1.ScreenshotFilter
+	(EventKind)(0),                          // 6: unison.local.v1.EventKind
+	(FailureReason)(0),                      // 7: unison.local.v1.FailureReason
+	(ConfirmationScope)(0),                  // 8: unison.local.v1.ConfirmationScope
+	(ConfirmationSide)(0),                   // 9: unison.local.v1.ConfirmationSide
+	(PauseMode)(0),                          // 10: unison.local.v1.PauseMode
+	(TransferDirection)(0),                  // 11: unison.local.v1.TransferDirection
+	(TransferState)(0),                      // 12: unison.local.v1.TransferState
+	(PairingMethod)(0),                      // 13: unison.local.v1.PairingMethod
+	(PolicyAction)(0),                       // 14: unison.local.v1.PolicyAction
+	(RelayTransport)(0),                     // 15: unison.local.v1.RelayTransport
+	(RelayCheckFailure)(0),                  // 16: unison.local.v1.RelayCheckFailure
+	(MediatedPairDirection)(0),              // 17: unison.local.v1.MediatedPairDirection
+	(MediatedPairState)(0),                  // 18: unison.local.v1.MediatedPairState
+	(MediatedPairCancelReason)(0),           // 19: unison.local.v1.MediatedPairCancelReason
+	(*NetworkState)(nil),                    // 20: unison.local.v1.NetworkState
+	(*Device)(nil),                          // 21: unison.local.v1.Device
+	(*FriendsDiscovery)(nil),                // 22: unison.local.v1.FriendsDiscovery
+	(*Pause)(nil),                           // 23: unison.local.v1.Pause
+	(*Representation)(nil),                  // 24: unison.local.v1.Representation
+	(*ClipItem)(nil),                        // 25: unison.local.v1.ClipItem
+	(*Sas)(nil),                             // 26: unison.local.v1.Sas
+	(*Event)(nil),                           // 27: unison.local.v1.Event
+	(*PairingWindow)(nil),                   // 28: unison.local.v1.PairingWindow
+	(*PairingQr)(nil),                       // 29: unison.local.v1.PairingQr
+	(*PairingCandidate)(nil),                // 30: unison.local.v1.PairingCandidate
+	(*PolicyCell)(nil),                      // 31: unison.local.v1.PolicyCell
+	(*PolicyRow)(nil),                       // 32: unison.local.v1.PolicyRow
+	(*Settings)(nil),                        // 33: unison.local.v1.Settings
+	(*GetStatusRequest)(nil),                // 34: unison.local.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),               // 35: unison.local.v1.GetStatusResponse
+	(*WatchEventsRequest)(nil),              // 36: unison.local.v1.WatchEventsRequest
+	(*WatchEventsResponse)(nil),             // 37: unison.local.v1.WatchEventsResponse
+	(*ListDevicesRequest)(nil),              // 38: unison.local.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),             // 39: unison.local.v1.ListDevicesResponse
+	(*RenameDeviceRequest)(nil),             // 40: unison.local.v1.RenameDeviceRequest
+	(*RenameDeviceResponse)(nil),            // 41: unison.local.v1.RenameDeviceResponse
+	(*RevokeDeviceRequest)(nil),             // 42: unison.local.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),            // 43: unison.local.v1.RevokeDeviceResponse
+	(*SetDeviceConfirmationRequest)(nil),    // 44: unison.local.v1.SetDeviceConfirmationRequest
+	(*SetDeviceConfirmationResponse)(nil),   // 45: unison.local.v1.SetDeviceConfirmationResponse
+	(*SetDeviceRemoteSettingsRequest)(nil),  // 46: unison.local.v1.SetDeviceRemoteSettingsRequest
+	(*SetDeviceRemoteSettingsResponse)(nil), // 47: unison.local.v1.SetDeviceRemoteSettingsResponse
+	(*SetPeerAddressRequest)(nil),           // 48: unison.local.v1.SetPeerAddressRequest
+	(*SetPeerAddressResponse)(nil),          // 49: unison.local.v1.SetPeerAddressResponse
+	(*SetFriendsDiscoveryRequest)(nil),      // 50: unison.local.v1.SetFriendsDiscoveryRequest
+	(*SetFriendsDiscoveryResponse)(nil),     // 51: unison.local.v1.SetFriendsDiscoveryResponse
+	(*OpenPairingWindowRequest)(nil),        // 52: unison.local.v1.OpenPairingWindowRequest
+	(*OpenPairingWindowResponse)(nil),       // 53: unison.local.v1.OpenPairingWindowResponse
+	(*ExtendPairingWindowRequest)(nil),      // 54: unison.local.v1.ExtendPairingWindowRequest
+	(*ExtendPairingWindowResponse)(nil),     // 55: unison.local.v1.ExtendPairingWindowResponse
+	(*ClosePairingWindowRequest)(nil),       // 56: unison.local.v1.ClosePairingWindowRequest
+	(*ClosePairingWindowResponse)(nil),      // 57: unison.local.v1.ClosePairingWindowResponse
+	(*ListPairingCandidatesRequest)(nil),    // 58: unison.local.v1.ListPairingCandidatesRequest
+	(*ListPairingCandidatesResponse)(nil),   // 59: unison.local.v1.ListPairingCandidatesResponse
+	(*StartSasRequest)(nil),                 // 60: unison.local.v1.StartSasRequest
+	(*StartSasResponse)(nil),                // 61: unison.local.v1.StartSasResponse
+	(*ConfirmSasRequest)(nil),               // 62: unison.local.v1.ConfirmSasRequest
+	(*ConfirmSasResponse)(nil),              // 63: unison.local.v1.ConfirmSasResponse
+	(*RejectSasRequest)(nil),                // 64: unison.local.v1.RejectSasRequest
+	(*RejectSasResponse)(nil),               // 65: unison.local.v1.RejectSasResponse
+	(*GetPairingQrRequest)(nil),             // 66: unison.local.v1.GetPairingQrRequest
+	(*GetPairingQrResponse)(nil),            // 67: unison.local.v1.GetPairingQrResponse
+	(*ScanPairingQrRequest)(nil),            // 68: unison.local.v1.ScanPairingQrRequest
+	(*ScanPairingQrResponse)(nil),           // 69: unison.local.v1.ScanPairingQrResponse
+	(*GetClipRequest)(nil),                  // 70: unison.local.v1.GetClipRequest
+	(*GetClipResponse)(nil),                 // 71: unison.local.v1.GetClipResponse
+	(*SetClipRequest)(nil),                  // 72: unison.local.v1.SetClipRequest
+	(*SetClipResponse)(nil),                 // 73: unison.local.v1.SetClipResponse
+	(*HistoryItem)(nil),                     // 74: unison.local.v1.HistoryItem
+	(*ListHistoryRequest)(nil),              // 75: unison.local.v1.ListHistoryRequest
+	(*ListHistoryResponse)(nil),             // 76: unison.local.v1.ListHistoryResponse
+	(*GetHistoryItemRequest)(nil),           // 77: unison.local.v1.GetHistoryItemRequest
+	(*GetHistoryItemResponse)(nil),          // 78: unison.local.v1.GetHistoryItemResponse
+	(*GetHistoryThumbnailRequest)(nil),      // 79: unison.local.v1.GetHistoryThumbnailRequest
+	(*GetHistoryThumbnailResponse)(nil),     // 80: unison.local.v1.GetHistoryThumbnailResponse
+	(*DeleteHistoryItemRequest)(nil),        // 81: unison.local.v1.DeleteHistoryItemRequest
+	(*DeleteHistoryItemResponse)(nil),       // 82: unison.local.v1.DeleteHistoryItemResponse
+	(*ClearHistoryRequest)(nil),             // 83: unison.local.v1.ClearHistoryRequest
+	(*ClearHistoryResponse)(nil),            // 84: unison.local.v1.ClearHistoryResponse
+	(*FetchHistoryItemRequest)(nil),         // 85: unison.local.v1.FetchHistoryItemRequest
+	(*FetchHistoryItemResponse)(nil),        // 86: unison.local.v1.FetchHistoryItemResponse
+	(*CopyHistoryItemRequest)(nil),          // 87: unison.local.v1.CopyHistoryItemRequest
+	(*CopyHistoryItemResponse)(nil),         // 88: unison.local.v1.CopyHistoryItemResponse
+	(*ApplyHistoryItemRequest)(nil),         // 89: unison.local.v1.ApplyHistoryItemRequest
+	(*ApplyHistoryItemResponse)(nil),        // 90: unison.local.v1.ApplyHistoryItemResponse
+	(*TransferFile)(nil),                    // 91: unison.local.v1.TransferFile
+	(*Transfer)(nil),                        // 92: unison.local.v1.Transfer
+	(*SendFilesRequest)(nil),                // 93: unison.local.v1.SendFilesRequest
+	(*SendFilesResponse)(nil),               // 94: unison.local.v1.SendFilesResponse
+	(*ListTransfersRequest)(nil),            // 95: unison.local.v1.ListTransfersRequest
+	(*ListTransfersResponse)(nil),           // 96: unison.local.v1.ListTransfersResponse
+	(*CancelTransferRequest)(nil),           // 97: unison.local.v1.CancelTransferRequest
+	(*CancelTransferResponse)(nil),          // 98: unison.local.v1.CancelTransferResponse
+	(*AcceptTransferRequest)(nil),           // 99: unison.local.v1.AcceptTransferRequest
+	(*AcceptTransferResponse)(nil),          // 100: unison.local.v1.AcceptTransferResponse
+	(*RejectTransferRequest)(nil),           // 101: unison.local.v1.RejectTransferRequest
+	(*RejectTransferResponse)(nil),          // 102: unison.local.v1.RejectTransferResponse
+	(*ShareRequest)(nil),                    // 103: unison.local.v1.ShareRequest
+	(*ListRequestsRequest)(nil),             // 104: unison.local.v1.ListRequestsRequest
+	(*ListRequestsResponse)(nil),            // 105: unison.local.v1.ListRequestsResponse
+	(*DecideRequestRequest)(nil),            // 106: unison.local.v1.DecideRequestRequest
+	(*DecideRequestResponse)(nil),           // 107: unison.local.v1.DecideRequestResponse
+	(*GetPauseRequest)(nil),                 // 108: unison.local.v1.GetPauseRequest
+	(*GetPauseResponse)(nil),                // 109: unison.local.v1.GetPauseResponse
+	(*SetPauseRequest)(nil),                 // 110: unison.local.v1.SetPauseRequest
+	(*SetPauseResponse)(nil),                // 111: unison.local.v1.SetPauseResponse
+	(*GetSettingsRequest)(nil),              // 112: unison.local.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),             // 113: unison.local.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),           // 114: unison.local.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),          // 115: unison.local.v1.UpdateSettingsResponse
+	(*ExportSettingsRequest)(nil),           // 116: unison.local.v1.ExportSettingsRequest
+	(*ExportSettingsResponse)(nil),          // 117: unison.local.v1.ExportSettingsResponse
+	(*ImportSettingsRequest)(nil),           // 118: unison.local.v1.ImportSettingsRequest
+	(*ImportSettingsResponse)(nil),          // 119: unison.local.v1.ImportSettingsResponse
+	(*Relay)(nil),                           // 120: unison.local.v1.Relay
+	(*GetRelayRequest)(nil),                 // 121: unison.local.v1.GetRelayRequest
+	(*GetRelayResponse)(nil),                // 122: unison.local.v1.GetRelayResponse
+	(*SetRelayRequest)(nil),                 // 123: unison.local.v1.SetRelayRequest
+	(*SetRelayResponse)(nil),                // 124: unison.local.v1.SetRelayResponse
+	(*RelayOffRequest)(nil),                 // 125: unison.local.v1.RelayOffRequest
+	(*RelayOffResponse)(nil),                // 126: unison.local.v1.RelayOffResponse
+	(*RelayCheck)(nil),                      // 127: unison.local.v1.RelayCheck
+	(*TestRelayRequest)(nil),                // 128: unison.local.v1.TestRelayRequest
+	(*TestRelayResponse)(nil),               // 129: unison.local.v1.TestRelayResponse
+	(*RetryDeviceRequest)(nil),              // 130: unison.local.v1.RetryDeviceRequest
+	(*RetryDeviceResponse)(nil),             // 131: unison.local.v1.RetryDeviceResponse
+	(*MediatedDevice)(nil),                  // 132: unison.local.v1.MediatedDevice
+	(*MediatedPair)(nil),                    // 133: unison.local.v1.MediatedPair
+	(*StartMediatedPairRequest)(nil),        // 134: unison.local.v1.StartMediatedPairRequest
+	(*StartMediatedPairResponse)(nil),       // 135: unison.local.v1.StartMediatedPairResponse
+	(*ConfirmMediatedPairRequest)(nil),      // 136: unison.local.v1.ConfirmMediatedPairRequest
+	(*ConfirmMediatedPairResponse)(nil),     // 137: unison.local.v1.ConfirmMediatedPairResponse
+	(*RejectMediatedPairRequest)(nil),       // 138: unison.local.v1.RejectMediatedPairRequest
+	(*RejectMediatedPairResponse)(nil),      // 139: unison.local.v1.RejectMediatedPairResponse
+	(*CancelMediatedPairRequest)(nil),       // 140: unison.local.v1.CancelMediatedPairRequest
+	(*CancelMediatedPairResponse)(nil),      // 141: unison.local.v1.CancelMediatedPairResponse
+	(*ListMediatedPairsRequest)(nil),        // 142: unison.local.v1.ListMediatedPairsRequest
+	(*ListMediatedPairsResponse)(nil),       // 143: unison.local.v1.ListMediatedPairsResponse
+	nil,                                     // 144: unison.local.v1.PairingCandidate.TxtEntry
 }
 var file_unison_local_v1_local_proto_depIdxs = []int32{
 	0,   // 0: unison.local.v1.Device.role:type_name -> unison.local.v1.Role
 	1,   // 1: unison.local.v1.Device.platform:type_name -> unison.local.v1.Platform
 	2,   // 2: unison.local.v1.Device.path:type_name -> unison.local.v1.Path
 	3,   // 3: unison.local.v1.ClipItem.kind:type_name -> unison.local.v1.Kind
-	23,  // 4: unison.local.v1.ClipItem.representations:type_name -> unison.local.v1.Representation
+	24,  // 4: unison.local.v1.ClipItem.representations:type_name -> unison.local.v1.Representation
 	4,   // 5: unison.local.v1.ClipItem.source:type_name -> unison.local.v1.Source
-	5,   // 6: unison.local.v1.Event.kind:type_name -> unison.local.v1.EventKind
+	6,   // 6: unison.local.v1.Event.kind:type_name -> unison.local.v1.EventKind
 	0,   // 7: unison.local.v1.Event.role:type_name -> unison.local.v1.Role
 	1,   // 8: unison.local.v1.Event.platform:type_name -> unison.local.v1.Platform
 	2,   // 9: unison.local.v1.Event.path:type_name -> unison.local.v1.Path
-	24,  // 10: unison.local.v1.Event.item:type_name -> unison.local.v1.ClipItem
-	25,  // 11: unison.local.v1.Event.sas:type_name -> unison.local.v1.Sas
-	91,  // 12: unison.local.v1.Event.transfer:type_name -> unison.local.v1.Transfer
-	12,  // 13: unison.local.v1.Event.pairing_method:type_name -> unison.local.v1.PairingMethod
-	6,   // 14: unison.local.v1.Event.failure_reason:type_name -> unison.local.v1.FailureReason
-	132, // 15: unison.local.v1.Event.mediated_pair:type_name -> unison.local.v1.MediatedPair
-	143, // 16: unison.local.v1.PairingCandidate.txt:type_name -> unison.local.v1.PairingCandidate.TxtEntry
-	13,  // 17: unison.local.v1.PolicyCell.action:type_name -> unison.local.v1.PolicyAction
-	30,  // 18: unison.local.v1.PolicyRow.text:type_name -> unison.local.v1.PolicyCell
-	30,  // 19: unison.local.v1.PolicyRow.image:type_name -> unison.local.v1.PolicyCell
-	30,  // 20: unison.local.v1.PolicyRow.files:type_name -> unison.local.v1.PolicyCell
-	31,  // 21: unison.local.v1.Settings.unmetered:type_name -> unison.local.v1.PolicyRow
-	31,  // 22: unison.local.v1.Settings.metered:type_name -> unison.local.v1.PolicyRow
-	31,  // 23: unison.local.v1.Settings.roaming:type_name -> unison.local.v1.PolicyRow
-	31,  // 24: unison.local.v1.Settings.data_saver:type_name -> unison.local.v1.PolicyRow
-	19,  // 25: unison.local.v1.GetStatusResponse.network:type_name -> unison.local.v1.NetworkState
-	20,  // 26: unison.local.v1.GetStatusResponse.devices:type_name -> unison.local.v1.Device
-	22,  // 27: unison.local.v1.GetStatusResponse.pause:type_name -> unison.local.v1.Pause
-	21,  // 28: unison.local.v1.GetStatusResponse.friends_discovery:type_name -> unison.local.v1.FriendsDiscovery
-	26,  // 29: unison.local.v1.WatchEventsResponse.event:type_name -> unison.local.v1.Event
-	20,  // 30: unison.local.v1.ListDevicesResponse.devices:type_name -> unison.local.v1.Device
-	20,  // 31: unison.local.v1.RenameDeviceResponse.device:type_name -> unison.local.v1.Device
-	7,   // 32: unison.local.v1.SetDeviceConfirmationRequest.scope:type_name -> unison.local.v1.ConfirmationScope
-	8,   // 33: unison.local.v1.SetDeviceConfirmationRequest.side:type_name -> unison.local.v1.ConfirmationSide
-	20,  // 34: unison.local.v1.SetPeerAddressResponse.device:type_name -> unison.local.v1.Device
-	21,  // 35: unison.local.v1.SetFriendsDiscoveryResponse.friends_discovery:type_name -> unison.local.v1.FriendsDiscovery
+	25,  // 10: unison.local.v1.Event.item:type_name -> unison.local.v1.ClipItem
+	26,  // 11: unison.local.v1.Event.sas:type_name -> unison.local.v1.Sas
+	92,  // 12: unison.local.v1.Event.transfer:type_name -> unison.local.v1.Transfer
+	13,  // 13: unison.local.v1.Event.pairing_method:type_name -> unison.local.v1.PairingMethod
+	7,   // 14: unison.local.v1.Event.failure_reason:type_name -> unison.local.v1.FailureReason
+	133, // 15: unison.local.v1.Event.mediated_pair:type_name -> unison.local.v1.MediatedPair
+	144, // 16: unison.local.v1.PairingCandidate.txt:type_name -> unison.local.v1.PairingCandidate.TxtEntry
+	14,  // 17: unison.local.v1.PolicyCell.action:type_name -> unison.local.v1.PolicyAction
+	31,  // 18: unison.local.v1.PolicyRow.text:type_name -> unison.local.v1.PolicyCell
+	31,  // 19: unison.local.v1.PolicyRow.image:type_name -> unison.local.v1.PolicyCell
+	31,  // 20: unison.local.v1.PolicyRow.files:type_name -> unison.local.v1.PolicyCell
+	32,  // 21: unison.local.v1.Settings.unmetered:type_name -> unison.local.v1.PolicyRow
+	32,  // 22: unison.local.v1.Settings.metered:type_name -> unison.local.v1.PolicyRow
+	32,  // 23: unison.local.v1.Settings.roaming:type_name -> unison.local.v1.PolicyRow
+	32,  // 24: unison.local.v1.Settings.data_saver:type_name -> unison.local.v1.PolicyRow
+	20,  // 25: unison.local.v1.GetStatusResponse.network:type_name -> unison.local.v1.NetworkState
+	21,  // 26: unison.local.v1.GetStatusResponse.devices:type_name -> unison.local.v1.Device
+	23,  // 27: unison.local.v1.GetStatusResponse.pause:type_name -> unison.local.v1.Pause
+	22,  // 28: unison.local.v1.GetStatusResponse.friends_discovery:type_name -> unison.local.v1.FriendsDiscovery
+	27,  // 29: unison.local.v1.WatchEventsResponse.event:type_name -> unison.local.v1.Event
+	21,  // 30: unison.local.v1.ListDevicesResponse.devices:type_name -> unison.local.v1.Device
+	21,  // 31: unison.local.v1.RenameDeviceResponse.device:type_name -> unison.local.v1.Device
+	8,   // 32: unison.local.v1.SetDeviceConfirmationRequest.scope:type_name -> unison.local.v1.ConfirmationScope
+	9,   // 33: unison.local.v1.SetDeviceConfirmationRequest.side:type_name -> unison.local.v1.ConfirmationSide
+	21,  // 34: unison.local.v1.SetPeerAddressResponse.device:type_name -> unison.local.v1.Device
+	22,  // 35: unison.local.v1.SetFriendsDiscoveryResponse.friends_discovery:type_name -> unison.local.v1.FriendsDiscovery
 	0,   // 36: unison.local.v1.OpenPairingWindowRequest.role:type_name -> unison.local.v1.Role
-	27,  // 37: unison.local.v1.OpenPairingWindowResponse.window:type_name -> unison.local.v1.PairingWindow
-	27,  // 38: unison.local.v1.ExtendPairingWindowResponse.window:type_name -> unison.local.v1.PairingWindow
-	29,  // 39: unison.local.v1.ListPairingCandidatesResponse.candidates:type_name -> unison.local.v1.PairingCandidate
-	28,  // 40: unison.local.v1.GetPairingQrResponse.qr:type_name -> unison.local.v1.PairingQr
-	24,  // 41: unison.local.v1.GetClipResponse.item:type_name -> unison.local.v1.ClipItem
-	24,  // 42: unison.local.v1.SetClipResponse.item:type_name -> unison.local.v1.ClipItem
-	24,  // 43: unison.local.v1.HistoryItem.item:type_name -> unison.local.v1.ClipItem
+	28,  // 37: unison.local.v1.OpenPairingWindowResponse.window:type_name -> unison.local.v1.PairingWindow
+	28,  // 38: unison.local.v1.ExtendPairingWindowResponse.window:type_name -> unison.local.v1.PairingWindow
+	30,  // 39: unison.local.v1.ListPairingCandidatesResponse.candidates:type_name -> unison.local.v1.PairingCandidate
+	29,  // 40: unison.local.v1.GetPairingQrResponse.qr:type_name -> unison.local.v1.PairingQr
+	25,  // 41: unison.local.v1.GetClipResponse.item:type_name -> unison.local.v1.ClipItem
+	25,  // 42: unison.local.v1.SetClipResponse.item:type_name -> unison.local.v1.ClipItem
+	25,  // 43: unison.local.v1.HistoryItem.item:type_name -> unison.local.v1.ClipItem
 	3,   // 44: unison.local.v1.ListHistoryRequest.kind:type_name -> unison.local.v1.Kind
-	73,  // 45: unison.local.v1.ListHistoryResponse.items:type_name -> unison.local.v1.HistoryItem
-	73,  // 46: unison.local.v1.GetHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
-	73,  // 47: unison.local.v1.FetchHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
-	10,  // 48: unison.local.v1.Transfer.direction:type_name -> unison.local.v1.TransferDirection
-	11,  // 49: unison.local.v1.Transfer.state:type_name -> unison.local.v1.TransferState
-	90,  // 50: unison.local.v1.Transfer.files:type_name -> unison.local.v1.TransferFile
-	91,  // 51: unison.local.v1.SendFilesResponse.transfers:type_name -> unison.local.v1.Transfer
-	91,  // 52: unison.local.v1.ListTransfersResponse.transfers:type_name -> unison.local.v1.Transfer
-	90,  // 53: unison.local.v1.ShareRequest.files:type_name -> unison.local.v1.TransferFile
-	102, // 54: unison.local.v1.ListRequestsResponse.requests:type_name -> unison.local.v1.ShareRequest
-	102, // 55: unison.local.v1.DecideRequestResponse.request:type_name -> unison.local.v1.ShareRequest
-	22,  // 56: unison.local.v1.GetPauseResponse.pause:type_name -> unison.local.v1.Pause
-	9,   // 57: unison.local.v1.SetPauseRequest.mode:type_name -> unison.local.v1.PauseMode
-	22,  // 58: unison.local.v1.SetPauseResponse.pause:type_name -> unison.local.v1.Pause
-	32,  // 59: unison.local.v1.GetSettingsResponse.settings:type_name -> unison.local.v1.Settings
-	31,  // 60: unison.local.v1.UpdateSettingsRequest.unmetered:type_name -> unison.local.v1.PolicyRow
-	31,  // 61: unison.local.v1.UpdateSettingsRequest.metered:type_name -> unison.local.v1.PolicyRow
-	31,  // 62: unison.local.v1.UpdateSettingsRequest.roaming:type_name -> unison.local.v1.PolicyRow
-	31,  // 63: unison.local.v1.UpdateSettingsRequest.data_saver:type_name -> unison.local.v1.PolicyRow
-	32,  // 64: unison.local.v1.UpdateSettingsResponse.settings:type_name -> unison.local.v1.Settings
-	32,  // 65: unison.local.v1.ImportSettingsResponse.settings:type_name -> unison.local.v1.Settings
-	14,  // 66: unison.local.v1.Relay.transport:type_name -> unison.local.v1.RelayTransport
-	119, // 67: unison.local.v1.GetRelayResponse.relay:type_name -> unison.local.v1.Relay
-	119, // 68: unison.local.v1.SetRelayResponse.relay:type_name -> unison.local.v1.Relay
-	119, // 69: unison.local.v1.RelayOffResponse.relay:type_name -> unison.local.v1.Relay
-	14,  // 70: unison.local.v1.RelayCheck.transport:type_name -> unison.local.v1.RelayTransport
-	15,  // 71: unison.local.v1.RelayCheck.failure:type_name -> unison.local.v1.RelayCheckFailure
-	126, // 72: unison.local.v1.TestRelayResponse.quic:type_name -> unison.local.v1.RelayCheck
-	126, // 73: unison.local.v1.TestRelayResponse.websocket:type_name -> unison.local.v1.RelayCheck
-	1,   // 74: unison.local.v1.MediatedDevice.platform:type_name -> unison.local.v1.Platform
-	16,  // 75: unison.local.v1.MediatedPair.direction:type_name -> unison.local.v1.MediatedPairDirection
-	17,  // 76: unison.local.v1.MediatedPair.state:type_name -> unison.local.v1.MediatedPairState
-	0,   // 77: unison.local.v1.MediatedPair.role:type_name -> unison.local.v1.Role
-	131, // 78: unison.local.v1.MediatedPair.mediator:type_name -> unison.local.v1.MediatedDevice
-	131, // 79: unison.local.v1.MediatedPair.peer_a:type_name -> unison.local.v1.MediatedDevice
-	131, // 80: unison.local.v1.MediatedPair.peer_b:type_name -> unison.local.v1.MediatedDevice
-	131, // 81: unison.local.v1.MediatedPair.peer:type_name -> unison.local.v1.MediatedDevice
-	25,  // 82: unison.local.v1.MediatedPair.sas:type_name -> unison.local.v1.Sas
-	18,  // 83: unison.local.v1.MediatedPair.cancel_reason:type_name -> unison.local.v1.MediatedPairCancelReason
-	0,   // 84: unison.local.v1.StartMediatedPairRequest.role:type_name -> unison.local.v1.Role
-	132, // 85: unison.local.v1.StartMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	132, // 86: unison.local.v1.ConfirmMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	132, // 87: unison.local.v1.RejectMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	132, // 88: unison.local.v1.CancelMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	132, // 89: unison.local.v1.ListMediatedPairsResponse.pairs:type_name -> unison.local.v1.MediatedPair
-	33,  // 90: unison.local.v1.UnisonService.GetStatus:input_type -> unison.local.v1.GetStatusRequest
-	35,  // 91: unison.local.v1.UnisonService.WatchEvents:input_type -> unison.local.v1.WatchEventsRequest
-	37,  // 92: unison.local.v1.UnisonService.ListDevices:input_type -> unison.local.v1.ListDevicesRequest
-	39,  // 93: unison.local.v1.UnisonService.RenameDevice:input_type -> unison.local.v1.RenameDeviceRequest
-	41,  // 94: unison.local.v1.UnisonService.RevokeDevice:input_type -> unison.local.v1.RevokeDeviceRequest
-	43,  // 95: unison.local.v1.UnisonService.SetDeviceConfirmation:input_type -> unison.local.v1.SetDeviceConfirmationRequest
-	45,  // 96: unison.local.v1.UnisonService.SetDeviceRemoteSettings:input_type -> unison.local.v1.SetDeviceRemoteSettingsRequest
-	47,  // 97: unison.local.v1.UnisonService.SetPeerAddress:input_type -> unison.local.v1.SetPeerAddressRequest
-	129, // 98: unison.local.v1.UnisonService.RetryDevice:input_type -> unison.local.v1.RetryDeviceRequest
-	51,  // 99: unison.local.v1.UnisonService.OpenPairingWindow:input_type -> unison.local.v1.OpenPairingWindowRequest
-	53,  // 100: unison.local.v1.UnisonService.ExtendPairingWindow:input_type -> unison.local.v1.ExtendPairingWindowRequest
-	55,  // 101: unison.local.v1.UnisonService.ClosePairingWindow:input_type -> unison.local.v1.ClosePairingWindowRequest
-	57,  // 102: unison.local.v1.UnisonService.ListPairingCandidates:input_type -> unison.local.v1.ListPairingCandidatesRequest
-	59,  // 103: unison.local.v1.UnisonService.StartSas:input_type -> unison.local.v1.StartSasRequest
-	61,  // 104: unison.local.v1.UnisonService.ConfirmSas:input_type -> unison.local.v1.ConfirmSasRequest
-	63,  // 105: unison.local.v1.UnisonService.RejectSas:input_type -> unison.local.v1.RejectSasRequest
-	65,  // 106: unison.local.v1.UnisonService.GetPairingQr:input_type -> unison.local.v1.GetPairingQrRequest
-	67,  // 107: unison.local.v1.UnisonService.ScanPairingQr:input_type -> unison.local.v1.ScanPairingQrRequest
-	69,  // 108: unison.local.v1.UnisonService.GetClip:input_type -> unison.local.v1.GetClipRequest
-	71,  // 109: unison.local.v1.UnisonService.SetClip:input_type -> unison.local.v1.SetClipRequest
-	74,  // 110: unison.local.v1.UnisonService.ListHistory:input_type -> unison.local.v1.ListHistoryRequest
-	76,  // 111: unison.local.v1.UnisonService.GetHistoryItem:input_type -> unison.local.v1.GetHistoryItemRequest
-	78,  // 112: unison.local.v1.UnisonService.GetHistoryThumbnail:input_type -> unison.local.v1.GetHistoryThumbnailRequest
-	80,  // 113: unison.local.v1.UnisonService.DeleteHistoryItem:input_type -> unison.local.v1.DeleteHistoryItemRequest
-	82,  // 114: unison.local.v1.UnisonService.ClearHistory:input_type -> unison.local.v1.ClearHistoryRequest
-	84,  // 115: unison.local.v1.UnisonService.FetchHistoryItem:input_type -> unison.local.v1.FetchHistoryItemRequest
-	86,  // 116: unison.local.v1.UnisonService.CopyHistoryItem:input_type -> unison.local.v1.CopyHistoryItemRequest
-	88,  // 117: unison.local.v1.UnisonService.ApplyHistoryItem:input_type -> unison.local.v1.ApplyHistoryItemRequest
-	92,  // 118: unison.local.v1.UnisonService.SendFiles:input_type -> unison.local.v1.SendFilesRequest
-	94,  // 119: unison.local.v1.UnisonService.ListTransfers:input_type -> unison.local.v1.ListTransfersRequest
-	96,  // 120: unison.local.v1.UnisonService.CancelTransfer:input_type -> unison.local.v1.CancelTransferRequest
-	98,  // 121: unison.local.v1.UnisonService.AcceptTransfer:input_type -> unison.local.v1.AcceptTransferRequest
-	100, // 122: unison.local.v1.UnisonService.RejectTransfer:input_type -> unison.local.v1.RejectTransferRequest
-	49,  // 123: unison.local.v1.UnisonService.SetFriendsDiscovery:input_type -> unison.local.v1.SetFriendsDiscoveryRequest
-	133, // 124: unison.local.v1.UnisonService.StartMediatedPair:input_type -> unison.local.v1.StartMediatedPairRequest
-	135, // 125: unison.local.v1.UnisonService.ConfirmMediatedPair:input_type -> unison.local.v1.ConfirmMediatedPairRequest
-	137, // 126: unison.local.v1.UnisonService.RejectMediatedPair:input_type -> unison.local.v1.RejectMediatedPairRequest
-	139, // 127: unison.local.v1.UnisonService.CancelMediatedPair:input_type -> unison.local.v1.CancelMediatedPairRequest
-	141, // 128: unison.local.v1.UnisonService.ListMediatedPairs:input_type -> unison.local.v1.ListMediatedPairsRequest
-	103, // 129: unison.local.v1.UnisonService.ListRequests:input_type -> unison.local.v1.ListRequestsRequest
-	105, // 130: unison.local.v1.UnisonService.DecideRequest:input_type -> unison.local.v1.DecideRequestRequest
-	107, // 131: unison.local.v1.UnisonService.GetPause:input_type -> unison.local.v1.GetPauseRequest
-	109, // 132: unison.local.v1.UnisonService.SetPause:input_type -> unison.local.v1.SetPauseRequest
-	111, // 133: unison.local.v1.UnisonService.GetSettings:input_type -> unison.local.v1.GetSettingsRequest
-	113, // 134: unison.local.v1.UnisonService.UpdateSettings:input_type -> unison.local.v1.UpdateSettingsRequest
-	115, // 135: unison.local.v1.UnisonService.ExportSettings:input_type -> unison.local.v1.ExportSettingsRequest
-	117, // 136: unison.local.v1.UnisonService.ImportSettings:input_type -> unison.local.v1.ImportSettingsRequest
-	120, // 137: unison.local.v1.UnisonService.GetRelay:input_type -> unison.local.v1.GetRelayRequest
-	122, // 138: unison.local.v1.UnisonService.SetRelay:input_type -> unison.local.v1.SetRelayRequest
-	124, // 139: unison.local.v1.UnisonService.RelayOff:input_type -> unison.local.v1.RelayOffRequest
-	127, // 140: unison.local.v1.UnisonService.TestRelay:input_type -> unison.local.v1.TestRelayRequest
-	34,  // 141: unison.local.v1.UnisonService.GetStatus:output_type -> unison.local.v1.GetStatusResponse
-	36,  // 142: unison.local.v1.UnisonService.WatchEvents:output_type -> unison.local.v1.WatchEventsResponse
-	38,  // 143: unison.local.v1.UnisonService.ListDevices:output_type -> unison.local.v1.ListDevicesResponse
-	40,  // 144: unison.local.v1.UnisonService.RenameDevice:output_type -> unison.local.v1.RenameDeviceResponse
-	42,  // 145: unison.local.v1.UnisonService.RevokeDevice:output_type -> unison.local.v1.RevokeDeviceResponse
-	44,  // 146: unison.local.v1.UnisonService.SetDeviceConfirmation:output_type -> unison.local.v1.SetDeviceConfirmationResponse
-	46,  // 147: unison.local.v1.UnisonService.SetDeviceRemoteSettings:output_type -> unison.local.v1.SetDeviceRemoteSettingsResponse
-	48,  // 148: unison.local.v1.UnisonService.SetPeerAddress:output_type -> unison.local.v1.SetPeerAddressResponse
-	130, // 149: unison.local.v1.UnisonService.RetryDevice:output_type -> unison.local.v1.RetryDeviceResponse
-	52,  // 150: unison.local.v1.UnisonService.OpenPairingWindow:output_type -> unison.local.v1.OpenPairingWindowResponse
-	54,  // 151: unison.local.v1.UnisonService.ExtendPairingWindow:output_type -> unison.local.v1.ExtendPairingWindowResponse
-	56,  // 152: unison.local.v1.UnisonService.ClosePairingWindow:output_type -> unison.local.v1.ClosePairingWindowResponse
-	58,  // 153: unison.local.v1.UnisonService.ListPairingCandidates:output_type -> unison.local.v1.ListPairingCandidatesResponse
-	60,  // 154: unison.local.v1.UnisonService.StartSas:output_type -> unison.local.v1.StartSasResponse
-	62,  // 155: unison.local.v1.UnisonService.ConfirmSas:output_type -> unison.local.v1.ConfirmSasResponse
-	64,  // 156: unison.local.v1.UnisonService.RejectSas:output_type -> unison.local.v1.RejectSasResponse
-	66,  // 157: unison.local.v1.UnisonService.GetPairingQr:output_type -> unison.local.v1.GetPairingQrResponse
-	68,  // 158: unison.local.v1.UnisonService.ScanPairingQr:output_type -> unison.local.v1.ScanPairingQrResponse
-	70,  // 159: unison.local.v1.UnisonService.GetClip:output_type -> unison.local.v1.GetClipResponse
-	72,  // 160: unison.local.v1.UnisonService.SetClip:output_type -> unison.local.v1.SetClipResponse
-	75,  // 161: unison.local.v1.UnisonService.ListHistory:output_type -> unison.local.v1.ListHistoryResponse
-	77,  // 162: unison.local.v1.UnisonService.GetHistoryItem:output_type -> unison.local.v1.GetHistoryItemResponse
-	79,  // 163: unison.local.v1.UnisonService.GetHistoryThumbnail:output_type -> unison.local.v1.GetHistoryThumbnailResponse
-	81,  // 164: unison.local.v1.UnisonService.DeleteHistoryItem:output_type -> unison.local.v1.DeleteHistoryItemResponse
-	83,  // 165: unison.local.v1.UnisonService.ClearHistory:output_type -> unison.local.v1.ClearHistoryResponse
-	85,  // 166: unison.local.v1.UnisonService.FetchHistoryItem:output_type -> unison.local.v1.FetchHistoryItemResponse
-	87,  // 167: unison.local.v1.UnisonService.CopyHistoryItem:output_type -> unison.local.v1.CopyHistoryItemResponse
-	89,  // 168: unison.local.v1.UnisonService.ApplyHistoryItem:output_type -> unison.local.v1.ApplyHistoryItemResponse
-	93,  // 169: unison.local.v1.UnisonService.SendFiles:output_type -> unison.local.v1.SendFilesResponse
-	95,  // 170: unison.local.v1.UnisonService.ListTransfers:output_type -> unison.local.v1.ListTransfersResponse
-	97,  // 171: unison.local.v1.UnisonService.CancelTransfer:output_type -> unison.local.v1.CancelTransferResponse
-	99,  // 172: unison.local.v1.UnisonService.AcceptTransfer:output_type -> unison.local.v1.AcceptTransferResponse
-	101, // 173: unison.local.v1.UnisonService.RejectTransfer:output_type -> unison.local.v1.RejectTransferResponse
-	50,  // 174: unison.local.v1.UnisonService.SetFriendsDiscovery:output_type -> unison.local.v1.SetFriendsDiscoveryResponse
-	134, // 175: unison.local.v1.UnisonService.StartMediatedPair:output_type -> unison.local.v1.StartMediatedPairResponse
-	136, // 176: unison.local.v1.UnisonService.ConfirmMediatedPair:output_type -> unison.local.v1.ConfirmMediatedPairResponse
-	138, // 177: unison.local.v1.UnisonService.RejectMediatedPair:output_type -> unison.local.v1.RejectMediatedPairResponse
-	140, // 178: unison.local.v1.UnisonService.CancelMediatedPair:output_type -> unison.local.v1.CancelMediatedPairResponse
-	142, // 179: unison.local.v1.UnisonService.ListMediatedPairs:output_type -> unison.local.v1.ListMediatedPairsResponse
-	104, // 180: unison.local.v1.UnisonService.ListRequests:output_type -> unison.local.v1.ListRequestsResponse
-	106, // 181: unison.local.v1.UnisonService.DecideRequest:output_type -> unison.local.v1.DecideRequestResponse
-	108, // 182: unison.local.v1.UnisonService.GetPause:output_type -> unison.local.v1.GetPauseResponse
-	110, // 183: unison.local.v1.UnisonService.SetPause:output_type -> unison.local.v1.SetPauseResponse
-	112, // 184: unison.local.v1.UnisonService.GetSettings:output_type -> unison.local.v1.GetSettingsResponse
-	114, // 185: unison.local.v1.UnisonService.UpdateSettings:output_type -> unison.local.v1.UpdateSettingsResponse
-	116, // 186: unison.local.v1.UnisonService.ExportSettings:output_type -> unison.local.v1.ExportSettingsResponse
-	118, // 187: unison.local.v1.UnisonService.ImportSettings:output_type -> unison.local.v1.ImportSettingsResponse
-	121, // 188: unison.local.v1.UnisonService.GetRelay:output_type -> unison.local.v1.GetRelayResponse
-	123, // 189: unison.local.v1.UnisonService.SetRelay:output_type -> unison.local.v1.SetRelayResponse
-	125, // 190: unison.local.v1.UnisonService.RelayOff:output_type -> unison.local.v1.RelayOffResponse
-	128, // 191: unison.local.v1.UnisonService.TestRelay:output_type -> unison.local.v1.TestRelayResponse
-	141, // [141:192] is the sub-list for method output_type
-	90,  // [90:141] is the sub-list for method input_type
-	90,  // [90:90] is the sub-list for extension type_name
-	90,  // [90:90] is the sub-list for extension extendee
-	0,   // [0:90] is the sub-list for field type_name
+	5,   // 45: unison.local.v1.ListHistoryRequest.screenshot_filter:type_name -> unison.local.v1.ScreenshotFilter
+	74,  // 46: unison.local.v1.ListHistoryResponse.items:type_name -> unison.local.v1.HistoryItem
+	74,  // 47: unison.local.v1.GetHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
+	74,  // 48: unison.local.v1.FetchHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
+	11,  // 49: unison.local.v1.Transfer.direction:type_name -> unison.local.v1.TransferDirection
+	12,  // 50: unison.local.v1.Transfer.state:type_name -> unison.local.v1.TransferState
+	91,  // 51: unison.local.v1.Transfer.files:type_name -> unison.local.v1.TransferFile
+	92,  // 52: unison.local.v1.SendFilesResponse.transfers:type_name -> unison.local.v1.Transfer
+	92,  // 53: unison.local.v1.ListTransfersResponse.transfers:type_name -> unison.local.v1.Transfer
+	91,  // 54: unison.local.v1.ShareRequest.files:type_name -> unison.local.v1.TransferFile
+	103, // 55: unison.local.v1.ListRequestsResponse.requests:type_name -> unison.local.v1.ShareRequest
+	103, // 56: unison.local.v1.DecideRequestResponse.request:type_name -> unison.local.v1.ShareRequest
+	23,  // 57: unison.local.v1.GetPauseResponse.pause:type_name -> unison.local.v1.Pause
+	10,  // 58: unison.local.v1.SetPauseRequest.mode:type_name -> unison.local.v1.PauseMode
+	23,  // 59: unison.local.v1.SetPauseResponse.pause:type_name -> unison.local.v1.Pause
+	33,  // 60: unison.local.v1.GetSettingsResponse.settings:type_name -> unison.local.v1.Settings
+	32,  // 61: unison.local.v1.UpdateSettingsRequest.unmetered:type_name -> unison.local.v1.PolicyRow
+	32,  // 62: unison.local.v1.UpdateSettingsRequest.metered:type_name -> unison.local.v1.PolicyRow
+	32,  // 63: unison.local.v1.UpdateSettingsRequest.roaming:type_name -> unison.local.v1.PolicyRow
+	32,  // 64: unison.local.v1.UpdateSettingsRequest.data_saver:type_name -> unison.local.v1.PolicyRow
+	33,  // 65: unison.local.v1.UpdateSettingsResponse.settings:type_name -> unison.local.v1.Settings
+	33,  // 66: unison.local.v1.ImportSettingsResponse.settings:type_name -> unison.local.v1.Settings
+	15,  // 67: unison.local.v1.Relay.transport:type_name -> unison.local.v1.RelayTransport
+	120, // 68: unison.local.v1.GetRelayResponse.relay:type_name -> unison.local.v1.Relay
+	120, // 69: unison.local.v1.SetRelayResponse.relay:type_name -> unison.local.v1.Relay
+	120, // 70: unison.local.v1.RelayOffResponse.relay:type_name -> unison.local.v1.Relay
+	15,  // 71: unison.local.v1.RelayCheck.transport:type_name -> unison.local.v1.RelayTransport
+	16,  // 72: unison.local.v1.RelayCheck.failure:type_name -> unison.local.v1.RelayCheckFailure
+	127, // 73: unison.local.v1.TestRelayResponse.quic:type_name -> unison.local.v1.RelayCheck
+	127, // 74: unison.local.v1.TestRelayResponse.websocket:type_name -> unison.local.v1.RelayCheck
+	1,   // 75: unison.local.v1.MediatedDevice.platform:type_name -> unison.local.v1.Platform
+	17,  // 76: unison.local.v1.MediatedPair.direction:type_name -> unison.local.v1.MediatedPairDirection
+	18,  // 77: unison.local.v1.MediatedPair.state:type_name -> unison.local.v1.MediatedPairState
+	0,   // 78: unison.local.v1.MediatedPair.role:type_name -> unison.local.v1.Role
+	132, // 79: unison.local.v1.MediatedPair.mediator:type_name -> unison.local.v1.MediatedDevice
+	132, // 80: unison.local.v1.MediatedPair.peer_a:type_name -> unison.local.v1.MediatedDevice
+	132, // 81: unison.local.v1.MediatedPair.peer_b:type_name -> unison.local.v1.MediatedDevice
+	132, // 82: unison.local.v1.MediatedPair.peer:type_name -> unison.local.v1.MediatedDevice
+	26,  // 83: unison.local.v1.MediatedPair.sas:type_name -> unison.local.v1.Sas
+	19,  // 84: unison.local.v1.MediatedPair.cancel_reason:type_name -> unison.local.v1.MediatedPairCancelReason
+	0,   // 85: unison.local.v1.StartMediatedPairRequest.role:type_name -> unison.local.v1.Role
+	133, // 86: unison.local.v1.StartMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	133, // 87: unison.local.v1.ConfirmMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	133, // 88: unison.local.v1.RejectMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	133, // 89: unison.local.v1.CancelMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	133, // 90: unison.local.v1.ListMediatedPairsResponse.pairs:type_name -> unison.local.v1.MediatedPair
+	34,  // 91: unison.local.v1.UnisonService.GetStatus:input_type -> unison.local.v1.GetStatusRequest
+	36,  // 92: unison.local.v1.UnisonService.WatchEvents:input_type -> unison.local.v1.WatchEventsRequest
+	38,  // 93: unison.local.v1.UnisonService.ListDevices:input_type -> unison.local.v1.ListDevicesRequest
+	40,  // 94: unison.local.v1.UnisonService.RenameDevice:input_type -> unison.local.v1.RenameDeviceRequest
+	42,  // 95: unison.local.v1.UnisonService.RevokeDevice:input_type -> unison.local.v1.RevokeDeviceRequest
+	44,  // 96: unison.local.v1.UnisonService.SetDeviceConfirmation:input_type -> unison.local.v1.SetDeviceConfirmationRequest
+	46,  // 97: unison.local.v1.UnisonService.SetDeviceRemoteSettings:input_type -> unison.local.v1.SetDeviceRemoteSettingsRequest
+	48,  // 98: unison.local.v1.UnisonService.SetPeerAddress:input_type -> unison.local.v1.SetPeerAddressRequest
+	130, // 99: unison.local.v1.UnisonService.RetryDevice:input_type -> unison.local.v1.RetryDeviceRequest
+	52,  // 100: unison.local.v1.UnisonService.OpenPairingWindow:input_type -> unison.local.v1.OpenPairingWindowRequest
+	54,  // 101: unison.local.v1.UnisonService.ExtendPairingWindow:input_type -> unison.local.v1.ExtendPairingWindowRequest
+	56,  // 102: unison.local.v1.UnisonService.ClosePairingWindow:input_type -> unison.local.v1.ClosePairingWindowRequest
+	58,  // 103: unison.local.v1.UnisonService.ListPairingCandidates:input_type -> unison.local.v1.ListPairingCandidatesRequest
+	60,  // 104: unison.local.v1.UnisonService.StartSas:input_type -> unison.local.v1.StartSasRequest
+	62,  // 105: unison.local.v1.UnisonService.ConfirmSas:input_type -> unison.local.v1.ConfirmSasRequest
+	64,  // 106: unison.local.v1.UnisonService.RejectSas:input_type -> unison.local.v1.RejectSasRequest
+	66,  // 107: unison.local.v1.UnisonService.GetPairingQr:input_type -> unison.local.v1.GetPairingQrRequest
+	68,  // 108: unison.local.v1.UnisonService.ScanPairingQr:input_type -> unison.local.v1.ScanPairingQrRequest
+	70,  // 109: unison.local.v1.UnisonService.GetClip:input_type -> unison.local.v1.GetClipRequest
+	72,  // 110: unison.local.v1.UnisonService.SetClip:input_type -> unison.local.v1.SetClipRequest
+	75,  // 111: unison.local.v1.UnisonService.ListHistory:input_type -> unison.local.v1.ListHistoryRequest
+	77,  // 112: unison.local.v1.UnisonService.GetHistoryItem:input_type -> unison.local.v1.GetHistoryItemRequest
+	79,  // 113: unison.local.v1.UnisonService.GetHistoryThumbnail:input_type -> unison.local.v1.GetHistoryThumbnailRequest
+	81,  // 114: unison.local.v1.UnisonService.DeleteHistoryItem:input_type -> unison.local.v1.DeleteHistoryItemRequest
+	83,  // 115: unison.local.v1.UnisonService.ClearHistory:input_type -> unison.local.v1.ClearHistoryRequest
+	85,  // 116: unison.local.v1.UnisonService.FetchHistoryItem:input_type -> unison.local.v1.FetchHistoryItemRequest
+	87,  // 117: unison.local.v1.UnisonService.CopyHistoryItem:input_type -> unison.local.v1.CopyHistoryItemRequest
+	89,  // 118: unison.local.v1.UnisonService.ApplyHistoryItem:input_type -> unison.local.v1.ApplyHistoryItemRequest
+	93,  // 119: unison.local.v1.UnisonService.SendFiles:input_type -> unison.local.v1.SendFilesRequest
+	95,  // 120: unison.local.v1.UnisonService.ListTransfers:input_type -> unison.local.v1.ListTransfersRequest
+	97,  // 121: unison.local.v1.UnisonService.CancelTransfer:input_type -> unison.local.v1.CancelTransferRequest
+	99,  // 122: unison.local.v1.UnisonService.AcceptTransfer:input_type -> unison.local.v1.AcceptTransferRequest
+	101, // 123: unison.local.v1.UnisonService.RejectTransfer:input_type -> unison.local.v1.RejectTransferRequest
+	50,  // 124: unison.local.v1.UnisonService.SetFriendsDiscovery:input_type -> unison.local.v1.SetFriendsDiscoveryRequest
+	134, // 125: unison.local.v1.UnisonService.StartMediatedPair:input_type -> unison.local.v1.StartMediatedPairRequest
+	136, // 126: unison.local.v1.UnisonService.ConfirmMediatedPair:input_type -> unison.local.v1.ConfirmMediatedPairRequest
+	138, // 127: unison.local.v1.UnisonService.RejectMediatedPair:input_type -> unison.local.v1.RejectMediatedPairRequest
+	140, // 128: unison.local.v1.UnisonService.CancelMediatedPair:input_type -> unison.local.v1.CancelMediatedPairRequest
+	142, // 129: unison.local.v1.UnisonService.ListMediatedPairs:input_type -> unison.local.v1.ListMediatedPairsRequest
+	104, // 130: unison.local.v1.UnisonService.ListRequests:input_type -> unison.local.v1.ListRequestsRequest
+	106, // 131: unison.local.v1.UnisonService.DecideRequest:input_type -> unison.local.v1.DecideRequestRequest
+	108, // 132: unison.local.v1.UnisonService.GetPause:input_type -> unison.local.v1.GetPauseRequest
+	110, // 133: unison.local.v1.UnisonService.SetPause:input_type -> unison.local.v1.SetPauseRequest
+	112, // 134: unison.local.v1.UnisonService.GetSettings:input_type -> unison.local.v1.GetSettingsRequest
+	114, // 135: unison.local.v1.UnisonService.UpdateSettings:input_type -> unison.local.v1.UpdateSettingsRequest
+	116, // 136: unison.local.v1.UnisonService.ExportSettings:input_type -> unison.local.v1.ExportSettingsRequest
+	118, // 137: unison.local.v1.UnisonService.ImportSettings:input_type -> unison.local.v1.ImportSettingsRequest
+	121, // 138: unison.local.v1.UnisonService.GetRelay:input_type -> unison.local.v1.GetRelayRequest
+	123, // 139: unison.local.v1.UnisonService.SetRelay:input_type -> unison.local.v1.SetRelayRequest
+	125, // 140: unison.local.v1.UnisonService.RelayOff:input_type -> unison.local.v1.RelayOffRequest
+	128, // 141: unison.local.v1.UnisonService.TestRelay:input_type -> unison.local.v1.TestRelayRequest
+	35,  // 142: unison.local.v1.UnisonService.GetStatus:output_type -> unison.local.v1.GetStatusResponse
+	37,  // 143: unison.local.v1.UnisonService.WatchEvents:output_type -> unison.local.v1.WatchEventsResponse
+	39,  // 144: unison.local.v1.UnisonService.ListDevices:output_type -> unison.local.v1.ListDevicesResponse
+	41,  // 145: unison.local.v1.UnisonService.RenameDevice:output_type -> unison.local.v1.RenameDeviceResponse
+	43,  // 146: unison.local.v1.UnisonService.RevokeDevice:output_type -> unison.local.v1.RevokeDeviceResponse
+	45,  // 147: unison.local.v1.UnisonService.SetDeviceConfirmation:output_type -> unison.local.v1.SetDeviceConfirmationResponse
+	47,  // 148: unison.local.v1.UnisonService.SetDeviceRemoteSettings:output_type -> unison.local.v1.SetDeviceRemoteSettingsResponse
+	49,  // 149: unison.local.v1.UnisonService.SetPeerAddress:output_type -> unison.local.v1.SetPeerAddressResponse
+	131, // 150: unison.local.v1.UnisonService.RetryDevice:output_type -> unison.local.v1.RetryDeviceResponse
+	53,  // 151: unison.local.v1.UnisonService.OpenPairingWindow:output_type -> unison.local.v1.OpenPairingWindowResponse
+	55,  // 152: unison.local.v1.UnisonService.ExtendPairingWindow:output_type -> unison.local.v1.ExtendPairingWindowResponse
+	57,  // 153: unison.local.v1.UnisonService.ClosePairingWindow:output_type -> unison.local.v1.ClosePairingWindowResponse
+	59,  // 154: unison.local.v1.UnisonService.ListPairingCandidates:output_type -> unison.local.v1.ListPairingCandidatesResponse
+	61,  // 155: unison.local.v1.UnisonService.StartSas:output_type -> unison.local.v1.StartSasResponse
+	63,  // 156: unison.local.v1.UnisonService.ConfirmSas:output_type -> unison.local.v1.ConfirmSasResponse
+	65,  // 157: unison.local.v1.UnisonService.RejectSas:output_type -> unison.local.v1.RejectSasResponse
+	67,  // 158: unison.local.v1.UnisonService.GetPairingQr:output_type -> unison.local.v1.GetPairingQrResponse
+	69,  // 159: unison.local.v1.UnisonService.ScanPairingQr:output_type -> unison.local.v1.ScanPairingQrResponse
+	71,  // 160: unison.local.v1.UnisonService.GetClip:output_type -> unison.local.v1.GetClipResponse
+	73,  // 161: unison.local.v1.UnisonService.SetClip:output_type -> unison.local.v1.SetClipResponse
+	76,  // 162: unison.local.v1.UnisonService.ListHistory:output_type -> unison.local.v1.ListHistoryResponse
+	78,  // 163: unison.local.v1.UnisonService.GetHistoryItem:output_type -> unison.local.v1.GetHistoryItemResponse
+	80,  // 164: unison.local.v1.UnisonService.GetHistoryThumbnail:output_type -> unison.local.v1.GetHistoryThumbnailResponse
+	82,  // 165: unison.local.v1.UnisonService.DeleteHistoryItem:output_type -> unison.local.v1.DeleteHistoryItemResponse
+	84,  // 166: unison.local.v1.UnisonService.ClearHistory:output_type -> unison.local.v1.ClearHistoryResponse
+	86,  // 167: unison.local.v1.UnisonService.FetchHistoryItem:output_type -> unison.local.v1.FetchHistoryItemResponse
+	88,  // 168: unison.local.v1.UnisonService.CopyHistoryItem:output_type -> unison.local.v1.CopyHistoryItemResponse
+	90,  // 169: unison.local.v1.UnisonService.ApplyHistoryItem:output_type -> unison.local.v1.ApplyHistoryItemResponse
+	94,  // 170: unison.local.v1.UnisonService.SendFiles:output_type -> unison.local.v1.SendFilesResponse
+	96,  // 171: unison.local.v1.UnisonService.ListTransfers:output_type -> unison.local.v1.ListTransfersResponse
+	98,  // 172: unison.local.v1.UnisonService.CancelTransfer:output_type -> unison.local.v1.CancelTransferResponse
+	100, // 173: unison.local.v1.UnisonService.AcceptTransfer:output_type -> unison.local.v1.AcceptTransferResponse
+	102, // 174: unison.local.v1.UnisonService.RejectTransfer:output_type -> unison.local.v1.RejectTransferResponse
+	51,  // 175: unison.local.v1.UnisonService.SetFriendsDiscovery:output_type -> unison.local.v1.SetFriendsDiscoveryResponse
+	135, // 176: unison.local.v1.UnisonService.StartMediatedPair:output_type -> unison.local.v1.StartMediatedPairResponse
+	137, // 177: unison.local.v1.UnisonService.ConfirmMediatedPair:output_type -> unison.local.v1.ConfirmMediatedPairResponse
+	139, // 178: unison.local.v1.UnisonService.RejectMediatedPair:output_type -> unison.local.v1.RejectMediatedPairResponse
+	141, // 179: unison.local.v1.UnisonService.CancelMediatedPair:output_type -> unison.local.v1.CancelMediatedPairResponse
+	143, // 180: unison.local.v1.UnisonService.ListMediatedPairs:output_type -> unison.local.v1.ListMediatedPairsResponse
+	105, // 181: unison.local.v1.UnisonService.ListRequests:output_type -> unison.local.v1.ListRequestsResponse
+	107, // 182: unison.local.v1.UnisonService.DecideRequest:output_type -> unison.local.v1.DecideRequestResponse
+	109, // 183: unison.local.v1.UnisonService.GetPause:output_type -> unison.local.v1.GetPauseResponse
+	111, // 184: unison.local.v1.UnisonService.SetPause:output_type -> unison.local.v1.SetPauseResponse
+	113, // 185: unison.local.v1.UnisonService.GetSettings:output_type -> unison.local.v1.GetSettingsResponse
+	115, // 186: unison.local.v1.UnisonService.UpdateSettings:output_type -> unison.local.v1.UpdateSettingsResponse
+	117, // 187: unison.local.v1.UnisonService.ExportSettings:output_type -> unison.local.v1.ExportSettingsResponse
+	119, // 188: unison.local.v1.UnisonService.ImportSettings:output_type -> unison.local.v1.ImportSettingsResponse
+	122, // 189: unison.local.v1.UnisonService.GetRelay:output_type -> unison.local.v1.GetRelayResponse
+	124, // 190: unison.local.v1.UnisonService.SetRelay:output_type -> unison.local.v1.SetRelayResponse
+	126, // 191: unison.local.v1.UnisonService.RelayOff:output_type -> unison.local.v1.RelayOffResponse
+	129, // 192: unison.local.v1.UnisonService.TestRelay:output_type -> unison.local.v1.TestRelayResponse
+	142, // [142:193] is the sub-list for method output_type
+	91,  // [91:142] is the sub-list for method input_type
+	91,  // [91:91] is the sub-list for extension type_name
+	91,  // [91:91] is the sub-list for extension extendee
+	0,   // [0:91] is the sub-list for field type_name
 }
 
 func init() { file_unison_local_v1_local_proto_init() }
@@ -9194,7 +9300,7 @@ func file_unison_local_v1_local_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_unison_local_v1_local_proto_rawDesc), len(file_unison_local_v1_local_proto_rawDesc)),
-			NumEnums:      19,
+			NumEnums:      20,
 			NumMessages:   125,
 			NumExtensions: 0,
 			NumServices:   1,

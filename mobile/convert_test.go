@@ -42,6 +42,7 @@ func TestEventKindToProto(t *testing.T) {
 func TestContentToPayloadCarriesTheItemID(t *testing.T) {
 	content := ports.Content{
 		ItemID:          "0f8fad5b-d9cb-469f-a165-70867728950e",
+		Screenshot:      true,
 		Representations: []ports.Representation{{MIME: "text/plain", Data: []byte("hello")}},
 	}
 
@@ -49,6 +50,16 @@ func TestContentToPayloadCarriesTheItemID(t *testing.T) {
 
 	if got := payload.GetItemId(); got != content.ItemID {
 		t.Fatalf("payload names item %q, want %q", got, content.ItemID)
+	}
+	if !payload.GetScreenshot() {
+		t.Fatal("payload omitted the screenshot flag")
+	}
+	converted, err := contentFromPayload(payload)
+	if err != nil {
+		t.Fatalf("convert payload: %v", err)
+	}
+	if !converted.Screenshot {
+		t.Fatal("converted content omitted the screenshot flag")
 	}
 }
 

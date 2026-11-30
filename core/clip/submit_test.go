@@ -41,6 +41,35 @@ func TestSubmitRecordsAndAnnounces(t *testing.T) {
 	}
 }
 
+func TestSubmitCarriesScreenshotFlagForImagesOnly(t *testing.T) {
+	f := newFixture(t)
+
+	image, err := f.pipe.Submit(t.Context(), ports.Content{
+		Representations: []ports.Representation{{
+			MIME: MIMEImagePNG,
+			Data: imageBytes(t, "png", 8, 8),
+		}},
+		Screenshot: true,
+	})
+	if err != nil {
+		t.Fatalf("submit screenshot: %v", err)
+	}
+	if !image.Screenshot {
+		t.Fatal("screenshot flag was lost")
+	}
+
+	text, err := f.pipe.Submit(t.Context(), ports.Content{
+		Representations: []ports.Representation{{MIME: MIMETextPlain, Data: []byte("text")}},
+		Screenshot:      true,
+	})
+	if err != nil {
+		t.Fatalf("submit text: %v", err)
+	}
+	if text.Screenshot {
+		t.Fatal("text item kept an image-only flag")
+	}
+}
+
 func TestSubmitRejectsUnsupportedContent(t *testing.T) {
 	f := newFixture(t)
 

@@ -347,10 +347,12 @@ export const en = {
 
   // Dashboard screen and store.
   "dashboard.tabsAria": "Recent items",
+  "dashboard.tabScreenshots": "Screenshots",
   "dashboard.tabImages": "Images",
   "dashboard.tabFiles": "Files",
   "dashboard.tabText": "Text",
   "dashboard.loading": "Loading the recent items...",
+  "dashboard.emptyScreenshots": "No screenshots yet.",
   "dashboard.emptyImages": "No images yet.",
   "dashboard.emptyFiles": "No files yet.",
   "dashboard.emptyText": "No text yet.",

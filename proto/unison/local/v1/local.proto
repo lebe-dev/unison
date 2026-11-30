@@ -43,6 +43,16 @@ enum Source {
   SOURCE_CLI = 3;
 }
 
+// Screenshot selection for image history queries.
+enum ScreenshotFilter {
+  // Do not filter images by the screenshot flag.
+  SCREENSHOT_FILTER_UNSPECIFIED = 0;
+  // Return screenshots only.
+  SCREENSHOT_FILTER_ONLY = 1;
+  // Return images that are not screenshots.
+  SCREENSHOT_FILTER_EXCLUDE = 2;
+}
+
 // Kind of a daemon event.
 enum EventKind {
   EVENT_KIND_UNSPECIFIED = 0;
@@ -376,6 +386,8 @@ message ClipItem {
   Source source = 8;
   // Tombstone of a manual deletion.
   bool deleted = 9;
+  // The image was identified as a screenshot by its origin device.
+  bool screenshot = 10;
 }
 
 // Short authentication string of a pairing exchange.
@@ -729,6 +741,8 @@ message ListHistoryRequest {
   string device_id = 2;
   // Maximum number of items. Zero uses the default, the server caps it.
   uint32 limit = 3;
+  // Screenshot selection for image entries.
+  ScreenshotFilter screenshot_filter = 4;
 }
 
 message ListHistoryResponse {
@@ -810,6 +824,8 @@ message TransferFile {
   // File modification time, unix milliseconds.
   int64 mtime_unix_ms = 4;
   string mime_type = 5;
+  // The image was identified as a screenshot by the sender.
+  bool screenshot = 6;
 }
 
 // One file transfer with a paired device.
@@ -838,6 +854,8 @@ message SendFilesRequest {
   repeated string paths = 1;
   // Receivers, device IDs in lowercase hex. At least one.
   repeated string device_ids = 2;
+  // Mark the single image in this request as a screenshot.
+  bool screenshot = 3;
 }
 
 message SendFilesResponse {

@@ -131,7 +131,7 @@
     return runBusy(async () => {
       try {
         const paths = await stageItem(item);
-        if (await transfers.send(paths, [device.deviceId])) {
+        if (await transfers.send(paths, [device.deviceId], item.item?.screenshot ?? false)) {
           dashboard.notice = {
             kind: "info",
             text: t("dashboard.sentTo", { name: deviceLabel(device) }),

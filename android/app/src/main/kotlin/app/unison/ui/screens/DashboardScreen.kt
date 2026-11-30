@@ -37,7 +37,7 @@ import app.unison.ui.state.DashboardState
 import unison.local.v1.Local
 
 /**
- * The first screen: the newest items of the history in three tabs. Images open
+ * The first screen: the newest items of the history in four tabs. Images open
  * in a fullscreen viewer, files and text in a preview dialog. A long press
  * opens the menu with the actions of the item.
  */
@@ -49,7 +49,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
 ) {
     val dashboard = panel.state
-    var selected by rememberSaveable { mutableStateOf(DashboardTab.IMAGES) }
+    var selected by rememberSaveable { mutableStateOf(DashboardTab.SCREENSHOTS) }
     var previewId by remember { mutableStateOf<String?>(null) }
     var viewerId by remember { mutableStateOf<String?>(null) }
     var deletingId by remember { mutableStateOf<String?>(null) }
@@ -156,13 +156,15 @@ private fun DashboardTabContent(
     val actions =
         DashboardItemActions(
             devices = panel.devices,
-            onOpen = if (tab == DashboardTab.IMAGES) onOpenViewer else onOpenPreview,
+            onOpen = if (tab.isImage) onOpenViewer else onOpenPreview,
             onCopy = panel.onCopy,
             onSend = panel.onSend,
             onDelete = onRequestDelete,
         )
     when (tab) {
-        DashboardTab.IMAGES ->
+        DashboardTab.SCREENSHOTS,
+        DashboardTab.IMAGES,
+        ->
             ImageGrid(
                 entries = entries,
                 thumbnail = panel.thumbnail,
@@ -202,7 +204,7 @@ data class DashboardPanel(
     val updates: UpdatePanel? = null,
 )
 
-/** The three tabs of the dashboard. */
+/** The dashboard tabs. */
 @Composable
 private fun DashboardTabs(
     selected: DashboardTab,
@@ -260,7 +262,8 @@ private fun Loading() {
 }
 
 private fun DashboardState.findById(id: String): Local.HistoryItem? =
-    images.firstOrNull { it.item.id == id }
+    screenshots.firstOrNull { it.item.id == id }
+        ?: images.firstOrNull { it.item.id == id }
         ?: files.firstOrNull { it.item.id == id }
         ?: text.firstOrNull { it.item.id == id }
 
@@ -275,14 +278,19 @@ internal enum class DashboardTab(
     @StringRes val label: Int,
     @StringRes val empty: Int,
 ) {
+    SCREENSHOTS(R.string.history_filter_screenshots, R.string.dashboard_empty_screenshots),
     IMAGES(R.string.history_filter_images, R.string.dashboard_empty_images),
     FILES(R.string.history_filter_files, R.string.dashboard_empty_files),
     TEXT(R.string.history_filter_text, R.string.dashboard_empty_text),
     ;
 
+    val isImage: Boolean
+        get() = this == SCREENSHOTS || this == IMAGES
+
     /** Entries of this tab, newest first. */
     fun itemsOf(dashboard: DashboardState): List<Local.HistoryItem> =
         when (this) {
+            SCREENSHOTS -> dashboard.screenshots
             IMAGES -> dashboard.images
             FILES -> dashboard.files
             TEXT -> dashboard.text

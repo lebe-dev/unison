@@ -184,6 +184,7 @@ func clipItemToProto(item model.ClipItem) *localv1.ClipItem {
 		Kind:            kindToProto(item.Kind),
 		Source:          sourceToProto(item.Source),
 		Deleted:         item.Deleted,
+		Screenshot:      item.Screenshot,
 	}
 	for _, r := range item.Representations {
 		out.Representations = append(out.Representations, representationToProto(r))

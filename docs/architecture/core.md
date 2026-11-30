@@ -83,7 +83,7 @@ instead of starting with fresh data.
 | Migrations | forward-only SQL, one block per domain |
 
 Plaintext columns hold only what is queried: identifiers, origin device, sequence numbers, expiry
-times and blob hashes. Every other value is sealed by `Sealer`, which binds the ciphertext to its
+times, the screenshot classifier and blob hashes. Every other value is sealed by `Sealer`, which binds the ciphertext to its
 table and row key with XChaCha20-Poly1305 and an AAD of `table + row key`, so a value cannot be
 moved to another row.
 
