@@ -44,7 +44,7 @@ static NSLock *gLinksLock;
 @property(nonatomic, readonly) int maxWrite;
 @property(nonatomic, readonly) int peerPayload;
 @property(nonatomic, readonly) NSString *reason;
-- (instancetype)initWithID:(int)linkID;
+- (instancetype)initWithID:(int)linkID centralOnly:(BOOL)centralOnly;
 - (int)waitUntilReady:(NSDate *)deadline;
 - (int)writeSide:(int)side data:(NSData *)data timeout:(int)timeoutMS;
 - (int)readSide:(int)side into:(void *)buf cap:(int)cap timeout:(int)timeoutMS;
@@ -74,21 +74,30 @@ static NSLock *gLinksLock;
   int _peerPayload;
   int _linkID;
   NSString *_reason;
+  BOOL _centralOnly;
+  BOOL _downlinkReady;
+  BOOL _controlReady;
+  BOOL _controlPending;
+  int _controlStatus;
 }
 
-- (instancetype)initWithID:(int)linkID {
+- (instancetype)initWithID:(int)linkID centralOnly:(BOOL)centralOnly {
   self = [super init];
   if (self == nil) {
     return nil;
   }
   _linkID = linkID;
+  _centralOnly = centralOnly;
   _queue = dispatch_queue_create("app.unison.btspike.link", DISPATCH_QUEUE_SERIAL);
   _cond = [[NSCondition alloc] init];
   _canSend[UNBT_SIDE_CENTRAL] = 1;
   _canSend[UNBT_SIDE_PERIPHERAL] = 1;
   _inbound[UNBT_SIDE_CENTRAL] = [NSMutableArray array];
   _inbound[UNBT_SIDE_PERIPHERAL] = [NSMutableArray array];
-  _manager = [[CBPeripheralManager alloc] initWithDelegate:self queue:_queue];
+  _inbound[UNBT_SIDE_CONTROL] = [NSMutableArray array];
+  if (!centralOnly) {
+    _manager = [[CBPeripheralManager alloc] initWithDelegate:self queue:_queue];
+  }
   _central = [[CBCentralManager alloc] initWithDelegate:self queue:_queue];
   return self;
 }
@@ -160,6 +169,7 @@ static NSLock *gLinksLock;
   _closed = YES;
   [_inbound[UNBT_SIDE_CENTRAL] removeAllObjects];
   [_inbound[UNBT_SIDE_PERIPHERAL] removeAllObjects];
+  [_inbound[UNBT_SIDE_CONTROL] removeAllObjects];
   [_cond broadcast];
   [_cond unlock];
 }
@@ -398,19 +408,31 @@ static NSLock *gLinksLock;
     [self fail:[NSString stringWithFormat:@"subscribe: %@", error.localizedDescription]];
     return;
   }
-  if (![characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTDownlinkUUID]] || !characteristic.isNotifying) {
+  if (!characteristic.isNotifying) {
+    return;
+  }
+  if ([characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTControlUUID]]) {
+    [_cond lock];
+    _controlReady = YES;
+    if (_centralOnly && _downlinkReady && _controlReady && _maxWrite > 0) {
+      _ready = YES;
+    }
+    [_cond broadcast];
+    [_cond unlock];
+    return;
+  }
+  if (![characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTDownlinkUUID]]) {
     return;
   }
   UNBTLog([NSString stringWithFormat:@"subscribed, central write length %d", _maxWrite]);
-  if (_remoteControl != nil) {
-    uint8_t hello = UNBTControlHello;
-    [peripheral writeValue:[NSData dataWithBytes:&hello length:1]
-         forCharacteristic:_remoteControl
-                      type:CBCharacteristicWriteWithResponse];
-  }
   [_cond lock];
   _subscribed = YES;
-  if (_advertising && _subscribed && _maxWrite > 0) {
+  _downlinkReady = YES;
+  if (_centralOnly) {
+    if (_downlinkReady && _controlReady && _maxWrite > 0) {
+      _ready = YES;
+    }
+  } else if (_advertising && _subscribed && _maxWrite > 0) {
     _ready = YES;
   }
   [_cond broadcast];
@@ -428,17 +450,20 @@ static NSLock *gLinksLock;
     return;
   }
   if ([characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTControlUUID]]) {
-    const uint8_t *bytes = characteristic.value.bytes;
-    if (characteristic.value.length >= 5 && bytes[0] == UNBTControlHelloAck) {
-      _peerPayload = (bytes[2] << 8) | bytes[3];
-      UNBTLog([NSString stringWithFormat:@"peer reports a %d byte ATT payload", _peerPayload]);
-    }
+    [self enqueue:characteristic.value side:UNBT_SIDE_CONTROL];
   }
 }
 
 - (void)peripheral:(CBPeripheral *)peripheral
     didWriteValueForCharacteristic:(CBCharacteristic *)characteristic
                              error:(NSError *)error {
+  [_cond lock];
+  if (_controlPending) {
+    _controlPending = NO;
+    _controlStatus = error == nil ? UNBT_OK : UNBT_ERR_STATE;
+    [_cond broadcast];
+  }
+  [_cond unlock];
   if (error != nil) {
     UNBTLog([NSString stringWithFormat:@"control write: %@", error.localizedDescription]);
   }
@@ -469,6 +494,42 @@ static NSLock *gLinksLock;
     });
   }
   [_cond unlock];
+}
+
+// writeControl writes one control message with a response and waits for the
+// write callback.
+- (int)writeControl:(NSData *)data timeout:(int)timeoutMS {
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeoutMS / 1000.0];
+  [_cond lock];
+  _controlPending = YES;
+  _controlStatus = UNBT_ERR_TIMEOUT;
+  [_cond unlock];
+
+  __block BOOL sent = NO;
+  dispatch_sync(_queue, ^{
+    if (_closed || _peripheral == nil || _remoteControl == nil) {
+      return;
+    }
+    sent = YES;
+    [_peripheral writeValue:data forCharacteristic:_remoteControl type:CBCharacteristicWriteWithResponse];
+  });
+  if (!sent) {
+    [_cond lock];
+    _controlPending = NO;
+    [_cond unlock];
+    return UNBT_ERR_CLOSED;
+  }
+
+  [_cond lock];
+  while (_controlPending) {
+    if (![_cond waitUntilDate:deadline]) {
+      _controlPending = NO;
+      break;
+    }
+  }
+  int status = _controlStatus;
+  [_cond unlock];
+  return status;
 }
 
 - (int)readSide:(int)side into:(void *)buf cap:(int)cap timeout:(int)timeoutMS {
@@ -580,7 +641,7 @@ static UNBTLink *UNBTRemove(int linkID) {
 }
 
 int unbt_link_open(int link_id, int timeout_ms, int64_t *setup_us, int *max_write, int *peer_payload) {
-  UNBTLink *link = [[UNBTLink alloc] initWithID:link_id];
+  UNBTLink *link = [[UNBTLink alloc] initWithID:link_id centralOnly:NO];
   UNBTInitRegistry();
   [gLinksLock lock];
   gLinks[@(link_id)] = link;
@@ -604,6 +665,38 @@ int unbt_link_open(int link_id, int timeout_ms, int64_t *setup_us, int *max_writ
     *peer_payload = link.peerPayload;
   }
   return UNBT_OK;
+}
+
+int unbt_central_open(int link_id, int timeout_ms, int64_t *setup_us, int *max_write) {
+  UNBTLink *link = [[UNBTLink alloc] initWithID:link_id centralOnly:YES];
+  UNBTInitRegistry();
+  [gLinksLock lock];
+  gLinks[@(link_id)] = link;
+  [gLinksLock unlock];
+
+  NSTimeInterval started = [NSDate timeIntervalSinceReferenceDate];
+  NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeout_ms / 1000.0];
+  int status = [link waitUntilReady:deadline];
+  if (status != UNBT_OK) {
+    UNBTRemove(link_id);
+    [link shutdownSync];
+    return status;
+  }
+  if (setup_us != NULL) {
+    *setup_us = (int64_t)(([NSDate timeIntervalSinceReferenceDate] - started) * 1000000.0);
+  }
+  if (max_write != NULL) {
+    *max_write = link.maxWrite;
+  }
+  return UNBT_OK;
+}
+
+int unbt_central_control(int link_id, const void *data, int len, int timeout_ms) {
+  UNBTLink *link = UNBTLookup(link_id);
+  if (link == nil) {
+    return UNBT_ERR_CLOSED;
+  }
+  return [link writeControl:[NSData dataWithBytes:data length:(NSUInteger)len] timeout:timeout_ms];
 }
 
 int unbt_link_write(int link_id, int side, const void *data, int len, int timeout_ms) {

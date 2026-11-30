@@ -3,9 +3,11 @@
 
 #include <stdint.h>
 
-/* Sides of a loopback link. */
+/* Ends of a link. The control queue carries the indications of the control
+   characteristic of a central-only link. */
 #define UNBT_SIDE_CENTRAL 0
 #define UNBT_SIDE_PERIPHERAL 1
+#define UNBT_SIDE_CONTROL 2
 
 /* Result codes of the bridge functions. */
 #define UNBT_OK 0
@@ -27,6 +29,15 @@ int unbt_link_write(int link_id, int side, const void *data, int len, int timeou
    number of bytes copied, UNBT_ERR_TIMEOUT when no fragment arrived in time, or
    UNBT_ERR_CLOSED when the link is closed. */
 int unbt_link_read(int link_id, int side, void *buf, int cap, int timeout_ms);
+
+/* unbt_central_open starts only the central of a terminal-free link and waits
+   until the downlink and the control characteristics are subscribed. It reports
+   the same values as unbt_link_open. */
+int unbt_central_open(int link_id, int timeout_ms, int64_t *setup_us, int *max_write);
+
+/* unbt_central_control writes one control message with a response and waits for
+   the write callback. */
+int unbt_central_control(int link_id, const void *data, int len, int timeout_ms);
 
 /* unbt_link_close stops the link and waits until its serial queue is drained. */
 void unbt_link_close(int link_id);

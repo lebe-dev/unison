@@ -26,6 +26,12 @@ import (
 	corebt "github.com/lebe-dev/unison/core/bluetooth"
 )
 
+// Control opcodes of the shared contract.
+const (
+	controlHello    = 0x01
+	controlHelloAck = 0x81
+)
+
 // Timeouts of the bridge.
 const (
 	// openTimeout bounds the scan, the connection, the service discovery and
@@ -109,6 +115,121 @@ func Open(ctx context.Context) (*Link, error) {
 	}
 	link.mtu = mtu
 	return link, nil
+}
+
+// OpenCentral opens the central of a link to a peripheral that advertises the
+// service and finishes the handshake that reports the ATT payload of the peer.
+func OpenCentral(ctx context.Context) (*Link, error) {
+	id := nextID.Add(1)
+	var setup C.int64_t
+	var maxWrite C.int
+	switch rc := C.unbt_central_open(C.int(id), C.int(openTimeout/time.Millisecond), &setup, &maxWrite); rc {
+	case C.UNBT_OK:
+	case C.UNBT_ERR_TIMEOUT:
+		return nil, fmt.Errorf("%w: no peripheral found within %s", ErrUnsupported, openTimeout)
+	default:
+		return nil, fmt.Errorf("%w: open failed with %d", ErrUnsupported, int(rc))
+	}
+	link := &Link{
+		id:       id,
+		maxWrite: int(maxWrite),
+		setup:    time.Duration(setup) * time.Microsecond,
+		closed:   make(chan struct{}),
+	}
+	link.central = &side{link: link, end: C.UNBT_SIDE_CENTRAL}
+	peer, err := link.handshake(ctx)
+	if err != nil {
+		_ = link.Close()
+		return nil, err
+	}
+	link.peerPayload = peer
+	mtu := min(link.maxWrite, peer)
+	if mtu > corebt.MaxMTU {
+		mtu = corebt.MaxMTU
+	}
+	if mtu < corebt.MinMTU {
+		_ = link.Close()
+		return nil, fmt.Errorf("%w: the link carries %d bytes", ErrUnsupported, mtu)
+	}
+	link.mtu = mtu
+	return link, nil
+}
+
+// handshake probes the peripheral and returns the ATT payload it reports.
+func (l *Link) handshake(ctx context.Context) (int, error) {
+	if err := l.WriteControl(ctx, []byte{controlHello}); err != nil {
+		return 0, fmt.Errorf("handshake: %w", err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		value, err := l.ReadControl(ctx, 500*time.Millisecond)
+		if err != nil {
+			continue
+		}
+		if len(value) >= 6 && value[0] == controlHelloAck {
+			return int(value[2])<<8 | int(value[3]), nil
+		}
+	}
+	return 0, errors.New("darwin/bluetooth: the peripheral did not answer the handshake")
+}
+
+// WriteControl writes one control message with a response.
+func (l *Link) WriteControl(ctx context.Context, value []byte) error {
+	if len(value) == 0 {
+		return errors.New("darwin/bluetooth: empty control message")
+	}
+	timeout := 5 * time.Second
+	if deadline, ok := ctx.Deadline(); ok {
+		if left := time.Until(deadline); left < timeout {
+			timeout = left
+		}
+	}
+	if timeout <= 0 {
+		return context.DeadlineExceeded
+	}
+	rc := C.unbt_central_control(C.int(l.id), unsafe.Pointer(&value[0]), C.int(len(value)),
+		C.int(timeout/time.Millisecond))
+	switch rc {
+	case C.UNBT_OK:
+		return nil
+	case C.UNBT_ERR_CLOSED:
+		return corebt.ErrClosed
+	case C.UNBT_ERR_TIMEOUT:
+		return context.DeadlineExceeded
+	default:
+		return fmt.Errorf("darwin/bluetooth: control write failed with %d", int(rc))
+	}
+}
+
+// ReadControl returns the next indication of the control characteristic.
+func (l *Link) ReadControl(ctx context.Context, timeout time.Duration) ([]byte, error) {
+	buf := make([]byte, 64)
+	deadline := time.Now().Add(timeout)
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		left := time.Until(deadline)
+		if left <= 0 {
+			return nil, context.DeadlineExceeded
+		}
+		slice := left
+		if slice > readSlice {
+			slice = readSlice
+		}
+		rc := C.unbt_link_read(C.int(l.id), C.UNBT_SIDE_CONTROL, unsafe.Pointer(&buf[0]),
+			C.int(len(buf)), C.int(slice/time.Millisecond))
+		switch {
+		case rc > 0:
+			return buf[:rc], nil
+		case rc == C.UNBT_ERR_TIMEOUT:
+			continue
+		case rc == C.UNBT_ERR_CLOSED:
+			return nil, corebt.ErrClosed
+		default:
+			return nil, fmt.Errorf("darwin/bluetooth: control read failed with %d", int(rc))
+		}
+	}
 }
 
 // nextID numbers the links of the process.
