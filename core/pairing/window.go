@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -26,6 +27,10 @@ const (
 	DefaultWindow = 3 * time.Minute
 	// DefaultRequestTimeout bounds one pairing exchange.
 	DefaultRequestTimeout = 2 * time.Minute
+	// DefaultBluetoothScanTimeout bounds the Bluetooth locator search of a code
+	// scan. The discovery burst of a scan is bounded like the discovery burst of
+	// a message.
+	DefaultBluetoothScanTimeout = 5 * time.Second
 	// maxPending bounds the exchanges running at the same time.
 	maxPending = 8
 	// maxAttempts bounds the pairing connections a window accepts in
@@ -77,6 +82,8 @@ var (
 	// ErrBearerUnavailable reports a candidate of a bearer that the window
 	// does not have.
 	ErrBearerUnavailable = errors.New("pairing: bearer is unavailable")
+	// ErrLocator reports a code whose Bluetooth locator no device published.
+	ErrLocator = errors.New("pairing: no bluetooth device of the code")
 	// ErrIncompatibleVersion reports a peer that speaks another protocol
 	// version.
 	ErrIncompatibleVersion = errors.New("pairing: incompatible protocol version")
@@ -121,6 +128,9 @@ type Options struct {
 	// RequestTimeout bounds one exchange. DefaultRequestTimeout is used when
 	// zero.
 	RequestTimeout time.Duration
+	// BluetoothScanTimeout bounds the Bluetooth locator search of Scan.
+	// DefaultBluetoothScanTimeout is used when zero.
+	BluetoothScanTimeout time.Duration
 	// Config tunes the QUIC connections of the window.
 	Config transport.Config
 	// Relay enables pairing discovery and exchanges through the relay when set.
@@ -160,6 +170,9 @@ type Window struct {
 	relayID   [8]byte
 	// locator marks the window in the Bluetooth metadata.
 	locator [locatorSize]byte
+	// emitMu keeps an event send off a closed channel.
+	emitMu     sync.RWMutex
+	emitClosed bool
 
 	mu       sync.Mutex
 	deadline time.Time
@@ -365,8 +378,10 @@ func newLocator() ([locatorSize]byte, error) {
 // of the addresses of the code, so addrs are the addresses of the pairing
 // listener that the scanning device can reach. When none are given, a listener
 // bound to a specific address is used as is, and a listener bound to a wildcard
-// address is replaced by the addresses of the local interfaces. The code holds
-// a token of the window, so it must not be logged or stored.
+// address is replaced by the addresses of the local interfaces. A window that
+// runs on Bluetooth adds the locator it publishes in its metadata, so the code
+// works without an address. The code holds a token of the window, so it must
+// not be logged or stored.
 func (w *Window) QR(addrs ...string) (QR, error) {
 	w.mu.Lock()
 	closed, token := w.closed, w.token
@@ -375,33 +390,48 @@ func (w *Window) QR(addrs ...string) (QR, error) {
 		return QR{}, ErrClosed
 	}
 
-	addrs, err := w.codeAddrs(addrs)
-	if err != nil {
-		return QR{}, err
-	}
 	code := QR{
 		DeviceID:    w.opts.Identity.DeviceID(),
 		Fingerprint: w.opts.Identity.CertFingerprint(),
 		Token:       token,
-		Addrs:       addrs,
 		Role:        w.opts.Role,
 	}
+	if w.opts.Bluetooth != nil {
+		code.Locator = slices.Clone(w.locator[:])
+	}
+	codeAddrs, err := w.codeAddrs(addrs)
+	if err != nil {
+		return QR{}, err
+	}
+	code.Addrs = codeAddrs
 	if _, err := code.URI(); err != nil {
 		return QR{}, err
 	}
 	return code, nil
 }
 
-// codeAddrs returns the addresses to put into the pairing code.
+// codeAddrs returns the addresses to put into the pairing code. A window that
+// also runs on Bluetooth may have none.
 func (w *Window) codeAddrs(addrs []string) ([]string, error) {
 	if len(addrs) > 0 {
 		return addrs, nil
 	}
+	bluetooth := w.opts.Bluetooth != nil
 	if addr := w.Addr(); addr != nil {
 		if parsed, err := netip.ParseAddrPort(addr.String()); err == nil && !parsed.Addr().IsUnspecified() {
 			return []string{parsed.String()}, nil
 		}
-		return LocalAddresses(w.Port())
+		local, err := LocalAddresses(w.Port())
+		if err != nil {
+			if bluetooth {
+				return nil, nil
+			}
+			return nil, err
+		}
+		return local, nil
+	}
+	if bluetooth {
+		return nil, nil
 	}
 	return nil, ErrBearerUnavailable
 }
@@ -564,49 +594,56 @@ func (w *Window) dialUDP(ctx context.Context, addr string) error {
 // dialBluetooth starts a pairing exchange on the pairing channel of a
 // Bluetooth link.
 func (w *Window) dialBluetooth(ctx context.Context, candidate Candidate) error {
+	fl := flow{method: MethodSAS}
+	sc, err := w.dialBluetoothConn(ctx, candidate, identity.CertFingerprint{})
+	if err != nil {
+		w.reportFailure(peerInfo{}, fl, err)
+		return err
+	}
+	defer sc.Close()
+	if err := w.track(sc.conn); err != nil {
+		return err
+	}
+	defer w.untrack(sc.conn)
+
+	return w.run(ctx, sc.conn, true, fl)
+}
+
+// dialBluetoothConn opens a pairing connection on the pairing channel of a
+// Bluetooth link. A non-zero pin requires the certificate of the peer to match
+// it, so a code binds the identity of the showing device on Bluetooth as well.
+func (w *Window) dialBluetoothConn(ctx context.Context, candidate Candidate, pin identity.CertFingerprint) (*scanConn, error) {
 	if w.opts.Bluetooth == nil {
-		return ErrBearerUnavailable
+		return nil, ErrBearerUnavailable
 	}
 	if w.isClosed() {
-		return ErrClosed
+		return nil, ErrClosed
 	}
 
-	fl := flow{method: MethodSAS}
 	bc, err := w.opts.Bluetooth.Dial(ctx, candidate)
 	if err != nil {
-		err = unreachableError(err)
-		w.reportFailure(peerInfo{}, fl, err)
-		return err
-	}
-	if bc.Close != nil {
-		defer bc.Close()
+		return nil, unreachableError(err)
 	}
 	if bc.PacketConn == nil {
-		err := errors.New("pairing: bluetooth dialer without a packet connection")
-		w.reportFailure(peerInfo{}, fl, err)
-		return err
+		if bc.Close != nil {
+			bc.Close()
+		}
+		return nil, errors.New("pairing: bluetooth dialer without a packet connection")
 	}
 	dialer, err := transport.NewDialer(bc.PacketConn, w.opts.Identity, unpairedVerifier{}, w.opts.Config)
 	if err != nil {
-		w.reportFailure(peerInfo{}, fl, err)
-		return err
+		if bc.Close != nil {
+			bc.Close()
+		}
+		return nil, err
 	}
-	defer func() { _ = dialer.Close() }()
 
-	conn, err := dialer.DialPairing(ctx, bc.PacketConn.LocalAddr(), identity.CertFingerprint{})
+	conn, err := dialer.DialPairing(ctx, bc.PacketConn.LocalAddr(), pin)
 	if err != nil {
-		err = unreachableError(err)
-		w.reportFailure(peerInfo{}, fl, err)
-		return err
+		_ = dialer.Close()
+		return nil, unreachableError(err)
 	}
-	if err := w.track(conn); err != nil {
-		_ = conn.Close()
-		return err
-	}
-	defer w.untrack(conn)
-	defer func() { _ = conn.Close() }()
-
-	return w.run(ctx, conn, true, fl)
+	return &scanConn{conn: conn, dialer: dialer, release: bc.Close}, nil
 }
 
 // connect opens a dialer and a tracked pairing connection with dial. The
@@ -682,11 +719,14 @@ func (w *Window) teardown() {
 	if w.log != nil && pending > 0 {
 		w.log.Info("pairing window closed with pending requests", "pending", pending)
 	}
+	w.emitMu.Lock()
+	w.emitClosed = true
 	select {
 	case w.events <- Event{Kind: EventClosed}:
 	default:
 	}
 	close(w.events)
+	w.emitMu.Unlock()
 	close(w.closedCh)
 }
 
@@ -995,6 +1035,11 @@ func (w *Window) isClosed() bool {
 func (w *Window) emit(ev Event) {
 	if w.sink != nil {
 		w.sink(ev)
+		return
+	}
+	w.emitMu.RLock()
+	defer w.emitMu.RUnlock()
+	if w.emitClosed {
 		return
 	}
 	select {

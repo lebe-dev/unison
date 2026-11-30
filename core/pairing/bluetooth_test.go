@@ -70,8 +70,12 @@ func (b *bluetoothBearer) Scan(ctx context.Context) (<-chan Candidate, error) {
 	go func() {
 		defer close(out)
 		for candidate := range found {
+			var locator []byte
+			if metadata, err := bluetooth.DecodeMetadata(candidate.Metadata); err == nil && metadata.PairingLocator != nil {
+				locator = metadata.PairingLocator[:]
+			}
 			select {
-			case out <- Candidate{Bearer: BearerBluetooth, Addr: candidate.Addr.String()}:
+			case out <- Candidate{Bearer: BearerBluetooth, Addr: candidate.Addr.String(), Locator: locator}:
 			case <-ctx.Done():
 				return
 			}
@@ -89,6 +93,27 @@ func startBluetoothBearer(t *testing.T, radio *fake.Radio) *bluetoothBearer {
 	}
 	t.Cleanup(func() { _ = adapter.Stop() })
 	return &bluetoothBearer{adapter: adapter}
+}
+
+// advertiseLocator publishes the locator of the window in the adapter metadata.
+func advertiseLocator(t *testing.T, bearer *bluetoothBearer, window *Window) {
+	t.Helper()
+
+	locator, ok := window.Locator()
+	if !ok {
+		t.Fatal("the window has no locator")
+	}
+	advertised := bluetooth.Locator(locator)
+	raw, err := bluetooth.EncodeMetadata(bluetooth.Metadata{
+		Flags:          bluetooth.MetadataFlagPairing,
+		PairingLocator: &advertised,
+	})
+	if err != nil {
+		t.Fatalf("encode the metadata: %v", err)
+	}
+	if err := bearer.adapter.UpdateMetadata(raw); err != nil {
+		t.Fatalf("publish the locator: %v", err)
+	}
 }
 
 // openBluetoothWindow opens a window on Bluetooth only.

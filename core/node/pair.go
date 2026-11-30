@@ -164,14 +164,28 @@ func (n *Node) ExtendPairing() error {
 
 // PairingQR returns the pairing code of the open window. addrs are the addresses
 // of the pairing listener that the scanning device can reach; a listener bound to
-// a wildcard address is replaced by the addresses of the local interfaces. The
-// code carries a one time token, so it must not be logged or stored.
+// a wildcard address is replaced by the addresses of the local interfaces. A
+// running Bluetooth radio adds the locator of the window, so the code also works
+// when no address is reachable. The code carries a one time token, so it must
+// not be logged or stored.
 func (n *Node) PairingQR(addrs ...string) (pairing.QR, error) {
 	pw := n.pairingWindow()
 	if pw == nil {
 		return pairing.QR{}, ErrPairingClosed
 	}
-	return pw.window.QR(addrs...)
+	code, err := pw.window.QR(addrs...)
+	if err != nil {
+		return pairing.QR{}, err
+	}
+	// A locator that no running radio publishes does not help the scanning
+	// device, so the code keeps only the addresses then.
+	if code.Locator != nil && !n.bluetoothRunning() {
+		code.Locator = nil
+		if len(code.Addrs) == 0 {
+			return pairing.QR{}, pairing.ErrBearerUnavailable
+		}
+	}
+	return code, nil
 }
 
 // ScanPairingQR pairs this device with the device of a pairing code. The
@@ -182,25 +196,30 @@ func (n *Node) ScanPairingQR(uri string) error {
 	if err := n.usable(); err != nil {
 		return err
 	}
-	if _, err := pairing.ParseQR(uri); err != nil {
+	code, err := pairing.ParseQR(uri)
+	if err != nil {
 		return err
 	}
 
-	opts := pairing.Options{
-		Identity:     n.identity,
-		Trust:        n.announcedTrust(),
-		Name:         n.Name(),
-		Platform:     n.cfg.Platform,
-		Clock:        n.clock,
-		Logger:       n.log,
-		ListenPacket: n.listenPairing,
-		Config:       n.cfg.Transport,
-	}
 	n.spawn(func() {
+		opts := pairing.Options{
+			Identity:     n.identity,
+			Trust:        n.announcedTrust(),
+			Name:         n.Name(),
+			Platform:     n.cfg.Platform,
+			Clock:        n.clock,
+			Logger:       n.log,
+			ListenPacket: n.listenPairing,
+			Config:       n.cfg.Transport,
+		}
+		if len(code.Locator) > 0 && n.bt != nil {
+			bearer := newBluetoothPairing(n)
+			defer bearer.close()
+			opts.Bluetooth = bearer
+		}
 		ctx, cancel := context.WithTimeout(n.ctx, pairing.DefaultRequestTimeout)
 		defer cancel()
-		err := pairing.Scan(ctx, opts, uri, n.pairingEvent)
-		if err != nil && n.ctx.Err() == nil {
+		if err := pairing.Scan(ctx, opts, uri, n.pairingEvent); err != nil && n.ctx.Err() == nil {
 			n.log.Info("pairing code scan failed", "error", err)
 		}
 	})
@@ -222,6 +241,19 @@ func (n *Node) PairingCandidates() []PairingCandidate {
 		return strings.Compare(a.Addr, b.Addr)
 	})
 	return candidates
+}
+
+// FindPairingCandidate returns the discovered pairing candidate at addr. A
+// candidate may name a bearer without an address syntax, such as a Bluetooth
+// link label.
+func (n *Node) FindPairingCandidate(addr string) (PairingCandidate, bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.pairing == nil || addr == "" {
+		return PairingCandidate{}, false
+	}
+	candidate, ok := n.pairing.candidates[addr]
+	return candidate, ok
 }
 
 // StartPairing starts a pairing exchange with the candidate address. The

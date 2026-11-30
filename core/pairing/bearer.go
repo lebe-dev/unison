@@ -41,6 +41,10 @@ type Candidate struct {
 	// Addr is the address of the device on that bearer: a host and port on the
 	// local network, a relay address or a Bluetooth link label.
 	Addr string
+	// Locator is the Bluetooth pairing locator the device publishes, set on a
+	// Bluetooth candidate. It is not an identity and must not be logged or
+	// stored.
+	Locator []byte
 	// TXT is the service metadata of the candidate.
 	TXT map[string]string
 }

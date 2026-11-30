@@ -30,6 +30,21 @@ type scanResult struct {
 func testScan(t *testing.T, scanner *testNode, code QR) <-chan scanResult {
 	t.Helper()
 
+	return runTestScan(t, Options{
+		Identity:     scanner.identity,
+		Trust:        scanner.trust,
+		Name:         scanner.name,
+		Platform:     model.PlatformMacOS,
+		ListenPacket: scanner.sockets.ListenPacket,
+		Config:       scanConfig(),
+	}, code)
+}
+
+// runTestScan runs Scan with the given options and returns the events of the
+// exchange.
+func runTestScan(t *testing.T, opts Options, code QR) <-chan scanResult {
+	t.Helper()
+
 	uri, err := code.URI()
 	if err != nil {
 		t.Fatalf("build the code: %v", err)
@@ -37,14 +52,7 @@ func testScan(t *testing.T, scanner *testNode, code QR) <-chan scanResult {
 	results := make(chan scanResult, 1)
 	events := make(chan Event, 8)
 	go func() {
-		err := Scan(context.Background(), Options{
-			Identity:     scanner.identity,
-			Trust:        scanner.trust,
-			Name:         scanner.name,
-			Platform:     model.PlatformMacOS,
-			ListenPacket: scanner.sockets.ListenPacket,
-			Config:       scanConfig(),
-		}, uri, func(event Event) {
+		err := Scan(context.Background(), opts, uri, func(event Event) {
 			events <- event
 		})
 		close(events)

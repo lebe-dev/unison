@@ -248,9 +248,10 @@ A device between the two gets different codes on the two screens, and a pairing 
 another identity than the certificate of its connection is refused before a code is shown.
 
 The QR code carries the device ID, the certificate fingerprint, a random one time token, the
-addresses of the pairing listener and the role to propose. The scanning device pins the fingerprint,
-so it refuses any other certificate, and sends the token with a request signed by its identity keys.
-The token belongs to one window, is accepted once and is replaced after a completed pairing.
+addresses of the pairing listener, an optional Bluetooth pairing locator and the role to propose. The
+scanning device pins the fingerprint, so it refuses any other certificate, and sends the token with a
+request signed by its identity keys. The token belongs to one window, is accepted once and is
+replaced after a completed pairing.
 
 A pairing message is a uvarint length and a protobuf payload of at most 64 KiB. The exchange is
 `PairRequest`, `PairResponse`, `PairDecision` and `PairAccept`; the last one carries the rendezvous
@@ -259,9 +260,13 @@ and `PairResponse` carry the protocol version (unset reads as `1`); a mismatch i
 `PairResponse` so both sides log a warning and report which device needs an update. No group data is
 sent before both sides accept.
 
-The URI of a code is `unison://pair` with the parameters `v`, `id`, `fp`, `t`, `a` and `role`. It is
-at most 512 bytes and carries at most four addresses, each an IP address with a port, so the
-scanning device connects to the address instead of searching the network.
+The URI of a code is `unison://pair` with the parameters `v`, `id`, `fp`, `t`, `a`, `bt` and `role`.
+It is at most 512 bytes and carries at most four addresses, each an IP address with a port, so the
+scanning device connects to the address instead of searching the network. Version 2 adds the optional
+`bt` parameter, an 8-byte pairing locator that the showing device publishes in its Bluetooth
+metadata: the code then carries a locator, addresses or both, and the scanning device races the
+addresses against a Bluetooth search for the locator. Version 1 stays valid, and a code with a
+locator always uses version 2, so every code has one encoding.
 
 The result of both flows is a trust record: public keys, name, platform, role and the time the
 device was last reachable. A pairing window is also the only time the pairing listener exists.

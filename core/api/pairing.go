@@ -63,16 +63,22 @@ func (s *Service) ListPairingCandidates(context.Context, *connect.Request[localv
 }
 
 // StartSas starts a pairing exchange with a candidate. The exchange runs in the
-// background and reports the SAS with the pairing request event.
+// background and reports the SAS with the pairing request event. The candidate is
+// a relay address, a discovered pairing candidate or a local network address.
 func (s *Service) StartSas(_ context.Context, req *connect.Request[localv1.StartSasRequest]) (*connect.Response[localv1.StartSasResponse], error) {
 	raw := strings.TrimSpace(req.Msg.GetAddr())
 	var addr string
-	if strings.HasPrefix(raw, pairing.RelayAddrPrefix) {
+	switch {
+	case strings.HasPrefix(raw, pairing.RelayAddrPrefix):
 		if !pairing.IsRelayAddr(raw) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("invalid relay address"))
 		}
 		addr = raw
-	} else {
+	case s.discoveredCandidate(raw):
+		// A discovered candidate may name a bearer without an address syntax,
+		// such as a Bluetooth link label.
+		addr = raw
+	default:
 		var addrErr *connect.Error
 		addr, addrErr = addrPort(raw)
 		if addrErr != nil {
@@ -83,6 +89,16 @@ func (s *Service) StartSas(_ context.Context, req *connect.Request[localv1.Start
 		return nil, errorOf(err)
 	}
 	return connect.NewResponse(&localv1.StartSasResponse{}), nil
+}
+
+// discoveredCandidate reports whether addr belongs to a discovered pairing
+// candidate.
+func (s *Service) discoveredCandidate(addr string) bool {
+	if addr == "" {
+		return false
+	}
+	_, ok := s.node.FindPairingCandidate(addr)
+	return ok
 }
 
 // ConfirmSas accepts the pairing request of the device.
