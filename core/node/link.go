@@ -53,10 +53,10 @@ type link struct {
 	upgrade  bool
 	stopped  bool
 	gen      uint64
-	// dialingLAN and dialingBT reserve the outgoing attempts of the two
+	// dialingLAN and btDials reserve the outgoing attempts of the two
 	// direct bearers, so a failure of one does not hold up the other.
 	dialingLAN bool
-	dialingBT  bool
+	btDials    int
 	attempts   int
 	// btAttempts counts the failed Bluetooth attempts. The Bluetooth path has
 	// its own backoff, so a LAN failure does not delay it.
@@ -414,12 +414,16 @@ func (l *link) endDial() {
 	l.mu.Unlock()
 }
 
+// maxBluetoothDials caps concurrent Bluetooth candidate dials for one peer
+// during a discovery burst when several nearby devices advertise the group tag.
+const maxBluetoothDials = 4
+
 // beginBluetoothDial reserves the link for one Bluetooth attempt. Bluetooth
 // carries text only, and only replaces a missing connection or the relay path.
 func (l *link) beginBluetoothDial(now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.dialingBT || l.stopped || l.trafficKindLocked() != model.KindText {
+	if l.btDials >= maxBluetoothDials || l.stopped || l.trafficKindLocked() != model.KindText {
 		return false
 	}
 	if l.online && l.path != model.PathRelay {
@@ -428,14 +432,16 @@ func (l *link) beginBluetoothDial(now time.Time) bool {
 	if !l.btRetry.IsZero() && now.Before(l.btRetry) {
 		return false
 	}
-	l.dialingBT = true
+	l.btDials++
 	return true
 }
 
-// endBluetoothDial releases the Bluetooth reservation of beginBluetoothDial.
+// endBluetoothDial releases one Bluetooth reservation of beginBluetoothDial.
 func (l *link) endBluetoothDial() {
 	l.mu.Lock()
-	l.dialingBT = false
+	if l.btDials > 0 {
+		l.btDials--
+	}
 	l.mu.Unlock()
 }
 

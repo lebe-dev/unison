@@ -570,10 +570,10 @@ func TestMigrationBluetoothFallsBackToRelay(t *testing.T) {
 	waitClipboard(t, pair.b.clipboard, "text after the radio went away")
 
 	// The radio returns and text prefers Bluetooth again.
-	pair.aAdapter.SetAdapter(true)
-	waitBluetoothRunning(t, pair.a)
 	aEvents.reset()
 	bEvents.reset()
+	pair.aAdapter.SetAdapter(true)
+	waitBluetoothRunning(t, pair.a)
 	submitText(t, pair.a, "text after the radio came back")
 	waitPath(t, pair.a, bID, model.PathBluetooth)
 	waitPath(t, pair.b, aID, model.PathBluetooth)

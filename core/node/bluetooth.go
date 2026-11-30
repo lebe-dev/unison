@@ -126,6 +126,7 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 
 	n.btMu.Lock()
 	n.btRun = true
+	n.btCtx = sessionCtx
 	n.btCancel = cancel
 	n.btLastMeta = bytes.Clone(metadata)
 	n.btMu.Unlock()
@@ -139,6 +140,7 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	n.btMu.Lock()
 	wasRun := n.btRun
 	n.btRun = false
+	n.btCtx = nil
 	n.btCancel = nil
 	n.btLastMeta = nil
 	n.btMu.Unlock()
@@ -380,6 +382,19 @@ func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, de
 	n.startBluetoothBurst(l.id, item, !delivered)
 }
 
+// retryBluetooth starts a bounded discovery burst when the user explicitly
+// retries a peer that has no local network or Bluetooth session.
+func (n *Node) retryBluetooth(ctx context.Context, l *link) {
+	if l == nil || n.bt == nil || l.pathIs(model.PathLAN) || l.pathIs(model.PathBluetooth) {
+		return
+	}
+	prefer, err := n.BluetoothPreferText(ctx)
+	if err != nil || !prefer || !n.bluetoothRunning() {
+		return
+	}
+	n.startBluetoothBurst(l.id, model.ClipItem{}, false)
+}
+
 // startBluetoothBurst looks for the peer over Bluetooth. One burst serves every
 // peer that needs a text path when it starts, so a second item does not start a
 // second scan.
@@ -478,20 +493,28 @@ func (n *Node) handleBluetoothCandidate(ctx context.Context, burst *bluetoothBur
 
 	for _, peer := range peers {
 		item := items[peer]
-		n.spawn(func() { n.tryBluetoothCandidate(ctx, peer, item, candidate) })
+		dialCtx := n.bluetoothSessionContext()
+		if dialCtx == nil {
+			continue
+		}
+		n.spawn(func() { n.tryBluetoothCandidate(dialCtx, peer, item, candidate) })
 	}
 }
 
 // tryBluetoothCandidate dials one candidate for one peer. A failed attempt backs
-// off the Bluetooth path only and never marks the peer unreachable. The dial is
-// bounded by the burst; the session that follows belongs to the node, so a
-// burst that stops when another peer connected does not cut it off.
+// off the Bluetooth path only and never marks the peer unreachable. The dial
+// outlives the discovery burst under the radio session and DialTimeout, so a
+// candidate found near the end of the scan still has time to finish the GATT
+// setup and QUIC handshake.
 func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, item model.ClipItem, candidate ports.BluetoothCandidate) {
 	if ctx.Err() != nil || !n.bluetoothRunning() {
 		return
 	}
 	l := n.lookup(peer)
-	if l == nil || !l.beginBluetoothDial(n.clock.Now()) {
+	if l == nil || l.pathIs(model.PathLAN) || l.pathIs(model.PathBluetooth) {
+		return
+	}
+	if !l.beginBluetoothDial(n.clock.Now()) {
 		return
 	}
 	defer l.endBluetoothDial()
@@ -680,12 +703,24 @@ func (n *Node) bluetoothRunning() bool {
 	return n.btRun
 }
 
+// bluetoothSessionContext returns the context of the running radio session, or
+// nil when no session runs.
+func (n *Node) bluetoothSessionContext() context.Context {
+	n.btMu.Lock()
+	defer n.btMu.Unlock()
+	if !n.btRun {
+		return nil
+	}
+	return n.btCtx
+}
+
 // stopBluetoothSession stops the radio session and everything it carries.
 func (n *Node) stopBluetoothSession() {
 	n.btMu.Lock()
 	running := n.btRun
 	cancel := n.btCancel
 	n.btRun = false
+	n.btCtx = nil
 	n.btCancel = nil
 	n.btMu.Unlock()
 

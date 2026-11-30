@@ -240,6 +240,7 @@ type Node struct {
 	bt       ports.Bluetooth
 	btMu     sync.Mutex
 	btRun    bool
+	btCtx    context.Context
 	btCancel context.CancelFunc
 	btBurst  *bluetoothBurst
 	// btSeen holds the Bluetooth candidates in memory only. They are never
@@ -547,10 +548,13 @@ func (n *Node) RetryPeer(ctx context.Context, id model.DeviceID) error {
 		if peer.Revoked {
 			return trust.ErrPeerRevoked
 		}
-		n.startLink(peer).retry()
+		l := n.startLink(peer)
+		l.retry()
+		n.retryBluetooth(ctx, l)
 	} else {
 		for _, l := range n.linkList() {
 			l.retry()
+			n.retryBluetooth(ctx, l)
 		}
 	}
 	// The dials outlive the request that asked for them, so they follow the
