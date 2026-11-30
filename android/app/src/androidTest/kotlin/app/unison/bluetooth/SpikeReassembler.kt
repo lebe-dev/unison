@@ -85,13 +85,18 @@ class SpikeReassembler(
         if (fragment.first) {
             val existing = entries[fragment.packetId]
             if (existing != null) {
-                if (existing.channel == fragment.channel && existing.packetLen == fragment.packetLen) {
-                    stats.duplicates++
-                    return null
+                if (existing.channel != fragment.channel) {
+                    throw SpikeProtocolException(
+                        "channel ${fragment.channel.wire} of ${existing.channel.wire}",
+                    )
                 }
-                throw SpikeProtocolException(
-                    "datagram length ${fragment.packetLen} of ${existing.packetLen}",
-                )
+                if (existing.packetLen != fragment.packetLen) {
+                    throw SpikeProtocolException(
+                        "datagram length ${fragment.packetLen} of ${existing.packetLen}",
+                    )
+                }
+                stats.duplicates++
+                return null
             }
             if (fragment.packetLen > maxBytes) {
                 throw SpikeProtocolException("datagram of ${fragment.packetLen} bytes")

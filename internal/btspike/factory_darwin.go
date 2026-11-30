@@ -57,10 +57,12 @@ func DarwinFactory(mtu int) PairFactory {
 		}
 		link, err := darwinbt.Open(context.Background())
 		if err != nil {
+			opened.Store(false)
 			return Pair{}, err
 		}
 		if link.MTU() != mtu {
 			_ = link.Close()
+			opened.Store(false)
 			return Pair{}, fmt.Errorf("btspike: the link now carries %d bytes, not %d", link.MTU(), mtu)
 		}
 		name := fmt.Sprintf("corebluetooth-%d", nextLinkID.Add(1))

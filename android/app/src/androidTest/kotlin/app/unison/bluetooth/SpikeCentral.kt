@@ -47,6 +47,10 @@ class SpikeCentral(
 
     @Volatile private var controlWriteLatch: CountDownLatch? = null
 
+    @Volatile private var descriptorWriteLatch: CountDownLatch? = null
+
+    @Volatile private var descriptorWriteStatus: Int = BluetoothGatt.GATT_FAILURE
+
     @Volatile private var indicationReceived = CountDownLatch(1)
 
     @Volatile private var bulkReport: SpikeBulkReport? = null
@@ -62,6 +66,7 @@ class SpikeCentral(
     private var droppedDatagrams = 0
 
     @Volatile private var reassembler = SpikeReassembler(SpikeProtocol.MIN_ATT_PAYLOAD)
+    private val downlinkDigestLock = Any()
     private var downlinkDigest: MessageDigest = MessageDigest.getInstance("SHA-256")
     private val fragmentsReceived = AtomicLong()
     private val bytesReceived = AtomicLong()
@@ -195,9 +200,19 @@ class SpikeCentral(
         indicationReceived = CountDownLatch(1)
         controlWriteLatch = latch
         return try {
-            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
-            characteristic.value = value
-            connection.writeCharacteristic(characteristic) && latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+            val started =
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    connection.writeCharacteristic(
+                        characteristic,
+                        value,
+                        BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT,
+                    ) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT
+                    characteristic.value = value
+                    connection.writeCharacteristic(characteristic)
+                }
+            started && latch.await(timeoutMs, TimeUnit.MILLISECONDS)
         } finally {
             controlWriteLatch = null
         }
@@ -221,11 +236,19 @@ class SpikeCentral(
 
     /** Clears the hash of the downlink transfer and prepares it for a new one. */
     fun resetDownlinkDigest() {
-        downlinkDigest = MessageDigest.getInstance("SHA-256")
+        synchronized(downlinkDigestLock) {
+            downlinkDigest = MessageDigest.getInstance("SHA-256")
+        }
     }
 
     /** Returns the SHA-256 of the datagrams received since the reset. */
-    fun downlinkDigestHex(): String = downlinkDigest.digest().joinToString("") { "%02x".format(it) }
+    fun downlinkDigestHex(): String {
+        val digest =
+            synchronized(downlinkDigestLock) {
+                (downlinkDigest.clone() as MessageDigest).digest()
+            }
+        return digest.joinToString("") { "%02x".format(it) }
+    }
 
     /** Sends [length] bytes of the fixed payload to the peripheral. */
     fun sendBulk(length: Int = SpikeProtocol.BENCHMARK_BYTES): SpikeBulkOutcome {
@@ -317,8 +340,24 @@ class SpikeCentral(
         value: ByteArray,
     ): Boolean {
         val descriptor = characteristic.getDescriptor(SpikeProtocol.CCCD) ?: return false
-        descriptor.value = value
-        return connection.writeDescriptor(descriptor)
+        val latch = CountDownLatch(1)
+        descriptorWriteStatus = BluetoothGatt.GATT_FAILURE
+        descriptorWriteLatch = latch
+        return try {
+            val started =
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    connection.writeDescriptor(descriptor, value) ==
+                        android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    descriptor.value = value
+                    connection.writeDescriptor(descriptor)
+                }
+            started &&
+                latch.await(5, TimeUnit.SECONDS) &&
+                descriptorWriteStatus == BluetoothGatt.GATT_SUCCESS
+        } finally {
+            descriptorWriteLatch = null
+        }
     }
 
     private fun writeFragment(
@@ -332,9 +371,18 @@ class SpikeCentral(
             if (written) {
                 return@repeat
             }
-            characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
-            characteristic.value = fragment
-            written = connection.writeCharacteristic(characteristic)
+            written =
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    connection.writeCharacteristic(
+                        characteristic,
+                        fragment,
+                        BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE,
+                    ) == android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    characteristic.writeType = BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
+                    characteristic.value = fragment
+                    connection.writeCharacteristic(characteristic)
+                }
             if (!written) {
                 Thread.sleep(2)
             }
@@ -419,6 +467,8 @@ class SpikeCentral(
                 descriptor: BluetoothGattDescriptor,
                 status: Int,
             ) {
+                descriptorWriteStatus = status
+                descriptorWriteLatch?.countDown()
                 if (status != BluetoothGatt.GATT_SUCCESS) {
                     SpikeReport.note("central: descriptor ${descriptor.uuid} write failed with $status")
                 }
@@ -483,7 +533,9 @@ class SpikeCentral(
                 SpikeReport.note("central: reassembly error: ${error.message}")
                 return
             } ?: return
-        downlinkDigest.update(datagram)
+        synchronized(downlinkDigestLock) {
+            downlinkDigest.update(datagram)
+        }
         synchronized(receiveLock) {
             if (receivedDatagrams.size >= RECEIVE_QUEUE_DATAGRAMS) {
                 receivedDatagrams.removeFirst()

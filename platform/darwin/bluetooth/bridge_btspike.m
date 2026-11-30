@@ -19,9 +19,11 @@ static NSString *const UNBTControlUUID = @"7a1c9e00-2b4f-4a6d-9e51-8c3d2f6b0a05"
 // Control opcodes of the shared spike contract.
 static const uint8_t UNBTControlHello = 0x01;
 static const uint8_t UNBTControlHelloAck = 0x81;
+static const uint8_t UNBTControlMTUReport = 0x04;
 
 // Limits of the shared spike contract.
 static const int UNBTMinATTPayload = 20;
+static const int UNBTMaxATTPayload = 512;
 static const int UNBTMaxDatagram = 1452;
 static const int UNBTMaxInFlight = 8;
 static const int UNBTReassemblySeconds = 10;
@@ -72,6 +74,7 @@ static NSLock *gLinksLock;
   NSMutableArray<NSData *> *_inbound[3];
   int _maxWrite;
   int _peerPayload;
+  int _reportedPayload;
   int _linkID;
   NSString *_reason;
   BOOL _centralOnly;
@@ -115,7 +118,10 @@ static NSLock *gLinksLock;
 }
 
 - (NSString *)reason {
-  return _reason;
+  [_cond lock];
+  NSString *copy = [_reason copy];
+  [_cond unlock];
+  return copy;
 }
 
 // fail records the first failure and wakes every waiter.
@@ -253,6 +259,9 @@ static NSLock *gLinksLock;
   UNBTLog(@"advertising the service");
   [_cond lock];
   _advertising = YES;
+  if (!_centralOnly && _advertising && _subscribed && _maxWrite > 0) {
+    _ready = YES;
+  }
   [_cond broadcast];
   [_cond unlock];
 }
@@ -282,23 +291,39 @@ static NSLock *gLinksLock;
   }
 }
 
-// handleControl answers a handshake probe of the central.
+// handleControl answers a handshake probe or MTU report of the central.
 - (void)handleControl:(NSData *)value peripheral:(CBPeripheralManager *)peripheral {
   if (value.length == 0 || _control == nil) {
     return;
   }
   const uint8_t *bytes = value.bytes;
+  if (bytes[0] == UNBTControlMTUReport) {
+    if (value.length >= 3) {
+      int payload = ((int)bytes[1] << 8) | (int)bytes[2];
+      if (payload >= UNBTMinATTPayload && payload <= UNBTMaxATTPayload) {
+        [_cond lock];
+        _reportedPayload = payload;
+        [_cond unlock];
+      }
+    }
+    return;
+  }
   if (bytes[0] != UNBTControlHello) {
     return;
   }
-  // The peripheral cannot read the negotiated ATT MTU from CoreBluetooth, so it
-  // reports the largest write it has accepted, which is at least the minimum.
-  int payload = _maxWrite > 0 ? _maxWrite : UNBTMinATTPayload;
-  uint8_t ack[6] = {
+  // CoreBluetooth does not expose the negotiated ATT MTU on the peripheral
+  // side, so prefer the MTU the central reported, then our own central write
+  // length, then the minimum ATT payload.
+  [_cond lock];
+  int reported = _reportedPayload;
+  [_cond unlock];
+  int payload = reported > 0 ? reported : (_maxWrite > 0 ? _maxWrite : UNBTMinATTPayload);
+  uint8_t ack[7] = {
       UNBTControlHelloAck,
-      1,                     // version
+      1, // version
       (uint8_t)(payload >> 8), (uint8_t)(payload & 0xff),
       (uint8_t)(UNBTMaxDatagram >> 8), (uint8_t)(UNBTMaxDatagram & 0xff),
+      (uint8_t)UNBTMaxInFlight,
   };
   NSData *ackValue = [NSData dataWithBytes:ack length:sizeof(ack)];
   [_manager updateValue:ackValue forCharacteristic:_control onSubscribedCentrals:nil];
@@ -527,13 +552,14 @@ static NSLock *gLinksLock;
   }
 
   [_cond lock];
-  while (_controlPending) {
+  while (_controlPending && !_closed) {
     if (![_cond waitUntilDate:deadline]) {
       _controlPending = NO;
       break;
     }
   }
-  int status = _controlStatus;
+  int status = _closed && _controlPending ? UNBT_ERR_CLOSED : _controlStatus;
+  _controlPending = NO;
   [_cond unlock];
   return status;
 }
@@ -581,6 +607,9 @@ static NSLock *gLinksLock;
           return;
         }
         if (!_peripheral.canSendWriteWithoutResponse) {
+          [_cond lock];
+          _canSend[UNBT_SIDE_CENTRAL] = 0;
+          [_cond unlock];
           return;
         }
         [_peripheral writeValue:data forCharacteristic:_remoteUplink type:CBCharacteristicWriteWithoutResponse];
@@ -769,11 +798,25 @@ void unbt_link_close(int link_id) {
   [link shutdownSync];
 }
 
-const char *unbt_link_reason(int link_id) {
+int unbt_link_reason(int link_id, char *buf, int cap) {
+  if (buf == NULL || cap <= 0) {
+    return 0;
+  }
+  buf[0] = '\0';
   UNBTLink *link = UNBTLookup(link_id);
   NSString *reason = link.reason;
   if (reason == nil) {
-    return "";
+    return 0;
   }
-  return [reason UTF8String];
+  const char *utf8 = [reason UTF8String];
+  if (utf8 == NULL) {
+    return 0;
+  }
+  size_t len = strlen(utf8);
+  if (len >= (size_t)cap) {
+    len = (size_t)cap - 1;
+  }
+  memcpy(buf, utf8, len);
+  buf[len] = '\0';
+  return (int)len;
 }

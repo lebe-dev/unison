@@ -127,6 +127,25 @@ class BluetoothSpikeTest {
 
         val expected = SpikeSupport.sha256Hex(SpikeSupport.fixedPayload(1 shl 20))
         assertEquals("d6d9c1f1e278284df6c3c7fb50dc4f584ec240f06bde16f9393f539ba7f0b37b", expected)
+
+        val helloAck =
+            SpikeControl.helloAck(
+                attPayloadBytes = 512,
+                maxDatagramBytes = SpikeProtocol.MAX_DATAGRAM_BYTES,
+                maxInFlight = SpikeProtocol.MAX_IN_FLIGHT_DATAGRAMS,
+            )
+        assertEquals(SpikeControl.HELLO_ACK_BYTES, helloAck.size)
+        assertEquals(SpikeControlOp.HELLO_ACK, helloAck[0].toInt() and 0xFF)
+        assertEquals(SpikeProtocol.VERSION, helloAck[1].toInt() and 0xFF)
+        assertEquals(512, readShort(helloAck, 2))
+        assertEquals(SpikeProtocol.MAX_DATAGRAM_BYTES, readShort(helloAck, 4))
+        assertEquals(SpikeProtocol.MAX_IN_FLIGHT_DATAGRAMS, helloAck[6].toInt() and 0xFF)
+
+        val mtuReport = SpikeControl.mtuReport(512)
+        assertEquals(3, mtuReport.size)
+        assertEquals(SpikeControlOp.MTU_REPORT, mtuReport[0].toInt() and 0xFF)
+        assertEquals(512, readShort(mtuReport, 1))
+
         SpikeReport.addPhase("fragment_layout", true, "the 11-byte header and the fixed payload match the shared format")
     }
 
@@ -479,6 +498,7 @@ class BluetoothSpikeTest {
             return null
         }
         try {
+            central.writeControl(SpikeControl.mtuReport(central.attPayloadBytes()))
             central.writeControl(SpikeControl.hello())
             central.awaitIndication(5_000)
             central.resetDownlinkDigest()

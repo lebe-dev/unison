@@ -66,14 +66,22 @@ object SpikeControlOp {
 
 /** Field layout of the spike control characteristic, big endian. */
 object SpikeControl {
-    /** Hello answer: version, att payload bytes, max datagram, max in flight. */
-    const val HELLO_ACK_BYTES = 1 + 2 + 2 + 1
+    /** Hello answer: opcode, version, att payload bytes, max datagram, max in flight. */
+    const val HELLO_ACK_BYTES = 1 + 1 + 2 + 2 + 1
 
     /** Bulk report: opcode, length, packets, elapsed ms, sha256. */
     const val BULK_REPORT_BYTES = 1 + 4 + 4 + 4 + 32
 
     /** Encodes the handshake probe. */
     fun hello(): ByteArray = byteArrayOf(SpikeControlOp.HELLO.toByte())
+
+    /** Encodes the negotiated ATT payload report from the central. */
+    fun mtuReport(attPayloadBytes: Int): ByteArray =
+        ByteBuffer
+            .allocate(1 + 2)
+            .put(SpikeControlOp.MTU_REPORT.toByte())
+            .putShort(attPayloadBytes.toShort())
+            .array()
 
     /** Encodes the answer to the handshake probe. */
     fun helloAck(

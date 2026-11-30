@@ -280,6 +280,7 @@ class SpikePeripheral(
         val payload = SpikeSupport.fixedPayload(length)
         val hash = SpikeSupport.sha256Hex(payload)
         val mtu = attPayloadBytes()
+        nextFragmentAt = 0L
         val started = System.nanoTime()
         var packets = 0
         var fragments = 0
@@ -525,6 +526,8 @@ class SpikePeripheral(
                     disconnectEvents.add(System.nanoTime())
                     downlinkEnabled = CountDownLatch(1)
                     controlEnabled = CountDownLatch(1)
+                    reassembler.reset()
+                    nextFragmentAt = 0L
                     restartAdvertising()
                 }
             }
@@ -774,12 +777,18 @@ class SpikePeripheral(
         val latch = CountDownLatch(1)
         synchronized(notificationLock) {
             indicationLatch = latch
-            control.value = value
-            if (server?.notifyCharacteristicChanged(device, control, true) != true) {
+            val sent =
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    server?.notifyCharacteristicChanged(device, control, true, value) ==
+                        android.bluetooth.BluetoothStatusCodes.SUCCESS
+                } else {
+                    control.value = value
+                    server?.notifyCharacteristicChanged(device, control, true) == true
+                }
+            if (!sent) {
                 indicationLatch = null
                 return false
             }
-            outstandingNotifications.incrementAndGet()
         }
         val confirmed = latch.await(5, TimeUnit.SECONDS)
         synchronized(notificationLock) { indicationLatch = null }

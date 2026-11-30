@@ -42,8 +42,8 @@ int unbt_central_control(int link_id, const void *data, int len, int timeout_ms)
 /* unbt_link_close stops the link and waits until its serial queue is drained. */
 void unbt_link_close(int link_id);
 
-/* unbt_link_reason returns the text of the last failure of a link. The pointer
-   stays valid until the link is closed. */
-const char *unbt_link_reason(int link_id);
+/* unbt_link_reason copies the text of the last failure of a link into buf as a
+   NUL-terminated string and returns its length. */
+int unbt_link_reason(int link_id, char *buf, int cap);
 
 #endif

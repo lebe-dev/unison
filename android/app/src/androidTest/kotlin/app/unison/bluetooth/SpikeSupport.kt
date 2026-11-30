@@ -54,8 +54,10 @@ object SpikeSupport {
     fun shell(command: String): String {
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
         val descriptor: ParcelFileDescriptor = automation.executeShellCommand(command)
-        FileInputStream(descriptor.fileDescriptor).use { stream ->
-            return stream.readBytes().toString(Charsets.UTF_8).trim()
+        return descriptor.use { pfd ->
+            FileInputStream(pfd.fileDescriptor).use { stream ->
+                stream.readBytes().toString(Charsets.UTF_8).trim()
+            }
         }
     }
 

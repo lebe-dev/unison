@@ -131,7 +131,7 @@ func OpenCentral(ctx context.Context) (*Link, error) {
 	}
 	var setup C.int64_t
 	var maxWrite C.int
-	switch rc := C.unbt_central_open(C.int(id), C.int(timeout/time.Millisecond), &setup, &maxWrite); rc {
+	switch rc := C.unbt_central_open(C.int(id), timeoutMillis(timeout), &setup, &maxWrite); rc {
 	case C.UNBT_OK:
 	case C.UNBT_ERR_TIMEOUT:
 		return nil, fmt.Errorf("%w: no peripheral found within %s", ErrUnsupported, timeout)
@@ -215,7 +215,7 @@ func (l *Link) WriteControl(ctx context.Context, value []byte) error {
 		return context.DeadlineExceeded
 	}
 	rc := C.unbt_central_control(C.int(l.id), unsafe.Pointer(&value[0]), C.int(len(value)),
-		C.int(timeout/time.Millisecond))
+		timeoutMillis(timeout))
 	switch rc {
 	case C.UNBT_OK:
 		return nil
@@ -245,7 +245,7 @@ func (l *Link) ReadControl(ctx context.Context, timeout time.Duration) ([]byte, 
 			slice = readSlice
 		}
 		rc := C.unbt_link_read(C.int(l.id), C.UNBT_SIDE_CONTROL, unsafe.Pointer(&buf[0]),
-			C.int(len(buf)), C.int(slice/time.Millisecond))
+			C.int(len(buf)), timeoutMillis(slice))
 		switch {
 		case rc > 0:
 			return buf[:rc], nil
@@ -292,7 +292,9 @@ func (l *Link) Reason() string {
 // Close closes both ends and releases the controllers.
 func (l *Link) Close() error {
 	l.closeOnce.Do(func() {
-		reason := C.GoString(C.unbt_link_reason(C.int(l.id)))
+		var buf [256]byte
+		n := C.unbt_link_reason(C.int(l.id), (*C.char)(unsafe.Pointer(&buf[0])), C.int(len(buf)))
+		reason := string(buf[:max(int(n), 0)])
 		l.mu.Lock()
 		l.reason = reason
 		l.mu.Unlock()
@@ -403,7 +405,7 @@ func (s *side) WriteFragment(ctx context.Context, fragment []byte) error {
 		return corebt.ErrQueueFull
 	}
 	rc := C.unbt_link_write(C.int(s.link.id), s.end, unsafe.Pointer(&fragment[0]), C.int(len(fragment)),
-		C.int(timeout/time.Millisecond))
+		timeoutMillis(timeout))
 	switch rc {
 	case C.UNBT_OK:
 		return nil
@@ -426,10 +428,10 @@ func (s *side) ReadFragment(ctx context.Context) ([]byte, error) {
 			return nil, err
 		}
 		rc := C.unbt_link_read(C.int(s.link.id), s.end, unsafe.Pointer(&s.buf[0]),
-			C.int(len(s.buf)), C.int(readSlice/time.Millisecond))
+			C.int(len(s.buf)), timeoutMillis(readSlice))
 		switch {
 		case rc > 0:
-			return s.buf[:rc], nil
+			return bytes.Clone(s.buf[:rc]), nil
 		case rc == C.UNBT_ERR_TIMEOUT:
 			continue
 		case rc == C.UNBT_ERR_CLOSED:
@@ -442,3 +444,13 @@ func (s *side) ReadFragment(ctx context.Context) ([]byte, error) {
 
 // Close closes the link of the end.
 func (s *side) Close() error { return s.link.Close() }
+
+// timeoutMillis converts a positive duration to milliseconds, rounding up to
+// at least 1 ms so short remaining deadlines do not truncate to zero.
+func timeoutMillis(d time.Duration) C.int {
+	ms := (d + time.Millisecond - 1) / time.Millisecond
+	if ms < 1 {
+		return 1
+	}
+	return C.int(ms)
+}

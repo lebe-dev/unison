@@ -123,13 +123,16 @@ func (r *Reassembler) Push(f Fragment) ([]byte, bool, error) {
 
 	if f.First() {
 		if entry := r.entries[f.PacketID]; entry != nil {
-			// A repeated first fragment is a duplicate; a different length is a
-			// protocol error.
-			if entry.channel == f.Channel && entry.packetLen == f.PacketLen {
-				r.stats.Duplicates++
-				return nil, false, nil
+			// A repeated first fragment is a duplicate; a different channel or
+			// length is a protocol error.
+			if entry.channel != f.Channel {
+				return nil, false, fmt.Errorf("%w: channel %d of %d", ErrInconsistent, f.Channel, entry.channel)
 			}
-			return nil, false, fmt.Errorf("%w: datagram length %d of %d", ErrInconsistent, f.PacketLen, entry.packetLen)
+			if entry.packetLen != f.PacketLen {
+				return nil, false, fmt.Errorf("%w: datagram length %d of %d", ErrInconsistent, f.PacketLen, entry.packetLen)
+			}
+			r.stats.Duplicates++
+			return nil, false, nil
 		}
 		if f.PacketLen > r.cfg.MaxBytes {
 			return nil, false, fmt.Errorf("%w: datagram of %d bytes", ErrReassemblyFull, f.PacketLen)

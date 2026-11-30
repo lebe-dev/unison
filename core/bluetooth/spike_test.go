@@ -335,6 +335,20 @@ func TestReassemblerRejectsInconsistent(t *testing.T) {
 			t.Fatalf("channel: %v", err)
 		}
 	})
+
+	t.Run("duplicate first channel", func(t *testing.T) {
+		reassembler := newTestReassembler(t, 64)
+		pushFirst(t, reassembler, fragments[0])
+		raw := slices.Clone(fragments[0])
+		raw[1] = byte(ChannelPairing)
+		fragment, err := Parse(raw, 64)
+		if err != nil {
+			t.Fatalf("parse: %v", err)
+		}
+		if _, _, err := reassembler.Push(fragment); !errors.Is(err, ErrInconsistent) {
+			t.Fatalf("duplicate first channel: %v", err)
+		}
+	})
 }
 
 func TestReassemblerReset(t *testing.T) {

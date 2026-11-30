@@ -117,7 +117,7 @@ func RunCentral(ctx context.Context, opts CentralOptions, logf func(string, ...a
 	// Wait for the peer to advertise.
 	first, err := waitForPeer(ctx, opts.PeerWait, logf)
 	if err != nil {
-		return report, fmt.Errorf("%w: %v", ErrNoPeer, err)
+		return report, fmt.Errorf("%w: %w", ErrNoPeer, err)
 	}
 	report.MTU = first.MTU()
 	if first.PeerPayload() == 0 {
@@ -128,24 +128,26 @@ func RunCentral(ctx context.Context, opts CentralOptions, logf func(string, ...a
 	_ = first.Close()
 
 	// Connect cycles.
-	results := make([]time.Duration, 0, opts.Cycles)
-	for cycle := range opts.Cycles {
-		link, err := waitForPeer(ctx, time.Minute, logf)
-		if err != nil {
-			return report, fmt.Errorf("connect cycle %d: %w", cycle+1, err)
+	if opts.Cycles > 0 {
+		results := make([]time.Duration, 0, opts.Cycles)
+		for cycle := range opts.Cycles {
+			link, err := waitForPeer(ctx, time.Minute, logf)
+			if err != nil {
+				return report, fmt.Errorf("connect cycle %d: %w", cycle+1, err)
+			}
+			elapsed := link.Setup()
+			report.Connect.Attempts++
+			results = append(results, elapsed)
+			report.Connect.Samples = len(results)
+			_ = link.Close()
+			logf("connect cycle %d: %s", cycle+1, elapsed.Round(time.Millisecond))
+			time.Sleep(time.Second)
 		}
-		elapsed := link.Setup()
-		report.Connect.Attempts++
-		results = append(results, elapsed)
-		report.Connect.Samples = len(results)
-		_ = link.Close()
-		logf("connect cycle %d: %s", cycle+1, elapsed.Round(time.Millisecond))
-		time.Sleep(time.Second)
+		slices.Sort(results)
+		report.Connect.P50MS = milliseconds(nearestRank(results, 50))
+		report.Connect.P95MS = milliseconds(nearestRank(results, 95))
+		report.Connect.MaxMS = milliseconds(results[len(results)-1])
 	}
-	slices.Sort(results)
-	report.Connect.P50MS = milliseconds(nearestRank(results, 50))
-	report.Connect.P95MS = milliseconds(nearestRank(results, 95))
-	report.Connect.MaxMS = milliseconds(results[len(results)-1])
 
 	// Both transfers of one link.
 	link, err := waitForPeer(ctx, time.Minute, logf)
@@ -226,16 +228,17 @@ func measureUplink(ctx context.Context, link *darwinbt.Link, size int, logf func
 		offset += n
 		result.Datagrams++
 	}
-	result.ElapsedMS = milliseconds(time.Since(started))
+	elapsed := time.Since(started)
+	result.ElapsedMS = milliseconds(elapsed)
 	result.Fragments = fragments
-	result.ThroughputKiBS = throughputKiBS(size, time.Since(started))
+	result.ThroughputKiBS = throughputKiBS(size, elapsed)
 	// The peer verifies the uplink, so this process can only report what it
 	// sent.
 	result.SHA256 = result.ExpectedSHA256
 
 	reportCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	if err := link.WriteControl(reportCtx, bulkReport(controlBulkDoneUp, size, result.Datagrams, time.Since(started), expected)); err != nil {
+	if err := link.WriteControl(reportCtx, bulkReport(controlBulkDoneUp, size, result.Datagrams, elapsed, expected)); err != nil {
 		logf("uplink: report: %v", err)
 	}
 	logf("uplink: %d bytes, %d datagrams, %d fragments, %.3f ms, %.3f KiB/s, sha256 %s",
@@ -258,13 +261,15 @@ func measureDownlink(ctx context.Context, link *darwinbt.Link, size int, logf fu
 	}
 
 	var bulk atomic.Value
+	controlCtx, cancelControl := context.WithCancel(ctx)
+	defer cancelControl()
 	controlDone := make(chan struct{})
 	go func() {
 		defer close(controlDone)
 		for {
-			value, err := link.ReadControl(ctx, 250*time.Millisecond)
+			value, err := link.ReadControl(controlCtx, 250*time.Millisecond)
 			if err != nil {
-				if ctx.Err() != nil {
+				if controlCtx.Err() != nil || errors.Is(err, corebt.ErrClosed) {
 					return
 				}
 				continue
@@ -322,16 +327,18 @@ func measureDownlink(ctx context.Context, link *darwinbt.Link, size int, logf fu
 		received += len(datagram)
 		result.Datagrams++
 	}
-	result.ElapsedMS = milliseconds(time.Since(started))
+	elapsed := time.Since(started)
+	result.ElapsedMS = milliseconds(elapsed)
 	result.Fragments = fragments
 	result.PeakReassembly = reassembler.Stats().PeakBytes
-	result.ThroughputKiBS = throughputKiBS(received, time.Since(started))
+	result.ThroughputKiBS = throughputKiBS(received, elapsed)
 	result.PayloadBytes = received
 	result.SHA256 = fmt.Sprintf("%x", hasher.Sum(nil))
 
 	select {
 	case <-controlDone:
 	case <-time.After(3 * time.Second):
+		cancelControl()
 	}
 	if value, ok := bulk.Load().([]byte); ok {
 		result.PeerReportedSHA256 = fmt.Sprintf("%x", value[13:45])
@@ -419,7 +426,7 @@ func (c *cpuSamples) result() CPUUsage {
 
 // processCPU returns the processor load of this process.
 func processCPU() (float64, bool) {
-	output, err := exec.Command("ps", "-o", "%cpu=", "-p", strconv.Itoa(os.Getpid())).Output()
+	output, err := exec.Command("ps", "-o", "%cpu=", "-p", strconv.Itoa(os.Getpid())).Output() //nolint:gosec // Queries the current process ID.
 	if err != nil {
 		return 0, false
 	}
@@ -436,5 +443,5 @@ func (r CentralReport) WriteFile(path string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, append(data, '\n'), 0o600)
+	return os.WriteFile(path, append(data, '\n'), 0o600) //nolint:gosec // The path is chosen by the caller of the harness.
 }

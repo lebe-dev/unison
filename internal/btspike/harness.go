@@ -89,18 +89,25 @@ type PairFactory func(mtu int) (Pair, error)
 // simulated links.
 func (h Harness) Run(t testing.TB) Report {
 	t.Helper()
-	return h.RunLinks(t, h.InMemory())
+	return h.runLinks(t, h.InMemory(), true)
 }
 
 // RunLinks measures every row of the matrix and the two-peer scenario over the
 // links of the factory.
 func (h Harness) RunLinks(t testing.TB, open PairFactory) Report {
 	t.Helper()
+	return h.runLinks(t, open, false)
+}
+
+// runLinks measures every row of the matrix and the two-peer scenario over the
+// links of the factory and records whether timings are simulated.
+func (h Harness) runLinks(t testing.TB, open PairFactory, simulated bool) Report {
+	t.Helper()
 	h = h.withDefaults()
 	certs := newCertificates(t)
 	report := Report{
 		Schema:      SchemaVersion,
-		Harness:     h.info(),
+		Harness:     h.info(simulated),
 		Environment: environment(),
 	}
 	for _, mtu := range h.Matrix {
@@ -166,10 +173,10 @@ func (h Harness) InMemory() PairFactory {
 }
 
 // info returns the harness section of the report.
-func (h Harness) info() HarnessInfo {
+func (h Harness) info(simulated bool) HarnessInfo {
 	model := h.Model.WithDefaults()
 	return HarnessInfo{
-		Simulated:           true,
+		Simulated:           simulated,
 		ATTMtuBytes:         slices.Clone(h.Matrix),
 		ConnectRuns:         h.ConnectRuns,
 		PayloadBytes:        h.PayloadBytes,
