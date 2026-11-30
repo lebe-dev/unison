@@ -13,6 +13,8 @@ import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelUuid
 import android.util.Log
 import java.util.ArrayDeque
@@ -79,8 +81,11 @@ class SpikePeripheral(
     private val advertising = CountDownLatch(1)
     private val connected = CountDownLatch(1)
     private val firstUplink = CountDownLatch(1)
-    private val downlinkEnabled = CountDownLatch(1)
-    private val controlEnabled = CountDownLatch(1)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    @Volatile private var downlinkEnabled = CountDownLatch(1)
+
+    @Volatile private var controlEnabled = CountDownLatch(1)
 
     @Volatile private var central: BluetoothDevice? = null
 
@@ -404,6 +409,22 @@ class SpikePeripheral(
             .setTimeout(0)
             .build()
 
+    /**
+     * Restarts advertising after a disconnect. The legacy advertiser stops when
+     * a central connects, so a new cycle needs a new start.
+     */
+    private fun restartAdvertising() {
+        mainHandler.postDelayed({
+            if (!adapter.isEnabled) {
+                return@postDelayed
+            }
+            val callback = advertiseCallback ?: return@postDelayed
+            runCatching { advertiser?.stopAdvertising(callback) }
+            runCatching { advertiser?.startAdvertising(advertiseSettings(), advertiseData(), callback) }
+                .onFailure { SpikeReport.note("peripheral: advertising restart failed: ${it.message}") }
+        }, 300)
+    }
+
     private fun advertiseData(): AdvertiseData =
         AdvertiseData
             .Builder()
@@ -438,6 +459,9 @@ class SpikePeripheral(
                     central = null
                     linkUp = false
                     disconnectEvents.add(System.nanoTime())
+                    downlinkEnabled = CountDownLatch(1)
+                    controlEnabled = CountDownLatch(1)
+                    restartAdvertising()
                 }
             }
 
