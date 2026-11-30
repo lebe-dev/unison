@@ -1,6 +1,7 @@
 package app.unison.share
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
 import android.provider.MediaStore
@@ -142,10 +143,7 @@ object ShareIntents {
                     }
                 }
             }
-            val mime =
-                resolver.getType(uri)
-                    ?: type?.takeIf { it.isNotEmpty() && it != ANY_MIME }
-                    ?: DEFAULT_MIME
+            val mime = mimeTypeOf(resolver.getType(uri), type)
             SharedFile(
                 uri = uri,
                 name = name.ifBlank { nameOf(uri) },
@@ -172,16 +170,53 @@ object ShareIntents {
             return false
         }
         val locations = mutableListOf(Uri.decode(uri.toString()), name)
+        val metadataUris = listOfNotNull(uri, mediaStoreImageUri(uri)).distinct()
+        locations += metadataUris.mapNotNull { screenshotLocation(it, resolver) }
+        return locations.any(::looksLikeScreenshot)
+    }
+
+    /** Screenshot album path exposed by MediaStore, when the provider supports it. */
+    private fun screenshotLocation(
+        uri: Uri,
+        resolver: ContentResolver,
+    ): String? =
         try {
             resolver.query(uri, SCREENSHOT_COLUMNS, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst() && !cursor.isNull(0)) {
-                    locations += cursor.getString(0)
-                }
+                cursor.takeIf { it.moveToFirst() && !it.isNull(0) }?.getString(0)
             }
         } catch (_: Exception) {
             // Document providers do not have to expose MediaStore columns.
+            null
         }
-        return locations.any(::looksLikeScreenshot)
+
+    /** Prefers a useful declared type when a provider only reports opaque bytes. */
+    internal fun mimeTypeOf(
+        providerType: String?,
+        declaredType: String?,
+    ): String {
+        val provider = providerType?.takeIf { it.isNotBlank() && it != ANY_MIME }
+        val declared = declaredType?.takeIf { it.isNotBlank() && it != ANY_MIME }
+        return if (provider == DEFAULT_MIME && declared != null) declared else provider ?: declared ?: DEFAULT_MIME
+    }
+
+    /** MediaStore image id hidden behind the system media document provider. */
+    internal fun mediaStoreImageId(
+        authority: String?,
+        documentId: String,
+    ): Long? {
+        if (authority != MEDIA_DOCUMENTS_AUTHORITY) {
+            return null
+        }
+        val parts = documentId.split(':', limit = 2)
+        if (parts.size != 2 || parts[0] != MEDIA_DOCUMENT_IMAGE) {
+            return null
+        }
+        return parts[1].toLongOrNull()
+    }
+
+    private fun mediaStoreImageUri(uri: Uri): Uri? {
+        val id = mediaStoreImageId(uri.authority, Uri.decode(uri.lastPathSegment.orEmpty())) ?: return null
+        return ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
     }
 
     internal fun looksLikeScreenshot(value: String): Boolean {
@@ -195,6 +230,8 @@ object ShareIntents {
 
     private const val ANY_MIME = "*/*"
     private const val IMAGE_MIME_PREFIX = "image/"
+    private const val MEDIA_DOCUMENTS_AUTHORITY = "com.android.providers.media.documents"
+    private const val MEDIA_DOCUMENT_IMAGE = "image"
     private const val DEFAULT_NAME = "file"
     private val COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     private val SCREENSHOT_COLUMNS = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)

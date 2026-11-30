@@ -1,6 +1,8 @@
 package app.unison.share
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,5 +28,20 @@ class ShareStreamsTest {
         assertTrue(ShareIntents.looksLikeScreenshot("Screenshot_20261130.png"))
         assertTrue(ShareIntents.looksLikeScreenshot("Снимок экрана 2026-11-30.png"))
         assertFalse(ShareIntents.looksLikeScreenshot("Pictures/Camera/IMG_20261130.jpg"))
+    }
+
+    @Test
+    fun declaredImageTypeReplacesOpaqueProviderType() {
+        assertEquals("image/png", ShareIntents.mimeTypeOf("application/octet-stream", "image/png"))
+        assertEquals("image/jpeg", ShareIntents.mimeTypeOf("image/jpeg", "image/*"))
+        assertEquals("application/octet-stream", ShareIntents.mimeTypeOf(null, "*/*"))
+    }
+
+    @Test
+    fun mediaDocumentImageIdsAreResolved() {
+        val authority = "com.android.providers.media.documents"
+        assertEquals(42L, ShareIntents.mediaStoreImageId(authority, "image:42"))
+        assertNull(ShareIntents.mediaStoreImageId(authority, "video:42"))
+        assertNull(ShareIntents.mediaStoreImageId("com.example.documents", "image:42"))
     }
 }
