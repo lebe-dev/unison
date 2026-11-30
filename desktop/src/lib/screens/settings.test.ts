@@ -548,32 +548,32 @@ describe("settings screen", () => {
     expect(await screen.findByText(/announced to the paired devices/)).toBeTruthy();
   });
 
-  it("asks before taking files from every device", async () => {
+  it("allows files from new devices", async () => {
     getSettings.mockResolvedValue(
       create(GetSettingsResponseSchema, {
-        settings: { ...settings(), requireConfirmation: true },
+        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: true },
       }),
     );
     updateSettings.mockResolvedValue(
       create(UpdateSettingsResponseSchema, {
-        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: true },
+        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: false },
       }),
     );
     render(Settings);
     await openTab("Clipboard");
 
     const clipboard = await screen.findByRole("checkbox", {
-      name: /Ask before applying the clipboard/,
+      name: /Allow the clipboard of new devices/,
     });
-    expect((clipboard as HTMLInputElement).checked).toBe(true);
+    expect((clipboard as HTMLInputElement).checked).toBe(false);
 
     await openTab("Files");
-    const files = await screen.findByRole("checkbox", { name: /Ask before accepting files/ });
+    const files = await screen.findByRole("checkbox", { name: /Allow files from new devices/ });
     expect((files as HTMLInputElement).checked).toBe(false);
 
     await fireEvent.click(files);
 
-    expect(updateSettings).toHaveBeenCalledWith({ requireFileConfirmation: true });
+    expect(updateSettings).toHaveBeenCalledWith({ requireFileConfirmation: false });
     expect((files as HTMLInputElement).checked).toBe(true);
   });
 

@@ -895,14 +895,14 @@
               <label class="toggle form-row">
                 <input
                   type="checkbox"
-                  checked={requireConfirmation}
+                  checked={!requireConfirmation}
                   disabled={busy || !loaded}
                   onchange={(event) =>
-                    void setConfirmation("clipboard", event.currentTarget.checked)}
+                    void setConfirmation("clipboard", !event.currentTarget.checked)}
                 />
                 <span>
-                  {t("settings.askClipboard")}
-                  <small>{t("settings.askClipboardHint")}</small>
+                  {t("settings.allowClipboard")}
+                  <small>{t("settings.allowClipboardHint")}</small>
                 </span>
               </label>
               <label class="toggle form-row">
@@ -988,13 +988,13 @@
               <label class="toggle form-row">
                 <input
                   type="checkbox"
-                  checked={requireFileConfirmation}
+                  checked={!requireFileConfirmation}
                   disabled={busy || !loaded}
-                  onchange={(event) => void setConfirmation("files", event.currentTarget.checked)}
+                  onchange={(event) => void setConfirmation("files", !event.currentTarget.checked)}
                 />
                 <span>
-                  {t("settings.askFiles")}
-                  <small>{t("settings.askFilesHint")}</small>
+                  {t("settings.allowFiles")}
+                  <small>{t("settings.allowFilesHint")}</small>
                 </span>
               </label>
             </div>

@@ -18,7 +18,18 @@
     /** Extra action buttons placed before the Close button. */
     actions?: Snippet;
   } = $props();
+
+  /** handleKey closes the dialog with Escape. */
+  function handleKey(event: KeyboardEvent): void {
+    if (event.key !== "Escape") {
+      return;
+    }
+    event.preventDefault();
+    onClose();
+  }
 </script>
+
+<svelte:window onkeydown={handleKey} />
 
 <div class="overlay" role="dialog" aria-modal="true" aria-label={ariaLabel}>
   <button class="backdrop" type="button" aria-label={closeAriaLabel} onclick={onClose}></button>

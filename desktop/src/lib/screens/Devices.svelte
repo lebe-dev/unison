@@ -144,13 +144,18 @@
     const name = device.name || t("common.theDevice");
     const fromName = device.name || t("common.theDeviceGenitive");
     if (side === "local") {
-      return t(scope === "clipboard" ? "devices.flagLocalClipboard" : "devices.flagLocalFiles", {
+      return t(scope === "clipboard" ? "devices.allowLocalClipboard" : "devices.allowLocalFiles", {
         name: fromName,
       });
     }
-    return t(scope === "clipboard" ? "devices.flagPeerClipboard" : "devices.flagPeerFiles", {
+    return t(scope === "clipboard" ? "devices.allowPeerClipboard" : "devices.allowPeerFiles", {
       name,
     });
+  }
+
+  /** allowed reports a switch that lets an item through without confirmation. */
+  function allowed(device: Device, scope: Scope, side: Side): boolean {
+    return !confirmation.require(device, scope, side);
   }
 
   async function setConfirmation(
@@ -424,8 +429,8 @@
         {/if}
 
         {#if device.role === Role.PERSONAL}
-          <div class="section" role="group" aria-label={t("devices.askBeforeTaking")}>
-            <h3 class="section-title">{t("devices.askBeforeTaking")}</h3>
+          <div class="section" role="group" aria-label={t("devices.allowWithoutAsking")}>
+            <h3 class="section-title">{t("devices.allowWithoutAsking")}</h3>
             <div class="list">
               {#each ["local", "peer"] as const as side (side)}
                 {@const name = device.name || t("common.theDevice")}
@@ -441,6 +446,7 @@
                     {/if}
                   </span>
                   {#each flags.filter((flag) => flag.side === side) as flag (`${flag.side}:${flag.scope}`)}
+                    {@const isAllowed = allowed(device, flag.scope, flag.side)}
                     <label class="switch-cell">
                       <span>
                         {flag.scope === "clipboard"
@@ -452,7 +458,7 @@
                         type="checkbox"
                         aria-label={flagLabel(device, flag.side, flag.scope)}
                         title={flagLabel(device, flag.side, flag.scope)}
-                        checked={confirmation.require(device, flag.scope, flag.side)}
+                        checked={isAllowed}
                         disabled={confirmation.isBusy(device.deviceId, flag.scope, flag.side) ||
                           (flag.side === "peer" && !device.online)}
                         onchange={(event) =>
@@ -460,9 +466,12 @@
                             device,
                             flag.scope,
                             flag.side,
-                            event.currentTarget.checked,
+                            !event.currentTarget.checked,
                           )}
                       />
+                      <small class="switch-state">
+                        {isAllowed ? t("devices.allowed") : t("devices.asks")}
+                      </small>
                     </label>
                   {/each}
                 </div>
@@ -795,6 +804,12 @@
     gap: 6px;
     font-size: 12px;
     color: var(--secondary);
+    white-space: nowrap;
+  }
+
+  .section .form-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 
   .switch-cell + .switch-cell {

@@ -248,6 +248,17 @@ describe("dashboard preview", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("closes the preview with Escape", async () => {
+    render(Dashboard);
+
+    await fireEvent.click(await screen.findByRole("button", { name: "Image - 128 B" }));
+    expect(screen.getByRole("dialog", { name: "Item preview" })).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
   it("copies the text of an item from the preview", async () => {
     mocks.listHistory.mockImplementation(() =>
       Promise.resolve(

@@ -151,11 +151,14 @@ export const en = {
   "devices.noPaired": "No paired devices yet.",
   "devices.pairHint": "Pair a phone or another computer to share the clipboard and files.",
   "devices.newDeviceNameAria": "New device name",
-  "devices.askBeforeTaking": "Ask before taking",
+  "devices.allowWithoutAsking": "Allow without asking",
   "devices.onThisDeviceFrom": "On this device, from {name}",
   "devices.onDeviceFromThisDevice": "On {name}, from this device",
   "devices.changesWhileOnline": "Changes while {name} is online.",
-  "devices.promptFooter": "What waits for an answer shows up in a prompt.",
+  "devices.allowed": "Allowed",
+  "devices.asks": "Asks",
+  "devices.promptFooter":
+    "A switch that is on lets the items through at once. A switch that is off keeps them in a prompt.",
   "devices.role": "Role",
   "devices.system": "System",
   "devices.deviceID": "Device ID",
@@ -175,10 +178,10 @@ export const en = {
   "devices.renameFailed": "The device could not be renamed.",
   "devices.revoked": "{name} is revoked and cannot reconnect.",
   "devices.revokeFailed": "The device could not be revoked.",
-  "devices.flagLocalClipboard": "This device asks before applying the clipboard of {name}",
-  "devices.flagLocalFiles": "This device asks before accepting files from {name}",
-  "devices.flagPeerClipboard": "{name} asks before applying the clipboard of this device",
-  "devices.flagPeerFiles": "{name} asks before accepting files from this device",
+  "devices.allowLocalClipboard": "This device accepts the clipboard of {name} without asking",
+  "devices.allowLocalFiles": "This device accepts files from {name} without asking",
+  "devices.allowPeerClipboard": "{name} accepts the clipboard of this device without asking",
+  "devices.allowPeerFiles": "{name} accepts files from this device without asking",
   "devices.allowRemote": "Allow {name} to change these settings",
   "devices.allowRemoteHint":
     "The device can change the confirmation flags of this device over the session. The switch in Settings covers every device.",
@@ -560,12 +563,12 @@ export const en = {
   "settings.keystoreFile":
     "The keyring of this desktop is not available, so the keys of this device are kept in files that only your user can read. Install and unlock a keyring to protect them.",
   "settings.deviceName": "Device name",
-  "settings.askClipboard": "Ask before applying the clipboard of new devices",
-  "settings.askClipboardHint":
-    "Items wait in the history and a prompt asks whether to apply them. This is the default for devices you pair from now on; change it for a device on the Devices screen.",
-  "settings.askFiles": "Ask before accepting files from new devices",
-  "settings.askFilesHint":
-    "Nothing is downloaded until you accept the files in the prompt or on the Requests screen.",
+  "settings.allowClipboard": "Allow the clipboard of new devices without confirmation",
+  "settings.allowClipboardHint":
+    "When the switch is off, items wait in the history and a prompt asks whether to apply them. This is the default for devices you pair from now on; change it for a device on the Devices screen.",
+  "settings.allowFiles": "Allow files from new devices without confirmation",
+  "settings.allowFilesHint":
+    "When the switch is off, nothing is downloaded until you accept the files in the prompt or on the Requests screen.",
   "settings.allowRemote": "Allow paired devices to change these settings",
   "settings.allowRemoteHint":
     "Each device can also be allowed or refused on its card on the Devices screen.",

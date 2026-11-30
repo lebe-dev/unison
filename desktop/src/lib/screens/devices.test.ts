@@ -95,22 +95,22 @@ describe("devices screen", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(5);
     expect(
       screen.getByRole("checkbox", {
-        name: "This device asks before applying the clipboard of MacBook",
+        name: "This device accepts the clipboard of MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole("checkbox", {
-        name: "This device asks before accepting files from MacBook",
+        name: "This device accepts files from MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole("checkbox", {
-        name: "MacBook asks before applying the clipboard of this device",
+        name: "MacBook accepts the clipboard of this device without asking",
       }),
     ).toBeTruthy();
     expect(
       screen.getByRole("checkbox", {
-        name: "MacBook asks before accepting files from this device",
+        name: "MacBook accepts files from this device without asking",
       }),
     ).toBeTruthy();
     expect(
@@ -156,10 +156,10 @@ describe("devices screen", () => {
     expect(screen.getByText("On MacBook, from this device")).toBeTruthy();
   });
 
-  it("changes the files flag of this device", async () => {
+  it("turns off the files permission of this device", async () => {
     render(Devices);
     const toggle = screen.getByRole("checkbox", {
-      name: "This device asks before accepting files from MacBook",
+      name: "This device accepts files from MacBook without asking",
     });
 
     await fireEvent.click(toggle);
@@ -177,7 +177,7 @@ describe("devices screen", () => {
 
     await fireEvent.click(
       screen.getByRole("checkbox", {
-        name: "MacBook asks before applying the clipboard of this device",
+        name: "MacBook accepts the clipboard of this device without asking",
       }),
     );
 
@@ -195,7 +195,7 @@ describe("devices screen", () => {
     render(Devices);
     await fireEvent.click(
       screen.getByRole("checkbox", {
-        name: "MacBook asks before accepting files from this device",
+        name: "MacBook accepts files from this device without asking",
       }),
     );
 
@@ -233,13 +233,13 @@ describe("devices screen", () => {
     render(Devices);
 
     const files = screen.getByRole("checkbox", {
-      name: "MacBook asks before accepting files from this device",
+      name: "MacBook accepts files from this device without asking",
     });
     const clipboard = screen.getByRole("checkbox", {
-      name: "MacBook asks before applying the clipboard of this device",
+      name: "MacBook accepts the clipboard of this device without asking",
     });
-    expect((files as HTMLInputElement).checked).toBe(true);
-    expect((clipboard as HTMLInputElement).checked).toBe(false);
+    expect((files as HTMLInputElement).checked).toBe(false);
+    expect((clipboard as HTMLInputElement).checked).toBe(true);
   });
 
   it("keeps the flags of an offline device read only", () => {
@@ -253,10 +253,10 @@ describe("devices screen", () => {
     render(Devices);
 
     const peer = screen.getByRole("checkbox", {
-      name: "MacBook asks before accepting files from this device",
+      name: "MacBook accepts files from this device without asking",
     });
     const local = screen.getByRole("checkbox", {
-      name: "This device asks before accepting files from MacBook",
+      name: "This device accepts files from MacBook without asking",
     });
     expect((peer as HTMLInputElement).disabled).toBe(true);
     expect((local as HTMLInputElement).disabled).toBe(false);
