@@ -880,6 +880,11 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     for (UNBTPLink *link in links) {
       [link closeTransport];
     }
+    for (UNBTPPeer *peer in _peers) {
+      if (peer.peripheral != nil && peer.peripheral.state != CBPeripheralStateDisconnected) {
+        [_central cancelPeripheralConnection:peer.peripheral];
+      }
+    }
   }];
 }
 
@@ -919,7 +924,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   [_cond lock];
   [_burst removeAllObjects];
   [_cond unlock];
-  [_central scanForPeripheralsWithServices:nil
+  [_central scanForPeripheralsWithServices:@[ [CBUUID UUIDWithString:UNBTPServiceUUID] ]
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @NO}];
 }
 
@@ -965,7 +970,10 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 }
 
 // finishRead completes a metadata read and offers the candidate in a burst.
+// The probe connection stays open briefly so Connect can adopt it without
+// triggering a disconnect and BLE address rotation on the peripheral.
 - (void)finishRead:(UNBTPPeer *)peer generation:(NSUInteger)generation metadata:(NSData *)metadata {
+  BOOL cancelNow = YES;
   [_cond lock];
   if (!peer.reading || peer.generation != generation) {
     [_cond unlock];
@@ -976,18 +984,46 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     _reading--;
   }
   BOOL open = _opened && !_closed;
-  if (metadata != nil && open && _scanned) {
+  if (metadata != nil && open) {
     peer.metadata = metadata;
-    peer.pendingMetadata = metadata;
-  } else {
-    peer.pendingMetadata = nil;
+    if (_scanned && _centralLinkByUUID[peer.peripheral.identifier.UUIDString] == nil &&
+        ![_burst containsObject:peer.peerID]) {
+      [_burst addObject:peer.peerID];
+      if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
+        [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : metadata}];
+      }
+      [_cond broadcast];
+      cancelNow = NO;
+    }
   }
-  [_cond broadcast];
+  peer.pendingMetadata = nil;
   [_cond unlock];
-  // The candidate is published by connectionLost only after this short probe
-  // connection is fully gone, so a Connect cannot adopt a connection that this
-  // cleanup is about to cancel.
-  [_central cancelPeripheralConnection:peer.peripheral];
+  if (cancelNow) {
+    [_central cancelPeripheralConnection:peer.peripheral];
+    return;
+  }
+  __weak UNBTPHost *weakSelf = self;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                               (int64_t)(UNBTPMetadataTimeout * NSEC_PER_SEC)),
+                 _queue, ^{
+                   [weakSelf expireProbe:peer generation:generation];
+                 });
+}
+
+// expireProbe closes a probe connection that Connect did not adopt in time.
+- (void)expireProbe:(UNBTPPeer *)peer generation:(NSUInteger)generation {
+  BOOL shouldCancel = NO;
+  [_cond lock];
+  if (peer.generation == generation && !peer.reading &&
+      _centralLinkByUUID[peer.peripheral.identifier.UUIDString] == nil &&
+      peer.peripheral != nil &&
+      peer.peripheral.state != CBPeripheralStateDisconnected) {
+    shouldCancel = YES;
+  }
+  [_cond unlock];
+  if (shouldCancel) {
+    [_central cancelPeripheralConnection:peer.peripheral];
+  }
 }
 
 - (void)beginRead:(UNBTPPeer *)peer {
@@ -1021,13 +1057,20 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   UNBTPPeer *peer = [self peerLocked:peripheral.identifier peripheral:peripheral];
   NSTimeInterval now = [NSDate timeIntervalSinceReferenceDate];
   if (_centralLinkByUUID[peripheral.identifier.UUIDString] == nil && !peer.reading &&
-      _reading < UNBTPReadLimit && (now - peer.lastRead) >= UNBTPMetadataRate &&
       ![_burst containsObject:peer.peerID] && peer.peripheral != nil) {
-    peer.reading = YES;
-    peer.lastRead = now;
-    peer.generation++;
-    _reading++;
-    begin = YES;
+    if (_reading < UNBTPReadLimit && (now - peer.lastRead) >= UNBTPMetadataRate) {
+      peer.reading = YES;
+      peer.lastRead = now;
+      peer.generation++;
+      _reading++;
+      begin = YES;
+    } else if (peer.metadata != nil) {
+      [_burst addObject:peer.peerID];
+      if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
+        [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : peer.metadata}];
+      }
+      [_cond broadcast];
+    }
   }
   [_cond unlock];
   if (!begin) {

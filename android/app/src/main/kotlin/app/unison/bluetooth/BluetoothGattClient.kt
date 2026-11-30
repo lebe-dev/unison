@@ -78,6 +78,7 @@ class BluetoothGattClient(
     private val scans = HashMap<String, ScanCallback>()
     private val centrals = HashMap<String, CentralLink>()
     private val probedAt = HashMap<String, Long>()
+    private val probedMetadata = HashMap<String, ByteArray>()
     private val probeStarts = RateWindow(PROBE_WINDOW_MS, PROBE_LIMIT)
     private var sessionActive = false
 
@@ -102,6 +103,7 @@ class BluetoothGattClient(
         centrals.clear()
         candidates.clear()
         probedAt.clear()
+        probedMetadata.clear()
     }
 
     /** Starts or stops one discovery burst. */
@@ -213,7 +215,13 @@ class BluetoothGattClient(
         }
         val device = result.device
         val address = device.address
-        if (probes.containsKey(address) || !probeAllowed(address)) {
+        if (probes.containsKey(address)) {
+            return
+        }
+        if (!probeAllowed(address)) {
+            val cached = probedMetadata[address] ?: return
+            val id = candidates.put(address, device)
+            sink.candidate(scanId, id, cached.copyOf())
             return
         }
         if (!probeStarts.allow()) {
@@ -239,9 +247,11 @@ class BluetoothGattClient(
         }
         val cutoff = monotonicMillis() - PROBE_TTL_MS
         probedAt.entries.removeAll { it.value < cutoff }
+        probedMetadata.keys.retainAll(probedAt.keys)
         while (probedAt.size > PROBED_CAPACITY) {
             val oldest = probedAt.entries.minByOrNull { it.value } ?: return
             probedAt.remove(oldest.key)
+            probedMetadata.remove(oldest.key)
         }
     }
 
@@ -281,6 +291,7 @@ class BluetoothGattClient(
             val value = metadata
             if (value != null && sessionActive) {
                 BluetoothMetrics.probeSucceeded()
+                probedMetadata[device.address] = value.copyOf()
                 val id = candidates.put(device.address, device)
                 sink.candidate(scanId, id, value)
             }
@@ -698,7 +709,7 @@ class BluetoothGattClient(
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val STEP_TIMEOUT_MS = 8_000L
         const val PROBE_TIMEOUT_MS = 10_000L
-        const val PROBE_TTL_MS = 30_000L
+        const val PROBE_TTL_MS = 10_000L
         const val PROBE_WINDOW_MS = 10_000L
         const val PROBE_LIMIT = 4
         const val PROBED_CAPACITY = 64
