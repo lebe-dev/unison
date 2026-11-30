@@ -533,10 +533,8 @@ func (n *Node) bluetoothCandidateTrusted(ctx context.Context, candidate ports.Bl
 			n.log.Debug("reading the discovery keys failed", "error", err)
 		}
 		for _, tag := range metadata.MainTags {
-			for _, key := range keys {
-				if bytes.Equal(tag[:], discovery.TagBytes(key, now)) {
-					return true
-				}
+			if bluetoothTagMatches(keys, tag[:], now) {
+				return true
 			}
 		}
 	}
@@ -546,10 +544,24 @@ func (n *Node) bluetoothCandidateTrusted(ctx context.Context, candidate ports.Bl
 			n.log.Debug("reading the friends keys failed", "error", err)
 		}
 		for _, tag := range metadata.FriendTags {
-			for _, key := range keys {
-				if bytes.Equal(tag[:], discovery.TagBytes(key, now)) {
-					return true
-				}
+			if bluetoothTagMatches(keys, tag[:], now) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// bluetoothTagMatches reports whether a raw discovery tag matches one of the
+// keys in the epoch of now, the epoch before or the epoch after. The window
+// covers a metadata record that was built shortly before a tag epoch change,
+// like the local network announcement matching.
+func bluetoothTagMatches(keys [][]byte, tag []byte, now time.Time) bool {
+	epochs := [...]time.Time{now.Add(-discovery.EpochPeriod), now, now.Add(discovery.EpochPeriod)}
+	for _, key := range keys {
+		for _, at := range epochs {
+			if bytes.Equal(tag, discovery.TagBytes(key, at)) {
+				return true
 			}
 		}
 	}

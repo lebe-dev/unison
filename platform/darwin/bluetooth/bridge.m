@@ -709,6 +709,11 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 // peripheralLinkLocked returns the inbound link of one central. The caller
 // holds the lock.
 - (UNBTPPeripheralLink *)peripheralLinkLocked:(CBCentral *)central create:(BOOL)create {
+  // A callback of a stopped session must not create a link that a later
+  // session would inherit.
+  if (create && !(_opened && !_closed)) {
+    return nil;
+  }
   NSString *key = central.identifier.UUIDString;
   UNBTPPeripheralLink *link = _peripheralLinks[key];
   if (link != nil || !create) {
@@ -842,6 +847,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   }
   _reading = 0;
   _canNotify = YES;
+  _metadataValue = [NSData data];
   [_cond broadcast];
   [_cond unlock];
 
@@ -1418,6 +1424,10 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 
 - (void)peripheralManager:(CBPeripheralManager *)peripheral
     didReceiveReadRequest:(CBATTRequest *)request {
+  if (![self sessionOpen]) {
+    [peripheral respondToRequest:request withResult:CBATTErrorRequestNotSupported];
+    return;
+  }
   if (![request.characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTPMetadataUUID]]) {
     [peripheral respondToRequest:request withResult:CBATTErrorRequestNotSupported];
     return;
