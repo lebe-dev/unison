@@ -187,10 +187,10 @@ call is not implemented, and the daemon passes the clipboard pipeline of the nod
 | Relay | `GetRelay`, `SetRelay`, `RelayOff`, `TestRelay` |
 
 `WatchEvents` carries the events of the node bus: a peer that comes online or goes offline, a
-clipboard item, a peer that has to be updated and the pairing events with the address of a candidate
-and the short code. The mediated pair events carry the snapshot of an introduction through a trusted
-device. The response of a server stream arrives with the first event, so a client opens the stream
-before it needs the events.
+clipboard item, a peer that has to be updated, a change of the Bluetooth state and the pairing events
+with the address of a candidate and the short code. The mediated pair events carry the snapshot of an
+introduction through a trusted device. The response of a server stream arrives with the first event,
+so a client opens the stream before it needs the events.
 
 The status, a device and the relay carry the protocol version they announced. The events and the
 device list also report whether the other side is newer, so a client can tell the user to update
@@ -198,15 +198,29 @@ instead of only reporting a version number.
 
 Device IDs are lowercase hex and times are unix milliseconds. `GetClip` returns the latest clipboard
 item. The settings hold the device name, the confirmation flags of the local device, the blob store
-limit, the downloads directory, the lifetimes and the network policy; a change applies at once.
-`ExportSettings` writes them as a JSON document and `ImportSettings` applies one, with the keys the
-document carries and the stored values for the rest; see [Settings file](settings-file.md). The
-relay settings are reported as a URL, a change time and whether a token is stored, never as the
-token itself. The status names the clipboard backend and the reason of the manual mode, and the
-keystore backend; see [Linux session](#linux-session).
+limit, the downloads directory, the lifetimes, the Bluetooth path and the network policy; a change
+applies at once. `ExportSettings` writes them as a JSON document and `ImportSettings` applies one,
+with the keys the document carries and the stored values for the rest; see
+[Settings file](settings-file.md). The relay settings are reported as a URL, a change time and
+whether a token is stored, never as the token itself. The status names the clipboard backend and the
+reason of the manual mode, and the keystore backend; see [Linux session](#linux-session).
 
 The desktop app does not use a socket directly: its Rust shell proxies the same API from a webview
 over Tauri IPC to the endpoint. See [Desktop app](desktop.md#local-api-proxy).
+
+### Bluetooth state
+
+`GetStatusResponse.bluetooth` carries one `BluetoothState` with `supported`, the stored `enabled`
+switch, `prefer_text`, `permission`, `adapter` and a short `detail` of a backend that cannot start.
+`Settings` carries `bluetooth_enabled`, `bluetooth_prefer_text` and `bluetooth_max_size_bytes`, and
+an update sets any of them with an optional field. A change of the state is published as
+`EVENT_KIND_BLUETOOTH` with the same message, so a client refreshes without polling.
+
+`enabled` is the stored switch, not the running session: a device with the switch on and the adapter
+off reports `enabled = true`, `adapter = OFF`. A platform without a backend reports
+`supported = false` and leaves the permission and the adapter at `UNSPECIFIED`. No hardware
+identifier, candidate ID or pairing locator is part of the state or the event. The text-only profile,
+the error codes and the commands are described in [Bluetooth](bluetooth.md).
 
 ## Errors
 
@@ -221,7 +235,11 @@ The errors of the core are mapped to connect codes:
 | invalid input, malformed request | `invalid_argument` |
 | too many pairing exchanges | `resource_exhausted` |
 | offline peer, no source for a payload | `unavailable` |
+| Bluetooth backend busy, retryable | `unavailable` |
 | unsupported operation of the platform | `unimplemented` |
+| no Bluetooth backend or unsupported hardware | `unimplemented` |
+| Bluetooth permission denied | `permission_denied` |
+| Bluetooth adapter off, or an image or files over Bluetooth | `failed_precondition` |
 | anything unexpected | `internal` |
 
 An internal failure is reported to the error reporter, a client error is not. The message of the
@@ -239,7 +257,7 @@ usage: unison [--endpoint path] [--json] <command> [arguments]
 
 | Command | Purpose |
 |---------|---------|
-| `status` | daemon, network, address and peers |
+| `status` | daemon, network, address, Bluetooth state and peers |
 | `devices` | list, address, rename, confirm and revoke |
 | `pair` | open a window, list open devices, confirm the code, or join with `--qr` |
 | `clip` | `get` prints the last item, `set` copies standard input to the clipboard |
@@ -247,6 +265,7 @@ usage: unison [--endpoint path] [--json] <command> [arguments]
 | `send` | offer a file or standard input to the devices of `--to` |
 | `pause` | pause or resume the clipboard synchronization |
 | `settings` | print and change the settings, including the lifetimes |
+| `settings bluetooth` | print or change the Bluetooth path, its text preference and its limit |
 | `policy` | print the network policy |
 | `relay` | print, set and turn off the relay access |
 | `friends` | start and stop the search for Friends devices |

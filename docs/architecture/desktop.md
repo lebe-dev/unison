@@ -55,7 +55,8 @@ The Settings screen groups its sections into five tabs: General holds the device
 dashboard, startup, the updates, the application log and the settings file, Clipboard holds the pause, the
 confirmation of new devices, tracking parameters, the hiding of confidential data and the history
 lifetimes, Files holds the received folder and the network policy, Network holds the friends search, the
-remote settings switch and the relay, and Privacy holds diagnostics and the keystore warning. The state of
+remote settings switch, the Bluetooth path and the relay, and Privacy holds diagnostics and the keystore
+warning. The state of
 the daemon and the notices stay above the tabs, so a lost connection is visible from every tab. The screen
 opens on General.
 
@@ -76,6 +77,36 @@ changelog, the progress and the retry, or puts the release aside.
 
 The `dashboard` store follows the events of the daemon and reloads the tabs, capped by the configured
 number. The History screen keeps its own store and is not affected by the Dashboard.
+
+## Bluetooth
+
+The Bluetooth section is in Settings > Network, after the paired devices and before the relay. It
+holds the master switch, the "prefer text" switch, a live state line and the text-only sentence. The
+master switch writes `bluetooth_enabled`, the sub-switch writes `bluetooth_prefer_text`, and both
+read the value back from `GetSettings`; a failed write restores the switch and shows the error. The
+state comes from `GetStatusResponse.bluetooth` and the section follows `EVENT_KIND_BLUETOOTH`
+without reloading the form.
+
+`desktop/src/lib/bluetooth.ts` maps the state to one view, in this order:
+
+| Condition | State | Hint |
+|-----------|-------|------|
+| no state or `supported = false` | Not available | this build has no backend, text uses the local network or the relay |
+| `permission = DENIED` | Permission needed | the route to the Bluetooth privacy setting of the system |
+| `adapter = OFF` | Bluetooth is off | turn Bluetooth on in the settings of the computer |
+| `detail` is not empty | Not working | the backend reported a problem, plus the detail |
+| `enabled = true` | On | text uses Bluetooth without a local network |
+| `enabled = false` | Off | text uses the local network or the relay |
+
+The permission and adapter states win over the detail, so the actionable text is shown. The macOS
+daemon provides the backend; the Windows and Linux daemons do not, so the section shows "Not
+available" there and both switches are disabled.
+
+The devices screen shows the Bluetooth path next to the local network and the relay, the detail
+panel gains a connection row while the device is online and the text-only note while its path is
+Bluetooth. A transfer row shows the current path of the peer, resolved from the paired devices,
+because a transfer carries no path of its own. The sidebar repeats a blocked state while the switch
+is on and the path cannot run.
 
 ## Local API proxy
 

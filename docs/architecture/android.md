@@ -65,7 +65,7 @@ The facade keeps one core per process: a second `Start` fails, and `Stop` waits 
 
 ## Ports on Android
 
-The facade supplies all four ports, so the core does not know that it runs in an app:
+The facade supplies all four required ports, so the core does not know that it runs in an app:
 
 - **Clipboard.** The core cannot watch the clipboard in the background, so `Watch` reports nothing
   and never fails. The app reads the clipboard when it has focus and calls `SubmitClip`; incoming
@@ -81,6 +81,39 @@ The facade supplies all four ports, so the core does not know that it runs in an
   byte. The master key never leaves the keystore, so a process restart keeps the same device ID and
   a copy of the app directory cannot be read.
 - **Clock.** The system clock.
+
+The optional `Bluetooth` port is implemented by the app as well. The core only starts a radio
+session when the setting is on, and a device without BLE hardware or with a denied permission
+reports that state instead of failing.
+
+## Bluetooth
+
+The BLE backend lives in `app.unison.bluetooth` and implements the `ports.Bluetooth` contract over
+the gomobile bridge. One Bluetooth thread decodes every bridge message and answers every send once,
+and the backend is created before `Mobile.start`, reports its state right after it and is released
+with the foreground service. The peripheral publishes the service UUID in a connectable legacy
+advertisement, without a device name or transmit power, negotiates the ATT MTU and applies the `0x04`
+report. The central scans by service UUID, reads the metadata of a candidate, requests the MTU,
+subscribes the downlink and reports the payload before it sends a fragment. The advertisement
+restarts 300 ms after a disconnect.
+
+The app runs from Android 10 (API 29). On Android 12 and newer the three Nearby devices permissions
+`BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE` and `BLUETOOTH_CONNECT` are requested after the user turns
+the switch on, and the scan is declared `neverForLocation`. Before Android 12 the install time
+Bluetooth permissions and `ACCESS_FINE_LOCATION` are used, because scanning requires the location
+permission there. BLE is an optional hardware feature of the manifest. A permission change has no
+system callback, so the backend reads the state at service start, on adapter broadcasts and when the
+app calls `UnisonService.refreshBluetooth` after returning from a system screen.
+
+The first run screen has a Bluetooth opt-in that starts off. Settings has a Bluetooth page after
+Network and the relay with the master switch, the prefer text switch, a live state line and the
+recovery action: allow the permission or open the app settings after a permanent denial, open the
+system Bluetooth settings when the adapter is off, and show the backend detail when the session
+cannot start. The switches only mirror the core settings, so an existing install stays off. The path
+label "Bluetooth" appears on the devices screen, in the history row of the origin device and in the
+share screen, and the page states that the path carries text only. See [Bluetooth](bluetooth.md) for
+the states, the limits and the troubleshooting.
+
 
 ## Dashboard
 
@@ -154,6 +187,7 @@ lifetime of the app:
 
 - it starts the core with the files directory and the device name of the settings, and stops a
   leftover core before a new one starts;
+- it creates the Bluetooth backend before the core and releases it with the service;
 - it stops the core when the service is destroyed;
 - it shows the device name and the number of online devices in an ongoing notification on the
   `service` channel;

@@ -16,6 +16,7 @@ the interfaces to the operating system, so everything else builds and runs on an
 | `protocol` | the protocol version shared by the sessions and the relay |
 | `session` | the peer protocol over QUIC streams |
 | `transport` | QUIC with mutual TLS and the authentication proof |
+| `bluetooth` | the BLE wire formats, the reassembler and the packet connections |
 | `discovery` | mDNS/DNS-SD announcements and browsing |
 | `pairing` | the pairing window, the short code and the QR code |
 | `mediate` | introductions of two devices through a third one |
@@ -38,8 +39,9 @@ the interfaces to the operating system, so everything else builds and runs on an
 ## Node composition
 
 `node.New(node.Config{...})` takes the data directory, the device name and platform, the platform
-ports (keystore, clipboard, discovery), an optional clock and logger, the connection limits and a
-function that binds packet connections, which is how a test runs a node on the virtual network.
+ports (keystore, clipboard, discovery), an optional clock and logger, the connection limits, an
+optional Bluetooth radio and a function that binds packet connections, which is how a test runs a
+node on the virtual network.
 
 `Start` opens the database with the migrations of the trust, clipboard, blob and history domains,
 loads the identity, binds the main listener on the persisted port and a second socket for outgoing
@@ -50,6 +52,7 @@ sockets, discovery and the database.
 The node owns:
 
 - the connections: one per paired device, with reconnects, path selection and the address cache;
+- the Bluetooth radio session, its metadata, its discovery bursts and its in-memory candidates;
 - the pairing window and the translation of its events;
 - the event bus and its subscribers;
 - the network state and the decider of `core/policy`;
@@ -114,6 +117,8 @@ Settings are typed values addressed by key. The keys that core reads:
 | `policy.network.<condition>.<kind>.mode` / `.max_size` | one cell of the network policy |
 | `policy.network.<condition>.relay` | the relay is allowed on the condition |
 | `policy.relay.max_size`, `policy.relay.files_on_request` | relay limits |
+| `policy.bluetooth.max_size` | the largest text item applied over Bluetooth |
+| `bluetooth.enabled`, `bluetooth.prefer_text` | the Bluetooth path and the preference of text over the relay |
 | `clip.pause.active`, `clip.pause.until` | the clipboard pause |
 | `clipboard.strip_tracking` | remove advertising parameters from the URLs in text |
 | `sentry.enabled` | consent to report errors |
@@ -226,6 +231,11 @@ never inject a clipboard item. An item that arrives over the relay when the row 
 is rejected, and files over the relay stay metadata until the user asks for them. The limits are
 stored in the `policy.*` settings and a change applies to the next item.
 
+The Bluetooth path is decided by one extra cell, `policy.bluetooth.max_size`. Text up to that limit
+is applied automatically, text above it stays in the history and is not applied, and images, history
+blobs and files are metadata only on this path whatever the size. The cell does not change the
+network rows; see [Bluetooth](bluetooth.md).
+
 ## Blob store
 
 `core/blob` keeps content addressed files. A blob is addressed by the BLAKE3 hash of its whole
@@ -317,8 +327,14 @@ owns.
 | `Keystore` | load, store and delete a small secret by name |
 | `Clipboard` | watch the local clipboard and replace its content |
 | `Discovery` | advertise and browse a service on the local network |
+| `Bluetooth` | run one BLE radio session, scan, connect and accept links |
 | `Clock` | the time source, so tests control time |
 
 A platform package reports `ErrUnsupported` when its build cannot provide the port, for example a
 macOS keystore built without cgo, and the daemon does not start with a port it needs.
 `ports.SystemClock` is the real clock and `core/ports/fake` implements the ports for tests.
+
+The Bluetooth port is optional, unlike the other ports: `node.Config.Bluetooth` may be nil, and a
+nil, unsupported or denied radio never fails startup. An unsupported platform reports
+`Supported = false`, and the path stays off. `core/ports/fake` has a deterministic radio with
+latency, loss, duplicate, reorder and a forced disconnect for the tests.
