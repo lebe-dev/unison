@@ -17,8 +17,8 @@ Unison.app
 
 ## Platform ports
 
-`platform/darwin` provides two of the four ports. Both use cgo, so the daemon that is meant to run
-is built with `CGO_ENABLED=1`.
+`platform/darwin` provides the keystore, the pasteboard and the optional Bluetooth radio. All three use
+cgo, so the daemon that is meant to run is built with `CGO_ENABLED=1`.
 
 ### Keystore
 
@@ -63,6 +63,33 @@ the watcher polls the change counter every 300 ms.
 `AccessBehavior` reports the system policy for programmatic reads, and `unisond` logs a warning at
 startup when reads may show an alert or be refused. The pasteboard integration tests are behind the
 `pasteboardtest` build tag and put the clipboard content back when they end.
+
+### Bluetooth
+
+`platform/darwin/bluetooth` implements the Bluetooth port over CoreBluetooth. One process has one
+backend and one radio session, made of a `CBCentralManager` and a `CBPeripheralManager` on a single
+serial dispatch queue. Every CoreBluetooth call runs on that queue: Go reaches it with a synchronous
+dispatch, and a delegate callback runs inline because the queue is marked with a queue-specific key.
+The bridge never calls into Go; framework callbacks only fill bounded queues that Go drains through
+synchronous C functions, so a late callback after a close is ignored. Hardware identifiers stay in
+the bridge and map to the in-process labels `peer-N`; a candidate or link address is built with
+`bluetooth.NewAddr`, which turns a MAC-shaped label into a digest.
+
+The session starts only when `bluetooth.enabled` is on. The first `State` or `Start` creates the
+managers and may raise the system Bluetooth prompt, so the app does not poll the radio before the
+user turns the switch on. A refused permission, a switched-off adapter or a backend that cannot
+start is a state and a port error, never a process failure. The backend publishes the service UUID
+and scans for it, negotiates the ATT payload, reports it with the control message `0x04`, and closes
+a link when its GATT connection drops.
+
+macOS has no API for a peripheral to disconnect a central. Closing a peripheral side link releases
+the session state and drops the queued fragments, but the physical connection stays until the
+central disconnects or goes idle.
+
+The backend is part of the signed bundle and cannot be replaced by a bare executable: the Bluetooth
+permission belongs to the bundle identity. A daemon built without cgo reports the backend as
+unsupported.
+
 
 ## Daemon
 
@@ -115,11 +142,14 @@ the job with exit code 78.
 
 The Info.plist declares `NSLocalNetworkUsageDescription` and `NSBonjourServices` with
 `_unison._udp`, `_unison-pair._udp` and `_unison-friends._udp`, because the daemon of the bundle does
-the discovery.
+the discovery. `NSBluetoothAlwaysUsageDescription` explains the Bluetooth access to the user, and the
+packaging and verification scripts reject a bundle without it or with an empty value.
 
 The bundle is signed with the hardened runtime and the entitlements in
 `desktop/src-tauri/entitlements.plist`: network client for the paired devices and the local API,
-network server for the QUIC listener.
+network server for the QUIC listener. The app is not sandboxed, so it needs no Bluetooth
+entitlement. A sandboxed app or daemon would need `com.apple.security.device.bluetooth`, and the
+scripts check that rule instead of adding a broader entitlement.
 
 ### Signing and notarization
 

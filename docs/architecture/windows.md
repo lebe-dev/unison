@@ -72,6 +72,15 @@ override it.
 Because the installation directory and the data of a user are independent, an installation for all
 users still keeps the secrets and the database per user.
 
+## Bluetooth
+
+There is no Bluetooth backend on Windows in this release. The daemon supplies no radio, so the path
+is never available: the desktop app shows "Not available" in Settings > Network, `unison status`
+prints `bluetooth not supported`, and no advertisement or scan runs. The local network and the relay
+work unchanged, and an offer or a clipboard item never fails for a missing Bluetooth path. The three
+Bluetooth settings keys still travel in the settings file, so a document from another platform
+applies without error.
+
 ## Packaging
 
 `just package-windows` builds the daemon for the host architecture, puts it at

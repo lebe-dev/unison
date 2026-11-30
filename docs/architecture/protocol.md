@@ -9,7 +9,7 @@ and the session. Everything above them is a protobuf message defined in `proto/u
 clip, history, blob, share        domain handlers
 session                            control stream, request and transfer streams
 transport                          QUIC, TLS 1.3, certificates, auth proof
-QUIC / UDP (+ relay datagrams)
+QUIC / UDP (+ relay datagrams, + BLE fragments)
 ```
 
 ## Protocol version
@@ -65,6 +65,41 @@ does not verify closes the connection with `CodeAuthFailed` (`0x01`).
 The pairing listener is a separate listener with the pairing ALPN. It accepts unknown certificates
 and leaves the decision to a `PairingPolicy`: `AcceptPairingPeer` for the short code flow, or
 `PinCertificate(fingerprint)` for the QR flow. The listener exists only while a window is open.
+
+## Bluetooth bearer
+
+Bluetooth is a third packet bearer below the same QUIC stack. `core/bluetooth` turns its datagrams
+into fragments and back and exposes each logical channel as a `net.PacketConn`; the platform backend
+carries the fragments over BLE GATT. One physical link carries two channels, `main` for the trusted
+session and `pairing` for a pairing listener, so the pairing ALPN and verifier stay separate. The
+bearer is optional: a missing radio, a denied permission or a failed backend leaves the local
+network and the relay unchanged.
+
+The bearer is text only. It is available on Android and macOS; Windows and Linux have no backend in
+this release and report the path as unsupported. Text prefers the local network, then Bluetooth, then
+the relay, and Bluetooth never replaces a live local network session. Images, history blobs and files
+never use it: their order is the local network, then the relay.
+
+The service UUID `7a1c9e00-2b4f-4a6d-9e51-8c3d2f6b0a01` is the only content of the advertisement.
+The metadata characteristic is readable and indicated and carries version 1 of a bounded record:
+main and friend discovery tags of 8 bytes and an optional 8-byte pairing locator, at most 256 bytes
+in total. The uplink characteristic is written without a response, the downlink notifies and the
+control characteristic is written and indicated. A fragment has an 11-byte header with the format
+version, the channel, the datagram ID, the datagram length in the first fragment, the fragment number
+and the flags; a datagram is at most 1452 bytes and an ATT payload is 20 to 512 bytes. The central
+reports the negotiated payload with the control message `0x04`, because the peripheral does not
+receive the ATT MTU notification. Two fragments may be in flight per link, and a full window blocks
+the writer instead of growing a queue.
+
+Reassembly accepts 8 incomplete datagrams, 64 KiB of payload and 10 s per datagram, and a duplicate
+fragment is ignored. A missing fragment loses only its datagram, which QUIC retransmits; an
+inconsistent length or order closes the link. Details of the formats, the limits and the platform
+backends are in [Bluetooth](bluetooth.md).
+
+Bluetooth discovery is event driven. A text item without a local network path starts one 5 s scan
+burst while the radio runs, and the candidates live in memory only. There is no continuous scan, no
+persisted Bluetooth address and no hardware identifier in a log or in the local API.
+
 
 ## Session
 
@@ -173,6 +208,13 @@ A node keeps exactly one connection per paired device. A simultaneous dial is se
 device IDs: both sides keep the connection that the device with the lower ID initiated, and that
 device dials again when it is online on a connection the other side initiated.
 
+The connection has one of three paths: the local network, Bluetooth or the relay. The path is chosen
+per content kind, so the same peer can move between paths when the item changes. Text prefers the
+local network, then Bluetooth, then the relay; images, history blobs and files prefer the local
+network, then the relay. Bluetooth never takes over a live local network connection, and a relay
+connection replaces Bluetooth when a non-text item needs a bearer. A Bluetooth failure never marks
+the peer unreachable; it only backs off the Bluetooth attempts.
+
 Addresses come from four places, in this order of preference:
 
 1. a manual address stored with the device;
@@ -242,6 +284,11 @@ loopback still works, which is what macOS does without the local network permiss
 | Pending exchanges | 8 |
 | Connections per window | 4 per 10 seconds |
 
+A window listens on the local network and on Bluetooth at the same time. Every incoming Bluetooth
+link offers its pairing channel to the open window, and the short code flow, the attempt limit and
+the pending limit are shared by every bearer, so a Bluetooth pairing is as strong as a local network
+pairing. A window whose UDP listener fails still opens on Bluetooth alone.
+
 The short authentication string is computed from the TLS exporter (`unison/1 sas`, 32 bytes) and
 the identities of both certificates: six decimal digits and four emoji from a fixed table of 64.
 A device between the two gets different codes on the two screens, and a pairing message that names
@@ -265,8 +312,9 @@ It is at most 512 bytes and carries at most four addresses, each an IP address w
 scanning device connects to the address instead of searching the network. Version 2 adds the optional
 `bt` parameter, an 8-byte pairing locator that the showing device publishes in its Bluetooth
 metadata: the code then carries a locator, addresses or both, and the scanning device races the
-addresses against a Bluetooth search for the locator. Version 1 stays valid, and a code with a
-locator always uses version 2, so every code has one encoding.
+addresses against a Bluetooth search for the locator. The Bluetooth search lasts 5 s, tries at most
+4 matching devices and skips a device whose certificate does not match the pin. Version 1 stays
+valid, and a code with a locator always uses version 2, so every code has one encoding.
 
 The result of both flows is a trust record: public keys, name, platform, role and the time the
 device was last reachable. A pairing window is also the only time the pairing listener exists.

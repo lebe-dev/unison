@@ -24,7 +24,7 @@ desktop app (Tauri + Svelte)   CLI (unison)        Android app (Kotlin)
                   |  unisond  |                    |  core (Go, AAR)   |
                   +-----------+                    +-------------------+
                         |
-             QUIC, TLS, mDNS, relay
+             QUIC, TLS, mDNS, Bluetooth, relay
                         |
                   other devices
 ```
@@ -39,7 +39,7 @@ The repository is split by layer, and the dependencies only point downwards:
 | Composition | `core/node` | builds the domains into a running device |
 | Domains | `core/*` | trust, pairing, mediate, discovery, clipboard, blobs, history, share, relay |
 | Protocol | `core/session`, `core/transport`, `proto/` | frames, streams, capabilities on the wire |
-| Ports | `core/ports` | keystore, clipboard, discovery, clock |
+| Ports | `core/ports` | keystore, clipboard, discovery, clock, Bluetooth |
 | Platform | `platform/darwin`, `platform/windows` | the ports for a real OS |
 | Shared infrastructure | `core/store`, `core/model`, `core/api`, `internal/` | storage, types, local API, daemon helpers |
 
@@ -76,6 +76,11 @@ still run their own QUIC connection end to end; the relay sees no keys and no pl
 are scoped to the access token, so one relay serves several groups and their traffic never meets.
 The local network always wins: the relay path is opened only when a peer stays unreachable directly.
 
+Bluetooth is a third path, available on Android and macOS. It carries clipboard text only, after the
+local network and before the relay, and never replaces a live local network connection. Images,
+history blobs and files stay on the local network or the relay. The radio is off by default, and a
+platform without a backend reports the path as unsupported; see [Bluetooth](bluetooth.md).
+
 ## Data
 
 One data directory per device instance holds everything:
@@ -110,6 +115,7 @@ See [Security](../security.md) for the model in short and
 
 - [Core](core.md) - the domains and how the node composes them
 - [Protocol](protocol.md) - transport, session, discovery, pairing and domain messages
+- [Bluetooth](bluetooth.md) - the BLE bearer, its formats, limits and backends
 - [Local API](local-api.md) - the daemon, its endpoint and the CLI
 - [Relay](relay.md) - the relay client, the server and its deployment
 - [Desktop app](desktop.md) - the Tauri shell and the Svelte frontend

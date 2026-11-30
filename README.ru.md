@@ -8,6 +8,10 @@ Unison переносит буфер обмена, изображения и ф�
 
 Поддерживаются macOS и Android. Для Linux есть пакет для Ubuntu. Windows пока недоступен.
 
+Bluetooth - необязательный путь для текста на macOS и Android. Он выключен, пока его не включат в
+настройках, и несет только текст буфера обмена; на Windows и Linux в этом выпуске нет backend
+Bluetooth.
+
 ## Документация
 
 - [Установка](docs/install.md) - приложение для macOS, приложение для Android, пакет для Linux и как их удалить
@@ -28,6 +32,7 @@ Unison переносит буфер обмена, изображения и ф�
 - [Обзор](docs/architecture/overview.ru.md) - процессы, слои и каталог данных
 - [Ядро](docs/architecture/core.ru.md) - пакеты доменов и то, как узел их собирает
 - [Протокол](docs/architecture/protocol.ru.md) - транспорт, сессия, обнаружение, спаривание и сообщения доменов
+- [Bluetooth](docs/architecture/bluetooth.ru.md) - путь BLE, его форматы, лимиты и backend платформ
 - [Демон и локальный API](docs/architecture/local-api.ru.md) - демон, его эндпоинт и CLI
 - [Ретранслятор](docs/architecture/relay.ru.md) - клиент ретранслятора, сервер и его развертывание
 - [Десктопное приложение](docs/architecture/desktop.ru.md) - оболочка Tauri и фронтенд на Svelte

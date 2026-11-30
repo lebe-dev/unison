@@ -8,6 +8,10 @@ account and no service you have to trust.
 
 macOS and Android are supported. Linux has a package for Ubuntu. Windows is not available yet.
 
+Bluetooth is an optional text path on macOS and Android. It stays off until you turn it on in the
+settings, and it carries clipboard text only; Windows and Linux have no Bluetooth backend in this
+release.
+
 ## Documentation
 
 - [Install](docs/install.md) - the macOS app, the Android app and the Linux package, and how to remove them
@@ -26,6 +30,7 @@ macOS and Android are supported. Linux has a package for Ubuntu. Windows is not 
 - [Overview](docs/architecture/overview.md) - the processes, the layers and the data directory
 - [Core](docs/architecture/core.md) - the domain packages and how the node composes them
 - [Protocol](docs/architecture/protocol.md) - transport, session, discovery, pairing and the domain messages
+- [Bluetooth](docs/architecture/bluetooth.md) - the BLE bearer, its formats, limits and backends
 - [Daemon and local API](docs/architecture/local-api.md) - the daemon, its endpoint and the CLI
 - [Relay](docs/architecture/relay.md) - the relay client, the server and its deployment
 - [Desktop app](docs/architecture/desktop.md) - the Tauri shell and the Svelte frontend
