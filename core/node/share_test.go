@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"image"
 	"image/png"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/lebe-dev/unison/core/blob"
+	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/history"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/policy"
@@ -77,6 +79,15 @@ func allowLargeShares(n *testNode) {
 	n.Policy().SetConfig(config)
 }
 
+// allowRelayFiles downloads files that travel over the relay without waiting
+// for the user.
+func allowRelayFiles(n *testNode) {
+	config := n.Policy().Config()
+	config.RelayFilesOnRequest = false
+	config.RelayMaxSize = 1 << 30
+	n.Policy().SetConfig(config)
+}
+
 // shareFile writes a file of the given size and returns its path.
 func shareFile(t *testing.T, name string, size int64) (string, []byte) {
 	t.Helper()
@@ -136,7 +147,7 @@ func waitIncoming(t *testing.T, n *testNode, peer model.DeviceID, state share.St
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatalf("no incoming transfer from %s in state %s within %v", peer, state, testTimeout)
+	t.Fatalf("no incoming transfer from %s in state %s within %v (transfers %+v)", peer, state, testTimeout, n.Share().Transfers())
 	return share.Transfer{}
 }
 
@@ -578,6 +589,8 @@ func TestShareRecordsReceivedImageAndFilesInHistory(t *testing.T) {
 	}
 	incomingImg := waitIncoming(t, b, a.DeviceID(), share.StateDone)
 	waitTransfer(t, a, ids[0], share.StateDone)
+	// The history entry is recorded next to the reported outcome.
+	waitHistoryKind(t, b, model.KindImage)
 
 	images, err := b.History().List(ctx, history.ListFilter{Kind: model.KindImage})
 	if err != nil {
@@ -630,4 +643,169 @@ func TestShareRecordsReceivedImageAndFilesInHistory(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	t.Fatal("shared files did not appear in history")
+}
+
+// doneTransferEvents counts the completed transfer events of one transfer.
+func doneTransferEvents(r *eventRecorder, peer model.DeviceID, id string) int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	count := 0
+	for _, event := range r.events {
+		if event.Kind == EventTransfer && event.Peer == peer && event.Transfer.ID == id &&
+			event.Transfer.State == share.StateDone {
+			count++
+		}
+	}
+	return count
+}
+
+// waitDoneTransfer waits until the receiver reported the completed outcome of
+// one transfer.
+func waitDoneTransfer(t *testing.T, r *eventRecorder, peer model.DeviceID, id string) {
+	t.Helper()
+
+	deadline := time.Now().Add(testTimeout)
+	for time.Now().Before(deadline) {
+		if doneTransferEvents(r, peer, id) >= 1 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if count := doneTransferEvents(r, peer, id); count != 1 {
+		t.Fatalf("the receiver reported %d completed outcomes for %s, want one (events %s)", count, id, r.describe())
+	}
+}
+
+// moveToBluetoothText moves a relay pair to Bluetooth with a text item.
+func moveToBluetoothText(t *testing.T, pair bluetoothPair, text string) {
+	t.Helper()
+
+	submitText(t, pair.a, text)
+	waitPath(t, pair.a, pair.b.DeviceID(), model.PathBluetooth)
+	waitPath(t, pair.b, pair.a.DeviceID(), model.PathBluetooth)
+}
+
+// moveToRelayByImage announces an image, which no bearer but the relay may
+// carry, so both devices leave Bluetooth for the relay.
+func moveToRelayByImage(t *testing.T, pair bluetoothPair) {
+	t.Helper()
+
+	pair.a.clipboard.Emit(imageSnapshot(clip.MIMEImagePNG, pngBytes(t, 24, 18)))
+	waitPath(t, pair.a, pair.b.DeviceID(), model.PathRelay)
+	waitPath(t, pair.b, pair.a.DeviceID(), model.PathRelay)
+	settle(t, pair.a, pair.b)
+}
+
+// TestShareBluetoothRefusalThenRelay offers a file while the peer is reachable
+// over Bluetooth. The offer is refused; once an image moved both devices to the
+// relay, the file travels there with a single completed transfer.
+func TestShareBluetoothRefusalThenRelay(t *testing.T) {
+	pair := startBluetoothRelayPair(t, 26200)
+	allowLargeShares(pair.b)
+	allowRelayFiles(pair.b)
+	moveToBluetoothText(t, pair, "text keeps the session on bluetooth")
+
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+	path, data := shareFile(t, "note.bin", 1<<20)
+	_, err := pair.a.Share().SendPaths(ctx, []string{path}, []model.DeviceID{pair.b.DeviceID()})
+	var refusal policy.BluetoothKindError
+	if !errors.As(err, &refusal) {
+		t.Fatalf("send over bluetooth = %v, want a Bluetooth refusal", err)
+	}
+	if refusal.Kind != model.KindFiles {
+		t.Fatalf("refused kind = %s, want files", refusal.Kind)
+	}
+	if transfers := pair.a.Share().Transfers(); len(transfers) != 0 {
+		t.Fatalf("%d transfers were offered over bluetooth", len(transfers))
+	}
+	moveToRelayByImage(t, pair)
+
+	events := recordEvents(t, pair.b)
+	ids, err := pair.a.Share().SendPaths(ctx, []string{path}, []model.DeviceID{pair.b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send over the relay: %v", err)
+	}
+	incoming := waitIncoming(t, pair.b, pair.a.DeviceID(), share.StateDone)
+	if got := readSaved(t, pair.b, filepath.Base(incoming.Paths[0])); !bytes.Equal(got, data) {
+		t.Fatalf("the saved file differs from the source (%d bytes)", len(got))
+	}
+	waitTransfer(t, pair.a, ids[0], share.StateDone)
+	waitDoneTransfer(t, events, pair.a.DeviceID(), incoming.ID)
+}
+
+// TestShareCancelAfterBluetoothFallback cancels a large transfer that runs over
+// the relay after a Bluetooth-only peer refused the file.
+func TestShareCancelAfterBluetoothFallback(t *testing.T) {
+	pair := startBluetoothRelayPair(t, 26400)
+	allowLargeShares(pair.b)
+	allowRelayFiles(pair.b)
+	moveToBluetoothText(t, pair, "text keeps the session on bluetooth")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*testTimeout)
+	defer cancel()
+	small, _ := shareFile(t, "note.bin", 1<<10)
+	if _, err := pair.a.Share().SendPaths(ctx, []string{small}, []model.DeviceID{pair.b.DeviceID()}); err == nil {
+		t.Fatal("a file was accepted over bluetooth")
+	}
+	moveToRelayByImage(t, pair)
+
+	path, _ := shareFile(t, "video.bin", 128<<20)
+	ids, err := pair.a.Share().SendPaths(ctx, []string{path}, []model.DeviceID{pair.b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	incoming := waitIncoming(t, pair.b, pair.a.DeviceID(), share.StateTransferring)
+	if err := pair.b.Share().Cancel(ctx, incoming.ID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	waitTransferWithin(t, pair.b, incoming.ID, share.StateCanceled, 4*testTimeout)
+	waitTransferWithin(t, pair.a, ids[0], share.StateCanceled, 4*testTimeout)
+	if names := downloads(t, pair.b); len(names) != 0 {
+		t.Fatalf("a canceled transfer wrote %v", names)
+	}
+}
+
+// TestSharePendingOfferSurvivesRadioCycle keeps a relay offer pending while the
+// radio of the sender cycles. The accepted offer then downloads over the relay
+// with a single completed outcome, and the radio never carries the file.
+func TestSharePendingOfferSurvivesRadioCycle(t *testing.T) {
+	pair := startBluetoothRelayPair(t, 26600)
+	allowLargeShares(pair.b)
+	moveToBluetoothText(t, pair, "text keeps the session on bluetooth")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*testTimeout)
+	defer cancel()
+	small, _ := shareFile(t, "note.bin", 1<<10)
+	if _, err := pair.a.Share().SendPaths(ctx, []string{small}, []model.DeviceID{pair.b.DeviceID()}); err == nil {
+		t.Fatal("a file was accepted over bluetooth")
+	}
+	moveToRelayByImage(t, pair)
+
+	// Files stay pending over the relay until the user accepts them.
+	path, data := shareFile(t, "archive.bin", 1<<20)
+	ids, err := pair.a.Share().SendPaths(ctx, []string{path}, []model.DeviceID{pair.b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	pending := waitIncoming(t, pair.b, pair.a.DeviceID(), share.StatePending)
+
+	// The radio goes away and comes back while the offer waits. The relay
+	// session is untouched and the offer keeps its state.
+	pair.aAdapter.SetAdapter(false)
+	pair.aAdapter.SetAdapter(true)
+	waitBluetoothRunning(t, pair.a)
+	waitPath(t, pair.a, pair.b.DeviceID(), model.PathRelay)
+	waitPath(t, pair.b, pair.a.DeviceID(), model.PathRelay)
+
+	events := recordEvents(t, pair.b)
+	if err := pair.b.Share().Accept(ctx, pending.ID); err != nil {
+		t.Fatalf("accept: %v", err)
+	}
+	done := waitTransferWithin(t, pair.b, pending.ID, share.StateDone, 10*testTimeout)
+	if got := readSaved(t, pair.b, filepath.Base(done.Paths[0])); !bytes.Equal(got, data) {
+		t.Fatalf("the resumed file differs from the source (%d bytes)", len(got))
+	}
+	waitTransferWithin(t, pair.a, ids[0], share.StateDone, 10*testTimeout)
+	waitDoneTransfer(t, events, pair.a.DeviceID(), pending.ID)
 }
