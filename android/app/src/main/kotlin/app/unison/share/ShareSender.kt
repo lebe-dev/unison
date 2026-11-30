@@ -98,6 +98,7 @@ object ShareSender {
                 .setFileName(file.name)
                 .setMimeType(file.mimeType)
                 .setSize(file.size)
+                .setScreenshot(file.screenshot)
                 .addAllDeviceIds(deviceIds)
                 .build()
         val payload = meta.toByteArray()

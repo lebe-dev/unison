@@ -50,7 +50,7 @@ vi.mock("./lib/dashboard.svelte", () => ({
     start: vi.fn(),
     stop: vi.fn(),
     limit: 12,
-    items: { images: [], files: [], text: [] },
+    items: { screenshots: [], images: [], files: [], text: [] },
     loading: [],
     error: null,
     notice: null,

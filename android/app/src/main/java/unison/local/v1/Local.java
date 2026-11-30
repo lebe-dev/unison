@@ -559,6 +559,132 @@ public final class Local {
 
   /**
    * <pre>
+   * Screenshot selection for image history queries.
+   * </pre>
+   *
+   * Protobuf enum {@code unison.local.v1.ScreenshotFilter}
+   */
+  public enum ScreenshotFilter
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <pre>
+     * Do not filter images by the screenshot flag.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_UNSPECIFIED = 0;</code>
+     */
+    SCREENSHOT_FILTER_UNSPECIFIED(0),
+    /**
+     * <pre>
+     * Return screenshots only.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_ONLY = 1;</code>
+     */
+    SCREENSHOT_FILTER_ONLY(1),
+    /**
+     * <pre>
+     * Return images that are not screenshots.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_EXCLUDE = 2;</code>
+     */
+    SCREENSHOT_FILTER_EXCLUDE(2),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <pre>
+     * Do not filter images by the screenshot flag.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_UNSPECIFIED = 0;</code>
+     */
+    public static final int SCREENSHOT_FILTER_UNSPECIFIED_VALUE = 0;
+    /**
+     * <pre>
+     * Return screenshots only.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_ONLY = 1;</code>
+     */
+    public static final int SCREENSHOT_FILTER_ONLY_VALUE = 1;
+    /**
+     * <pre>
+     * Return images that are not screenshots.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_EXCLUDE = 2;</code>
+     */
+    public static final int SCREENSHOT_FILTER_EXCLUDE_VALUE = 2;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        return com.google.protobuf.Internal.throwCannotGetNumberOfUnrecognized();
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static ScreenshotFilter valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static ScreenshotFilter forNumber(int value) {
+      switch (value) {
+        case 0: return SCREENSHOT_FILTER_UNSPECIFIED;
+        case 1: return SCREENSHOT_FILTER_ONLY;
+        case 2: return SCREENSHOT_FILTER_EXCLUDE;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<ScreenshotFilter>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        ScreenshotFilter> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<ScreenshotFilter>() {
+            @java.lang.Override
+            public ScreenshotFilter findValueByNumber(int number) {
+              return ScreenshotFilter.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier
+        internalGetVerifier() {
+      return ScreenshotFilterVerifier.INSTANCE;
+    }
+
+    private static final class ScreenshotFilterVerifier implements
+         com.google.protobuf.Internal.EnumVerifier {
+            static final com.google.protobuf.Internal.EnumVerifier
+                INSTANCE = new ScreenshotFilterVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return ScreenshotFilter.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private ScreenshotFilter(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:unison.local.v1.ScreenshotFilter)
+  }
+
+  /**
+   * <pre>
    * Kind of a daemon event.
    * </pre>
    *
@@ -7601,6 +7727,16 @@ public final class Local {
      * @return The deleted.
      */
     boolean getDeleted();
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -8083,6 +8219,44 @@ public final class Local {
     private void clearDeleted() {
 
       deleted_ = false;
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 10;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.ClipItem parseFrom(
@@ -8680,6 +8854,46 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.ClipItem)
     }
     @java.lang.Override
@@ -8706,10 +8920,11 @@ public final class Local {
               unison.local.v1.Local.Representation.class,
               "source_",
               "deleted_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0003" +
-                "\u0004\u0002\u0005\u0002\u0006\f\u0007\u001b\b\f\t\u0007";
+                "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0003" +
+                "\u0004\u0002\u0005\u0002\u0006\f\u0007\u001b\b\f\t\u0007\n\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -31400,6 +31615,25 @@ java.lang.String defaultValue) {
      * @return The limit.
      */
     int getLimit();
+
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The enum numeric value on the wire for screenshotFilter.
+     */
+    int getScreenshotFilterValue();
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The screenshotFilter.
+     */
+    unison.local.v1.Local.ScreenshotFilter getScreenshotFilter();
   }
   /**
    * Protobuf type {@code unison.local.v1.ListHistoryRequest}
@@ -31583,6 +31817,69 @@ java.lang.String defaultValue) {
     private void clearLimit() {
 
       limit_ = 0;
+    }
+
+    public static final int SCREENSHOT_FILTER_FIELD_NUMBER = 4;
+    private int screenshotFilter_;
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The enum numeric value on the wire for screenshotFilter.
+     */
+    @java.lang.Override
+    public int getScreenshotFilterValue() {
+      return screenshotFilter_;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The screenshotFilter.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.ScreenshotFilter getScreenshotFilter() {
+      unison.local.v1.Local.ScreenshotFilter result = unison.local.v1.Local.ScreenshotFilter.forNumber(screenshotFilter_);
+      return result == null ? unison.local.v1.Local.ScreenshotFilter.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @param value The enum numeric value on the wire for screenshotFilter to set.
+     */
+    private void setScreenshotFilterValue(int value) {
+        screenshotFilter_ = value;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @param value The screenshotFilter to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setScreenshotFilter(unison.local.v1.Local.ScreenshotFilter value) {
+      screenshotFilter_ = value.getNumber();
+
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     */
+    private void clearScreenshotFilter() {
+
+      screenshotFilter_ = 0;
     }
 
     public static unison.local.v1.Local.ListHistoryRequest parseFrom(
@@ -31863,6 +32160,73 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return The enum numeric value on the wire for screenshotFilter.
+       */
+      @java.lang.Override
+      public int getScreenshotFilterValue() {
+        return instance.getScreenshotFilterValue();
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @param value The screenshotFilter to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshotFilterValue(int value) {
+        copyOnWrite();
+        instance.setScreenshotFilterValue(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return The screenshotFilter.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.ScreenshotFilter getScreenshotFilter() {
+        return instance.getScreenshotFilter();
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @param value The enum numeric value on the wire for screenshotFilter to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshotFilter(unison.local.v1.Local.ScreenshotFilter value) {
+        copyOnWrite();
+        instance.setScreenshotFilter(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshotFilter() {
+        copyOnWrite();
+        instance.clearScreenshotFilter();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.ListHistoryRequest)
     }
     @java.lang.Override
@@ -31882,10 +32246,11 @@ java.lang.String defaultValue) {
               "kind_",
               "deviceId_",
               "limit_",
+              "screenshotFilter_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-                "\u0003\u000b";
+                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u000b\u0004\f";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -37000,6 +37365,16 @@ java.lang.String defaultValue) {
      */
     com.google.protobuf.ByteString
         getMimeTypeBytes();
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -37253,6 +37628,44 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       mimeType_ = value.toStringUtf8();
 
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 6;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.TransferFile parseFrom(
@@ -37603,6 +38016,46 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.TransferFile)
     }
     @java.lang.Override
@@ -37624,10 +38077,11 @@ java.lang.String defaultValue) {
               "blake3_",
               "mtimeUnixMs_",
               "mimeType_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
-                "\u0003\u0208\u0004\u0002\u0005\u0208";
+                "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
+                "\u0003\u0208\u0004\u0002\u0005\u0208\u0006\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -39481,6 +39935,16 @@ java.lang.String defaultValue) {
      */
     com.google.protobuf.ByteString
         getDeviceIdsBytes(int index);
+
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * Protobuf type {@code unison.local.v1.SendFilesRequest}
@@ -39750,6 +40214,44 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       ensureDeviceIdsIsMutable();
       deviceIds_.add(value.toStringUtf8());
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 3;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.SendFilesRequest parseFrom(
@@ -40105,6 +40607,46 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.SendFilesRequest)
     }
     @java.lang.Override
@@ -40123,10 +40665,11 @@ java.lang.String defaultValue) {
             java.lang.Object[] objects = new java.lang.Object[] {
               "paths_",
               "deviceIds_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u021a\u0002\u021a" +
-                "";
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0002\u0000\u0001\u021a\u0002\u021a" +
+                "\u0003\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

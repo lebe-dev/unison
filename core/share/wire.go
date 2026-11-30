@@ -53,6 +53,7 @@ func offerMessage(transfer Transfer) *wirev1.ControlMessage {
 			Blake3:      file.Hash[:],
 			MtimeUnixMs: unixMilli(file.MTime),
 			MimeType:    file.MIME,
+			Screenshot:  file.Screenshot,
 		})
 	}
 	return &wirev1.ControlMessage{Body: &wirev1.ControlMessage_ShareOffer{
@@ -111,11 +112,12 @@ func filesOf(metas []*wirev1.FileMeta) ([]File, error) {
 			return nil, fmt.Errorf("%w: zero hash", ErrInvalidFile)
 		}
 		files = append(files, File{
-			Name:  download.SafeName(meta.GetName()),
-			Size:  int64(meta.GetSize()),
-			Hash:  hash,
-			MTime: timeFromUnixMilli(meta.GetMtimeUnixMs()),
-			MIME:  meta.GetMimeType(),
+			Name:       download.SafeName(meta.GetName()),
+			Size:       int64(meta.GetSize()),
+			Hash:       hash,
+			MTime:      timeFromUnixMilli(meta.GetMtimeUnixMs()),
+			MIME:       meta.GetMimeType(),
+			Screenshot: meta.GetScreenshot(),
 		})
 	}
 	return files, nil
@@ -156,6 +158,8 @@ func checkFile(file File) error {
 		return fmt.Errorf("%w: zero hash", ErrInvalidFile)
 	case file.Size < 0:
 		return fmt.Errorf("%w: size %d", ErrInvalidFile, file.Size)
+	case file.Screenshot && !strings.HasPrefix(file.MIME, "image/"):
+		return fmt.Errorf("%w: screenshot is not an image", ErrInvalidFile)
 	}
 	return nil
 }

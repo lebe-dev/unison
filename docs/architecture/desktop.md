@@ -62,9 +62,10 @@ General.
 ### Dashboard
 
 `Dashboard.svelte` is the first section of the sidebar and the screen the window opens on. It shows
-the newest items of the history in three tabs: images as a grid of thumbnails, files as a list with
-names and sizes, and text as snippets. The thumbnails come from the daemon, so the page decodes no
-image itself. The number of items per tab is a local preference (`unison.dashboard.limit` in
+the newest items of the history in four tabs: screenshots first, other images as a grid of
+thumbnails, files as a list with names and sizes, and text as snippets. The screenshot filter is
+part of the local API request, so screenshot entries do not also appear in Images. The thumbnails
+come from the daemon, so the page decodes no image itself. The number of items per tab is a local preference (`unison.dashboard.limit` in
 `localStorage`); Settings > General offers 6, 12, 24 and 48, and 12 is the default. A click opens a
 preview with the full image, the text content, or the files. On macOS, Windows and Linux an image or
 a file item can be dragged out of the window; text items cannot.

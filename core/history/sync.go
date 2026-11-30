@@ -258,7 +258,7 @@ func (s *Store) entriesAfter(ctx context.Context, origin model.DeviceID, seq uin
 		return nil, nil
 	}
 	const query = `
-		SELECT origin, seq, id, created_at, expires_at, kind, source, deleted, payload
+		SELECT origin, seq, id, created_at, expires_at, kind, source, screenshot, deleted, payload
 		FROM history_items
 		WHERE origin = ? AND seq > ?
 		ORDER BY seq

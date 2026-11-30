@@ -223,7 +223,10 @@ func (p *Pipeline) imageContent(ctx context.Context, item model.ClipItem) (ports
 	if err != nil {
 		return ports.Content{}, fmt.Errorf("%w: %w", ErrUnsupportedContent, err)
 	}
-	return ports.Content{Representations: []ports.Representation{{MIME: MIMEImagePNG, Data: data}}}, nil
+	return ports.Content{
+		Representations: []ports.Representation{{MIME: MIMEImagePNG, Data: data}},
+		Screenshot:      item.Screenshot,
+	}, nil
 }
 
 // Thumbnail returns a scaled down copy of the image of an item. Only a payload
@@ -372,6 +375,8 @@ func validateItem(item model.ClipItem) error {
 		return fmt.Errorf("%w: sequence is zero", ErrUnsupportedContent)
 	case item.Kind < model.KindText || item.Kind > model.KindFiles:
 		return fmt.Errorf("%w: kind %d", ErrUnsupportedContent, item.Kind)
+	case item.Screenshot && item.Kind != model.KindImage:
+		return fmt.Errorf("%w: screenshot is not an image", ErrUnsupportedContent)
 	case len(item.Representations) > maxRepresentations:
 		return fmt.Errorf("%w: %d representations", ErrUnsupportedContent, len(item.Representations))
 	}

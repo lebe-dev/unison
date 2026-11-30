@@ -75,6 +75,8 @@ type ClipItem struct {
 	Representations []Representation
 	// Source is where the item was captured.
 	Source Source
+	// Screenshot marks an image identified as a screenshot by its origin device.
+	Screenshot bool
 	// Deleted marks a tombstone of a manual deletion.
 	Deleted bool
 }

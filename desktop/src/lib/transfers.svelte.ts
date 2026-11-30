@@ -124,13 +124,13 @@ class TransferStore {
 
   /** send offers files to the given devices and reports whether the daemon
    * took the offer. */
-  async send(paths: string[], deviceIds: string[]): Promise<boolean> {
+  async send(paths: string[], deviceIds: string[], screenshot = false): Promise<boolean> {
     if (paths.length === 0) {
       return false;
     }
     this.notice = null;
     try {
-      const response = await client.sendFiles({ paths, deviceIds });
+      const response = await client.sendFiles({ paths, deviceIds, screenshot });
       for (const transfer of response.transfers) {
         this.#upsert(transfer);
       }

@@ -589,6 +589,9 @@ func TestShareRecordsReceivedImageAndFilesInHistory(t *testing.T) {
 	if !images[0].Complete || images[0].Source != model.SourceShare {
 		t.Fatalf("image item complete=%v source=%s, want complete share", images[0].Complete, images[0].Source)
 	}
+	if !images[0].Screenshot {
+		t.Fatal("received screenshot was not marked in history")
+	}
 	if images[0].Representations[0].FileName != "screenshot.png" || images[0].Representations[0].Hash != incomingImg.Files[0].Hash {
 		t.Fatalf("unexpected image representation: %+v", images[0].Representations[0])
 	}

@@ -10,6 +10,7 @@ import {
   HistoryItemSchema,
   Kind,
   ListHistoryResponseSchema,
+  ScreenshotFilter,
 } from "./api/gen/unison/local/v1/local_pb";
 
 const mocks = vi.hoisted(() => {
@@ -54,7 +55,7 @@ beforeEach(() => {
   dashboard.stop();
   localStorage.clear();
   dashboard.limit = DEFAULT_DASHBOARD_LIMIT;
-  dashboard.items = { images: [], files: [], text: [] };
+  dashboard.items = { screenshots: [], images: [], files: [], text: [] };
   dashboard.loading = [];
   dashboard.downloading = [];
   dashboard.error = null;
@@ -97,7 +98,11 @@ describe("dashboard lists", () => {
     await dashboard.load("images");
 
     expect(mocks.listHistory).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: Kind.IMAGE, limit: 6 }),
+      expect.objectContaining({
+        kind: Kind.IMAGE,
+        screenshotFilter: ScreenshotFilter.EXCLUDE,
+        limit: 6,
+      }),
     );
     expect(dashboard.items.images).toHaveLength(1);
     expect(dashboard.error).toBeNull();
@@ -106,9 +111,14 @@ describe("dashboard lists", () => {
   it("asks for every kind of the tabs", async () => {
     await dashboard.loadAll();
 
-    for (const kind of [Kind.IMAGE, Kind.FILES, Kind.TEXT]) {
-      expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind }));
-    }
+    expect(mocks.listHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: Kind.IMAGE, screenshotFilter: ScreenshotFilter.ONLY }),
+    );
+    expect(mocks.listHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: Kind.IMAGE, screenshotFilter: ScreenshotFilter.EXCLUDE }),
+    );
+    expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind: Kind.FILES }));
+    expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind: Kind.TEXT }));
   });
 
   it("keeps only the configured number of items", async () => {
@@ -135,15 +145,15 @@ describe("dashboard lists", () => {
   it("reloads the tabs after an event of the daemon", async () => {
     dashboard.start();
     await dashboard.loadAll();
-    expect(mocks.listHistory).toHaveBeenCalledTimes(3);
+    expect(mocks.listHistory).toHaveBeenCalledTimes(4);
 
     mocks.handlers.at(-1)?.(create(EventSchema, { kind: EventKind.CLIPBOARD }));
 
-    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(8));
 
     mocks.handlers.at(-1)?.(create(EventSchema, { kind: EventKind.HISTORY }));
 
-    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(9));
+    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(12));
     dashboard.stop();
   });
 });

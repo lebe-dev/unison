@@ -3,6 +3,7 @@ package app.unison.share
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.util.Log
 import androidx.core.content.IntentCompat
@@ -28,6 +29,7 @@ data class SharedFile(
     val name: String,
     val size: Long,
     val mimeType: String,
+    val screenshot: Boolean = false,
 )
 
 /** True when the content can go to Friends devices. */
@@ -149,6 +151,7 @@ object ShareIntents {
                 name = name.ifBlank { nameOf(uri) },
                 size = size.coerceAtLeast(0),
                 mimeType = mime,
+                screenshot = screenshotOf(uri, name.ifBlank { nameOf(uri) }, mime, resolver),
             )
         } catch (e: Exception) {
             Log.w(TAG, "cannot read a shared file: ${e.message}")
@@ -158,7 +161,52 @@ object ShareIntents {
     /** Last path segment of a stream as a file name. */
     private fun nameOf(uri: Uri): String = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: DEFAULT_NAME
 
+    /** True when the provider metadata or common file naming identifies a screenshot. */
+    private fun screenshotOf(
+        uri: Uri,
+        name: String,
+        mimeType: String,
+        resolver: ContentResolver,
+    ): Boolean {
+        if (!mimeType.startsWith(IMAGE_MIME_PREFIX)) {
+            return false
+        }
+        val locations = mutableListOf(uri.toString(), name)
+        try {
+            resolver.query(uri, SCREENSHOT_COLUMNS, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) {
+                    locations += cursor.getString(0)
+                }
+            }
+        } catch (_: Exception) {
+            // Document providers do not have to expose MediaStore columns.
+        }
+        return locations.any(::looksLikeScreenshot)
+    }
+
+    internal fun looksLikeScreenshot(value: String): Boolean {
+        val normalized = value.lowercase().replace('\\', '/')
+        if (normalized.split('/').any { it == "screenshots" || it == "screenshot" }) {
+            return true
+        }
+        val name = normalized.substringAfterLast('/')
+        return SCREENSHOT_PREFIXES.any(name::startsWith)
+    }
+
     private const val ANY_MIME = "*/*"
+    private const val IMAGE_MIME_PREFIX = "image/"
     private const val DEFAULT_NAME = "file"
     private val COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
+    private val SCREENSHOT_COLUMNS = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
+    private val SCREENSHOT_PREFIXES =
+        listOf(
+            "screenshot",
+            "screen shot",
+            "screen-shot",
+            "screen_capture",
+            "screen capture",
+            "screencap",
+            "скриншот",
+            "снимок экрана",
+        )
 }

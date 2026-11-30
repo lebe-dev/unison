@@ -46,6 +46,41 @@ func TestFilesOfSanitizesNames(t *testing.T) {
 	}
 }
 
+func TestScreenshotMetadataRoundTrip(t *testing.T) {
+	hash := make([]byte, 32)
+	hash[0] = 1
+
+	files, err := filesOf([]*wirev1.FileMeta{{
+		Name:       "capture.png",
+		Blake3:     hash,
+		MimeType:   "image/png",
+		Screenshot: true,
+	}})
+	if err != nil {
+		t.Fatalf("read offer: %v", err)
+	}
+	if !files[0].Screenshot {
+		t.Fatal("screenshot flag was lost")
+	}
+
+	message := offerMessage(Transfer{ID: "transfer", Files: files})
+	if !message.GetShareOffer().GetFiles()[0].GetScreenshot() {
+		t.Fatal("offer omitted the screenshot flag")
+	}
+}
+
+func TestCheckFileRejectsScreenshotMetadataForNonImage(t *testing.T) {
+	file := File{
+		Name:       "notes.txt",
+		Hash:       [32]byte{1},
+		MIME:       "text/plain",
+		Screenshot: true,
+	}
+	if err := checkFile(file); !errors.Is(err, ErrInvalidFile) {
+		t.Fatalf("error is %v, want %v", err, ErrInvalidFile)
+	}
+}
+
 func TestFilesOfLimit(t *testing.T) {
 	hash := make([]byte, 32)
 	hash[0] = 1

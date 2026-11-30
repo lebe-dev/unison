@@ -31,6 +31,14 @@ func (s *Service) ListHistory(ctx context.Context, req *connect.Request[localv1.
 		Kind:  kindFromProto(req.Msg.GetKind()),
 		Limit: int(req.Msg.GetLimit()),
 	}
+	switch req.Msg.GetScreenshotFilter() {
+	case localv1.ScreenshotFilter_SCREENSHOT_FILTER_ONLY:
+		value := true
+		filter.Screenshot = &value
+	case localv1.ScreenshotFilter_SCREENSHOT_FILTER_EXCLUDE:
+		value := false
+		filter.Screenshot = &value
+	}
 	if device := req.Msg.GetDeviceId(); device != "" {
 		id, err := model.ParseDeviceID(device)
 		if err != nil {

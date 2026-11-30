@@ -193,6 +193,7 @@ func ClipItemToProto(item model.ClipItem) *wirev1.ClipItem {
 		Representations: reps,
 		Source:          SourceToProto(item.Source),
 		Deleted:         item.Deleted,
+		Screenshot:      item.Screenshot,
 	}
 }
 
@@ -217,6 +218,7 @@ func ClipItemFromProto(item *wirev1.ClipItem) (model.ClipItem, error) {
 	out.Kind = KindFromProto(item.GetKind())
 	out.Source = SourceFromProto(item.GetSource())
 	out.Deleted = item.GetDeleted()
+	out.Screenshot = item.GetScreenshot()
 	// The entries are converted one by one: a peer may send many entries that
 	// fail conversion, and the slice must grow only with the ones kept.
 	for i, r := range item.GetRepresentations() {

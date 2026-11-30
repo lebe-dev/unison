@@ -319,13 +319,14 @@ func (c *Clipboard) snapshot() (ports.Snapshot, bool) {
 
 // rawSnapshot is the clipboard data copied by one read.
 type rawSnapshot struct {
-	ownedByUs bool
-	sensitive bool
-	text      []byte
-	html      []byte
-	image     []byte
-	bitmap    bool
-	files     []byte
+	ownedByUs  bool
+	sensitive  bool
+	text       []byte
+	html       []byte
+	image      []byte
+	bitmap     bool
+	screenshot bool
+	files      []byte
 }
 
 // readSnapshot copies the data of the open clipboard.
@@ -340,6 +341,8 @@ func readSnapshot() rawSnapshot {
 	raw.text, _ = clipboardData(cfUnicodeText)
 	raw.html, _ = clipboardData(ids.html)
 	raw.image, raw.bitmap = imageData(present, ids)
+	raw.screenshot = hasFormat(present, ids.png) &&
+		(hasFormat(present, cfDIB) || hasFormat(present, cfDIBV5))
 	raw.files, _ = clipboardData(cfHDrop)
 	return raw
 }
@@ -367,7 +370,10 @@ func (r rawSnapshot) content() (ports.Snapshot, bool) {
 		return ports.Snapshot{}, false
 	}
 	return ports.Snapshot{
-		Content:   ports.Content{Representations: representations},
+		Content: ports.Content{
+			Representations: representations,
+			Screenshot:      r.screenshot && len(r.image) > 0,
+		},
 		OwnedByUs: r.ownedByUs,
 	}, true
 }

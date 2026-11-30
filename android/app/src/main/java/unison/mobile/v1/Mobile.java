@@ -1735,6 +1735,16 @@ public final class Mobile {
      */
     com.google.protobuf.ByteString
         getItemIdBytes();
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host or core.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -2104,6 +2114,44 @@ public final class Mobile {
       checkByteStringIsUtf8(value);
       itemId_ = value.toStringUtf8();
 
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 6;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host or core.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host or core.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host or core.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.mobile.v1.Mobile.ClipPayload parseFrom(
@@ -2577,6 +2625,46 @@ public final class Mobile {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host or core.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host or core.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host or core.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.mobile.v1.ClipPayload)
     }
     @java.lang.Override
@@ -2599,10 +2687,11 @@ public final class Mobile {
               "parts_",
               unison.mobile.v1.Mobile.ClipPart.class,
               "itemId_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\n" +
-                "\u0003\u0208\u0004\u001b\u0005\u0208";
+                "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0001\u0000\u0001\u0208\u0002\n" +
+                "\u0003\u0208\u0004\u001b\u0005\u0208\u0006\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -4849,6 +4938,16 @@ public final class Mobile {
      */
     com.google.protobuf.ByteString
         getDeviceIdsBytes(int index);
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host.
+     * </pre>
+     *
+     * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -5135,6 +5234,44 @@ public final class Mobile {
       checkByteStringIsUtf8(value);
       ensureDeviceIdsIsMutable();
       deviceIds_.add(value.toStringUtf8());
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 5;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host.
+     * </pre>
+     *
+     * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host.
+     * </pre>
+     *
+     * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the Android host.
+     * </pre>
+     *
+     * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.mobile.v1.Mobile.FilePayload parseFrom(
@@ -5513,6 +5650,46 @@ public final class Mobile {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host.
+       * </pre>
+       *
+       * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host.
+       * </pre>
+       *
+       * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the Android host.
+       * </pre>
+       *
+       * <code>bool screenshot = 5 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.mobile.v1.FilePayload)
     }
     @java.lang.Override
@@ -5533,10 +5710,11 @@ public final class Mobile {
               "fileName_",
               "size_",
               "deviceIds_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
-                "\u0003\u0002\u0004\u021a";
+                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0001\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\u0002\u0004\u021a\u0005\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

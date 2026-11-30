@@ -106,6 +106,7 @@ interface CoreApi {
         kind: Local.Kind = Local.Kind.KIND_UNSPECIFIED,
         deviceId: String = "",
         limit: Int = 0,
+        screenshotFilter: Local.ScreenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
     ): Local.ListHistoryResponse
 
     /** Scaled down pixels of an image entry, decoded by the core. */
@@ -136,6 +137,7 @@ interface CoreApi {
     suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean = false,
     ): Local.SendFilesResponse
 
     /** Every file transfer of this device, newest first. */
@@ -334,9 +336,10 @@ class RunningCore(
         kind: Local.Kind,
         deviceId: String,
         limit: Int,
+        screenshotFilter: Local.ScreenshotFilter,
     ): Local.ListHistoryResponse {
         ensureRunning()
-        return client.listHistory(kind, deviceId, limit)
+        return client.listHistory(kind, deviceId, limit, screenshotFilter)
     }
 
     override suspend fun historyThumbnail(
@@ -378,9 +381,10 @@ class RunningCore(
     override suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean,
     ): Local.SendFilesResponse {
         ensureRunning()
-        return client.sendFiles(paths, deviceIds)
+        return client.sendFiles(paths, deviceIds, screenshot)
     }
 
     override suspend fun listTransfers(): Local.ListTransfersResponse {

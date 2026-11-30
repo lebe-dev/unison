@@ -339,6 +339,8 @@ func validate(item model.ClipItem) error {
 		return fmt.Errorf("%w: created time is zero", ErrInvalidItem)
 	case item.ExpiresAt.IsZero() || !item.ExpiresAt.After(item.CreatedAt):
 		return fmt.Errorf("%w: expiry is not after the creation time", ErrInvalidItem)
+	case item.Screenshot && item.Kind != model.KindImage:
+		return fmt.Errorf("%w: screenshot is not an image", ErrInvalidItem)
 	case len(item.Representations) > MaxRepresentations:
 		return fmt.Errorf("%w: %d representations, limit %d", ErrInvalidItem, len(item.Representations), MaxRepresentations)
 	}
@@ -408,8 +410,10 @@ func rowKey(origin model.DeviceID, seq uint64) string {
 // insertItem writes one entry and reports whether it is new.
 func insertItem(ctx context.Context, tx *sql.Tx, item model.ClipItem, payload []byte) (bool, error) {
 	const query = `
-		INSERT INTO history_items (origin, seq, id, created_at, expires_at, kind, source, deleted, payload)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO history_items (
+			origin, seq, id, created_at, expires_at, kind, source, screenshot, deleted, payload
+		)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (origin, seq) DO NOTHING`
 
 	result, err := tx.ExecContext(ctx, query,
@@ -420,6 +424,7 @@ func insertItem(ctx context.Context, tx *sql.Tx, item model.ClipItem, payload []
 		item.ExpiresAt.UnixMilli(),
 		int64(item.Kind),
 		int64(item.Source),
+		boolInt(item.Screenshot),
 		boolInt(item.Deleted),
 		payload,
 	)

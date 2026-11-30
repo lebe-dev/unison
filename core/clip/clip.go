@@ -400,7 +400,7 @@ func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.Cli
 	if err != nil {
 		return model.ClipItem{}, false, err
 	}
-	item, err := p.newItem(ctx, kind, reps)
+	item, err := p.newItem(ctx, kind, reps, content.Screenshot && kind == model.KindImage)
 	if err != nil {
 		return model.ClipItem{}, false, err
 	}
@@ -417,7 +417,12 @@ func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.Cli
 }
 
 // newItem builds an item with the next sequence number of this device.
-func (p *Pipeline) newItem(ctx context.Context, kind model.Kind, reps []model.Representation) (model.ClipItem, error) {
+func (p *Pipeline) newItem(
+	ctx context.Context,
+	kind model.Kind,
+	reps []model.Representation,
+	screenshot bool,
+) (model.ClipItem, error) {
 	seq, err := p.nextSeq(ctx)
 	if err != nil {
 		return model.ClipItem{}, err
@@ -436,6 +441,7 @@ func (p *Pipeline) newItem(ctx context.Context, kind model.Kind, reps []model.Re
 		Kind:            kind,
 		Representations: reps,
 		Source:          model.SourceClipboard,
+		Screenshot:      screenshot,
 	}, nil
 }
 

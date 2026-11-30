@@ -142,6 +142,10 @@ The capability matrix lives in `core/trust`. A role decides each action:
 A message that the matrix denies is dropped and counted as a violation. Three violations end the
 session. Clip announcements are also rate limited to 5 per second with a burst of 10.
 
+Image `ClipItem` announcements and image `FileMeta` offers carry a `screenshot` flag. It is metadata
+only: the sender does not alter the image bytes. A receiver preserves the flag in history and in
+later transfers, and rejects the flag on non-image clipboard items.
+
 ### Streams
 
 Request streams are bidirectional and carry one request with its answer; transfer streams are

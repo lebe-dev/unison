@@ -84,6 +84,10 @@ device is dropped without being recorded.
 Images are sent as PNG; a screenshot keeps its original format as a second flavour when it is small
 enough. Images above 56 megapixels, 8192 pixels on a side or 64 MiB are skipped.
 
+When the sending platform identifies an image as a screenshot, it sends that fact as metadata. The
+image file and clipboard payload are not modified. The apps show these items in the first
+`Screenshots` tab and exclude them from `Images`.
+
 A file is announced as its name, size and hash. Copying files in Finder puts them into the
 clipboard of the Mac as file references, which is how they travel. A received file lands in the
 downloads folder:
@@ -157,7 +161,7 @@ you ask for it, which needs the device that has it to be online.
 Ways to work with the history:
 
 - the History screen of the apps, with filters by type and by device, copy, download and delete;
-- the Dashboard of the desktop app, which shows the newest items of every kind in three tabs and
+- the Dashboard of the desktop app, which shows the newest items of every kind in four tabs and
   opens a preview of an item;
 - clearing the whole history from the History screen of the macOS and Android apps, after a
   confirmation; the items are removed on the other Personal devices as well;
@@ -169,9 +173,10 @@ to the others again.
 
 ## Dashboard
 
-The Dashboard is the first screen of the desktop app. It shows the newest images, files and text as
-three tabs. The number of items per tab is set in Settings and is 12 by default. A click opens the
-item: the image in full size, the text with a copy button, or the files with copy and download.
+The Dashboard is the first screen of the desktop app. It shows the newest screenshots, other
+images, files and text as four tabs, with screenshots first. The number of items per tab is set in
+Settings and is 12 by default. A click opens the item: the image in full size, the text with a copy
+button, or the files with copy and download.
 
 In the desktop app an image or a file can be dragged out of the window into another app: a file
 manager saves the copies, a chat app attaches them, and a terminal inserts the path of a copy.

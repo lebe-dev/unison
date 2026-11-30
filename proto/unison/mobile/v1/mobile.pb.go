@@ -269,7 +269,9 @@ type ClipPayload struct {
 	Parts []*ClipPart `protobuf:"bytes,4,rep,name=parts,proto3" json:"parts,omitempty"`
 	// ID of the clip item being written, the same as ClipItem.id of the local
 	// API. Empty when the content is not a recorded item.
-	ItemId        string `protobuf:"bytes,5,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	ItemId string `protobuf:"bytes,5,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	// The image was identified as a screenshot by the Android host or core.
+	Screenshot    bool `protobuf:"varint,6,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -337,6 +339,13 @@ func (x *ClipPayload) GetItemId() string {
 		return x.ItemId
 	}
 	return ""
+}
+
+func (x *ClipPayload) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
 }
 
 // Network conditions reported by the host.
@@ -616,7 +625,9 @@ type FilePayload struct {
 	Size int64 `protobuf:"varint,3,opt,name=size,proto3" json:"size,omitempty"`
 	// Receivers, device IDs in lowercase hex. Every online paired device is used
 	// when empty.
-	DeviceIds     []string `protobuf:"bytes,4,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
+	DeviceIds []string `protobuf:"bytes,4,rep,name=device_ids,json=deviceIds,proto3" json:"device_ids,omitempty"`
+	// The image was identified as a screenshot by the Android host.
+	Screenshot    bool `protobuf:"varint,5,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -677,6 +688,13 @@ func (x *FilePayload) GetDeviceIds() []string {
 		return x.DeviceIds
 	}
 	return nil
+}
+
+func (x *FilePayload) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
 }
 
 // A service instance to announce or withdraw on the local network.
@@ -819,13 +837,16 @@ const file_unison_mobile_v1_mobile_proto_rawDesc = "" +
 	"\bClipPart\x12\x1b\n" +
 	"\tmime_type\x18\x01 \x01(\tR\bmimeType\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x1b\n" +
-	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\xa6\x01\n" +
+	"\tfile_name\x18\x03 \x01(\tR\bfileName\"\xc6\x01\n" +
 	"\vClipPayload\x12\x1b\n" +
 	"\tmime_type\x18\x01 \x01(\tR\bmimeType\x12\x12\n" +
 	"\x04data\x18\x02 \x01(\fR\x04data\x12\x1b\n" +
 	"\tfile_name\x18\x03 \x01(\tR\bfileName\x120\n" +
 	"\x05parts\x18\x04 \x03(\v2\x1a.unison.mobile.v1.ClipPartR\x05parts\x12\x17\n" +
-	"\aitem_id\x18\x05 \x01(\tR\x06itemId\"\x8b\x01\n" +
+	"\aitem_id\x18\x05 \x01(\tR\x06itemId\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x06 \x01(\bR\n" +
+	"screenshot\"\x8b\x01\n" +
 	"\fNetworkState\x12\x16\n" +
 	"\x06online\x18\x01 \x01(\bR\x06online\x12\x18\n" +
 	"\ametered\x18\x02 \x01(\bR\ametered\x12\x18\n" +
@@ -845,13 +866,16 @@ const file_unison_mobile_v1_mobile_proto_rawDesc = "" +
 	"\fCallResponse\x12\x18\n" +
 	"\apayload\x18\x01 \x01(\fR\apayload\x12\x12\n" +
 	"\x04code\x18\x02 \x01(\x05R\x04code\x12\x18\n" +
-	"\amessage\x18\x03 \x01(\tR\amessage\"z\n" +
+	"\amessage\x18\x03 \x01(\tR\amessage\"\x9a\x01\n" +
 	"\vFilePayload\x12\x1b\n" +
 	"\tmime_type\x18\x01 \x01(\tR\bmimeType\x12\x1b\n" +
 	"\tfile_name\x18\x02 \x01(\tR\bfileName\x12\x12\n" +
 	"\x04size\x18\x03 \x01(\x03R\x04size\x12\x1d\n" +
 	"\n" +
-	"device_ids\x18\x04 \x03(\tR\tdeviceIds\"\xe7\x01\n" +
+	"device_ids\x18\x04 \x03(\tR\tdeviceIds\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x05 \x01(\bR\n" +
+	"screenshot\"\xe7\x01\n" +
 	"\fAnnouncement\x12\x18\n" +
 	"\aservice\x18\x01 \x01(\tR\aservice\x12\x1a\n" +
 	"\bwithdraw\x18\x02 \x01(\bR\bwithdraw\x12\x1a\n" +

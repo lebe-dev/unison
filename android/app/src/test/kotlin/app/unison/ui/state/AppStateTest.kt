@@ -38,6 +38,7 @@ class AppStateTest {
         var historyFailure: Exception? = null
         val historyCalls = mutableListOf<Pair<Local.Kind, String>>()
         val historyLimits = mutableListOf<Int>()
+        val historyScreenshotFilters = mutableListOf<Local.ScreenshotFilter>()
         val copied = mutableListOf<String>()
         val deleted = mutableListOf<String>()
         val applied = mutableListOf<String>()
@@ -86,13 +87,22 @@ class AppStateTest {
             kind: Local.Kind,
             deviceId: String,
             limit: Int,
+            screenshotFilter: Local.ScreenshotFilter,
         ): Local.ListHistoryResponse {
             historyCalls += kind to deviceId
             historyLimits += limit
+            historyScreenshotFilters += screenshotFilter
             historyFailure?.let { throw it }
             val selected =
                 history.filter { item ->
-                    kind == Local.Kind.KIND_UNSPECIFIED || item.item.kind == kind
+                    val kindMatches = kind == Local.Kind.KIND_UNSPECIFIED || item.item.kind == kind
+                    val screenshotMatches =
+                        when (screenshotFilter) {
+                            Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY -> item.item.screenshot
+                            Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE -> !item.item.screenshot
+                            else -> true
+                        }
+                    kindMatches && screenshotMatches
                 }
             return Local.ListHistoryResponse
                 .newBuilder()
@@ -265,6 +275,7 @@ class AppStateTest {
         override suspend fun sendFiles(
             paths: List<String>,
             deviceIds: List<String>,
+            screenshot: Boolean,
         ): Local.SendFilesResponse {
             sentFiles += paths to deviceIds
             return Local.SendFilesResponse.getDefaultInstance()
@@ -979,6 +990,7 @@ class AppStateTest {
             val core = FakeCore()
             core.history =
                 listOf(
+                    entry("shot1", Local.Kind.KIND_IMAGE, screenshot = true),
                     entry("img1", Local.Kind.KIND_IMAGE),
                     entry("img2", Local.Kind.KIND_IMAGE),
                     entry("file1", Local.Kind.KIND_FILES),
@@ -992,15 +1004,26 @@ class AppStateTest {
             assertEquals(
                 listOf(
                     Local.Kind.KIND_IMAGE to "",
+                    Local.Kind.KIND_IMAGE to "",
                     Local.Kind.KIND_FILES to "",
                     Local.Kind.KIND_TEXT to "",
                 ),
                 core.historyCalls,
             )
-            assertEquals(listOf(24, 24, 24), core.historyLimits)
+            assertEquals(listOf(24, 24, 24, 24), core.historyLimits)
+            assertEquals(
+                listOf(
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
+                ),
+                core.historyScreenshotFilters,
+            )
             val dashboard = state.dashboard.value
             assertTrue(dashboard.loaded)
             assertNull(dashboard.failure)
+            assertEquals(listOf("shot1"), dashboard.screenshots.map { it.item.id })
             assertEquals(listOf("img1", "img2"), dashboard.images.map { it.item.id })
             assertEquals(listOf("file1"), dashboard.files.map { it.item.id })
             assertEquals(listOf("txt1"), dashboard.text.map { it.item.id })
@@ -2230,7 +2253,7 @@ class AppStateTest {
         const val DISCOVERY_MS = 900_000L
 
         /** Number of tabs the dashboard loads at once. */
-        const val DASHBOARD_TABS = 3
+        const val DASHBOARD_TABS = 4
 
         fun sampleStatus(): Local.GetStatusResponse =
             Local.GetStatusResponse
@@ -2249,6 +2272,7 @@ class AppStateTest {
         fun entry(
             id: String,
             kind: Local.Kind,
+            screenshot: Boolean = false,
         ): Local.HistoryItem =
             Local.HistoryItem
                 .newBuilder()
@@ -2257,6 +2281,7 @@ class AppStateTest {
                         .newBuilder()
                         .setId(id)
                         .setKind(kind)
+                        .setScreenshot(screenshot)
                         .build(),
                 ).setComplete(true)
                 .build()

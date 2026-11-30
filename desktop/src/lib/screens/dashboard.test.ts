@@ -10,6 +10,7 @@ import {
   HistoryItemSchema,
   Kind,
   ListHistoryResponseSchema,
+  ScreenshotFilter,
 } from "../api/gen/unison/local/v1/local_pb";
 
 const mocks = vi.hoisted(() => {
@@ -84,7 +85,7 @@ beforeEach(() => {
   mocks.deleteHistoryItem.mockResolvedValue(create(DeleteHistoryItemResponseSchema, {}));
   dashboard.stop();
   dashboard.limit = DEFAULT_DASHBOARD_LIMIT;
-  dashboard.items = { images: [], files: [], text: [] };
+  dashboard.items = { screenshots: [], images: [], files: [], text: [] };
   dashboard.loading = [];
   dashboard.error = null;
   dashboard.notice = null;
@@ -93,20 +94,27 @@ beforeEach(() => {
   updater.dialogOpen = false;
   mocks.getSettings.mockResolvedValue(create(GetSettingsResponseSchema, {}));
   mocks.copyHistoryItem.mockResolvedValue(create(CopyHistoryItemResponseSchema, {}));
-  mocks.listHistory.mockImplementation((request: { kind: Kind }) => {
-    switch (request.kind) {
-      case Kind.IMAGE:
-        return Promise.resolve(
-          create(ListHistoryResponseSchema, { items: [imageHistory("image-1")] }),
-        );
-      case Kind.FILES:
-        return Promise.resolve(
-          create(ListHistoryResponseSchema, { items: [fileHistory("files-1")] }),
-        );
-      default:
-        return Promise.resolve(create(ListHistoryResponseSchema, {}));
-    }
-  });
+  mocks.listHistory.mockImplementation(
+    (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+      switch (request.kind) {
+        case Kind.IMAGE:
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items:
+                request.screenshotFilter === ScreenshotFilter.ONLY
+                  ? [imageHistory("image-1", true)]
+                  : [],
+            }),
+          );
+        case Kind.FILES:
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, { items: [fileHistory("files-1")] }),
+          );
+        default:
+          return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      }
+    },
+  );
 });
 
 afterEach(() => {
@@ -114,11 +122,14 @@ afterEach(() => {
 });
 
 describe("dashboard tabs", () => {
-  it("starts on the images of the newest items", async () => {
+  it("starts on the screenshots of the newest items", async () => {
     render(Dashboard);
 
     expect(await screen.findByRole("button", { name: "Image - 128 B" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Screenshots" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("false");
     expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("false");
   });
 
@@ -190,11 +201,11 @@ describe("dashboard tabs", () => {
 
   it("moves between the tabs with the arrow keys", async () => {
     render(Dashboard);
-    const images = await screen.findByRole("tab", { name: "Images" });
+    const screenshots = await screen.findByRole("tab", { name: "Screenshots" });
 
-    await fireEvent.keyDown(images, { key: "ArrowRight" });
+    await fireEvent.keyDown(screenshots, { key: "ArrowRight" });
 
-    expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("keeps the tabs empty when the kind has no items", async () => {
@@ -314,7 +325,7 @@ describe("dashboard menu", () => {
     await fireEvent.click(await screen.findByRole("menuitem", { name: "Laptop" }));
 
     expect(mocks.stageItem).toHaveBeenCalled();
-    expect(mocks.transfersSend).toHaveBeenCalledWith(["/staging/clip.png"], ["device-1"]);
+    expect(mocks.transfersSend).toHaveBeenCalledWith(["/staging/clip.png"], ["device-1"], true);
     expect(await screen.findByText("Sent to Laptop.")).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -373,12 +384,13 @@ describe("dashboard menu", () => {
 });
 
 /** imageHistory returns a complete image item. */
-function imageHistory(id: string) {
+function imageHistory(id: string, screenshot = false) {
   return create(HistoryItemSchema, {
     complete: true,
     item: create(ClipItemSchema, {
       id,
       kind: Kind.IMAGE,
+      screenshot,
       createdAtUnixMs: 1n,
       representations: [{ mimeType: "image/png", size: 128n }],
     }),
