@@ -11,6 +11,8 @@ import (
 	"github.com/lebe-dev/unison/core/mediate"
 	"github.com/lebe-dev/unison/core/node"
 	"github.com/lebe-dev/unison/core/pairing"
+	"github.com/lebe-dev/unison/core/policy"
+	"github.com/lebe-dev/unison/core/ports"
 	"github.com/lebe-dev/unison/core/share"
 	"github.com/lebe-dev/unison/core/trust"
 	"github.com/lebe-dev/unison/internal/observability"
@@ -39,11 +41,22 @@ func errorOf(err error) *connect.Error {
 
 // codeOf maps an error of the core to a connect code.
 func codeOf(err error) connect.Code {
+	var refused policy.BluetoothKindError
+	if errors.As(err, &refused) {
+		// Images and files never travel over the text-only Bluetooth path.
+		return connect.CodeFailedPrecondition
+	}
 	switch {
 	case errors.Is(err, context.Canceled):
 		return connect.CodeCanceled
 	case errors.Is(err, context.DeadlineExceeded):
 		return connect.CodeDeadlineExceeded
+	case errors.Is(err, ports.ErrBluetoothUnsupported):
+		return connect.CodeUnimplemented
+	case errors.Is(err, ports.ErrBluetoothPermission):
+		return connect.CodePermissionDenied
+	case errors.Is(err, ports.ErrBluetoothOff):
+		return connect.CodeFailedPrecondition
 	case errors.Is(err, ErrNotRunning),
 		errors.Is(err, node.ErrStopped),
 		errors.Is(err, node.ErrStarted),
@@ -107,6 +120,7 @@ func codeOf(err error) connect.Code {
 		errors.Is(err, clip.ErrPayloadMissing):
 		return connect.CodeFailedPrecondition
 	case errors.Is(err, node.ErrPeerOffline),
+		errors.Is(err, ports.ErrBluetoothBusy),
 		errors.Is(err, mediate.ErrOffline),
 		errors.Is(err, pairing.ErrUnreachable):
 		return connect.CodeUnavailable

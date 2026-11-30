@@ -8,6 +8,7 @@ import (
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/node"
 	"github.com/lebe-dev/unison/core/pairing"
+	"github.com/lebe-dev/unison/core/ports"
 	"github.com/lebe-dev/unison/core/protocol"
 	"github.com/lebe-dev/unison/core/trust"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
@@ -130,6 +131,45 @@ func networkToProto(state model.NetworkState) *localv1.NetworkState {
 	}
 }
 
+// bluetoothPermissionToProto converts a permission state to its local API form.
+func bluetoothPermissionToProto(permission ports.BluetoothPermission) localv1.BluetoothPermission {
+	switch permission {
+	case ports.PermissionGranted:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_GRANTED
+	case ports.PermissionDenied:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED
+	default:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_UNSPECIFIED
+	}
+}
+
+// bluetoothAdapterToProto converts an adapter state to its local API form.
+func bluetoothAdapterToProto(adapter ports.BluetoothAdapter) localv1.BluetoothAdapter {
+	switch adapter {
+	case ports.AdapterOff:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF
+	case ports.AdapterOn:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_ON
+	default:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_UNSPECIFIED
+	}
+}
+
+// bluetoothStateToProto converts the Bluetooth path state to its local API form.
+func bluetoothStateToProto(status *node.BluetoothStatus) *localv1.BluetoothState {
+	if status == nil {
+		return nil
+	}
+	return &localv1.BluetoothState{
+		Supported:  status.Supported,
+		Enabled:    status.Enabled,
+		PreferText: status.PreferText,
+		Permission: bluetoothPermissionToProto(status.Permission),
+		Adapter:    bluetoothAdapterToProto(status.Adapter),
+		Detail:     status.Detail,
+	}
+}
+
 // deviceToProto converts a stored peer and its live state.
 func deviceToProto(peer trust.Peer, state model.PeerState, supportsMediated ...bool) *localv1.Device {
 	device := &localv1.Device{
@@ -242,6 +282,8 @@ func eventKindToProto(kind node.EventKind) localv1.EventKind {
 		return localv1.EventKind_EVENT_KIND_MEDIATED_PAIR_COMPLETED
 	case node.EventMediatedPairCanceled:
 		return localv1.EventKind_EVENT_KIND_MEDIATED_PAIR_CANCELED
+	case node.EventBluetoothState:
+		return localv1.EventKind_EVENT_KIND_BLUETOOTH
 	default:
 		return localv1.EventKind_EVENT_KIND_UNSPECIFIED
 	}
@@ -276,6 +318,7 @@ func eventToProto(event node.Event) *localv1.Event {
 		ProtocolNewer:   event.ProtocolNewer,
 		ProtocolOlder:   event.ProtocolOlder,
 		AtUnixMs:        unixMilli(event.At),
+		Bluetooth:       bluetoothStateToProto(event.Bluetooth),
 	}
 	switch event.Kind {
 	case node.EventClipboard, node.EventClipDownload, node.EventClipApply:

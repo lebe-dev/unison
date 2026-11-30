@@ -94,10 +94,26 @@ func newNode(t *testing.T, network *vnet.Network, bus *fake.Bus, base int) *test
 func newNodeIn(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, dataDir string, keystore ports.Keystore) *testNode {
 	t.Helper()
 
+	return newConfiguredNode(t, network, bus, base, dataDir, keystore, nil)
+}
+
+// newBluetoothNode creates a node with a Bluetooth adapter of a fake radio.
+func newBluetoothNode(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, adapter *fake.Bluetooth) *testNode {
+	t.Helper()
+
+	return newConfiguredNode(t, network, bus, base, t.TempDir(), fake.NewKeystore(), func(cfg *node.Config) {
+		cfg.Bluetooth = adapter
+	})
+}
+
+// newConfiguredNode creates a node and lets the caller change its settings.
+func newConfiguredNode(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, dataDir string, keystore ports.Keystore, tune func(*node.Config)) *testNode {
+	t.Helper()
+
 	name := fmt.Sprintf("device-%d", base)
 	clipboard := fake.NewClipboard()
 	clock := fake.NewClock(time.Now())
-	created, err := node.New(node.Config{
+	cfg := node.Config{
 		DataDir:        dataDir,
 		Name:           name,
 		Platform:       model.PlatformMacOS,
@@ -113,7 +129,11 @@ func newNodeIn(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, dat
 			ReconnectMaxDelay: 500 * time.Millisecond,
 		},
 		ListenPacket: newSocketFactory(network, base).listenPacket,
-	})
+	}
+	if tune != nil {
+		tune(&cfg)
+	}
+	created, err := node.New(cfg)
 	if err != nil {
 		t.Fatalf("create node: %v", err)
 	}

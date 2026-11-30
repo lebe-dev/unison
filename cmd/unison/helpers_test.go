@@ -100,11 +100,30 @@ func newDevice(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, opt
 func newDeviceIn(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, dataDir string, keystore ports.Keystore, opts api.Options) *testDevice {
 	t.Helper()
 
+	return newConfiguredDevice(t, network, bus, base, dataDir, keystore, opts, nil)
+}
+
+// newBluetoothDevice creates a device with a Bluetooth adapter of a fake radio.
+func newBluetoothDevice(t *testing.T, network *vnet.Network, bus *fake.Bus, base int) *testDevice {
+	t.Helper()
+
+	radio := fake.NewRadio()
+	t.Cleanup(func() { _ = radio.Close() })
+	return newConfiguredDevice(t, network, bus, base, t.TempDir(), fake.NewKeystore(), api.Options{}, func(cfg *node.Config) {
+		cfg.Bluetooth = radio.Adapter()
+	})
+}
+
+// newConfiguredDevice creates a device and lets the caller change the node
+// settings.
+func newConfiguredDevice(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, dataDir string, keystore ports.Keystore, opts api.Options, tune func(*node.Config)) *testDevice {
+	t.Helper()
+
 	name := "device-" + strconv.Itoa(base)
 	clipboard := fake.NewClipboard()
 	clock := fake.NewClock(time.Now())
 	downloads := t.TempDir()
-	created, err := node.New(node.Config{
+	cfg := node.Config{
 		DataDir:        dataDir,
 		Name:           name,
 		Platform:       model.PlatformMacOS,
@@ -120,7 +139,11 @@ func newDeviceIn(t *testing.T, network *vnet.Network, bus *fake.Bus, base int, d
 			ReconnectMaxDelay: 500 * time.Millisecond,
 		},
 		ListenPacket: (&socketFactory{network: network, next: base}).listenPacket,
-	})
+	}
+	if tune != nil {
+		tune(&cfg)
+	}
+	created, err := node.New(cfg)
 	if err != nil {
 		t.Fatalf("create node: %v", err)
 	}

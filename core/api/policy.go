@@ -15,6 +15,7 @@ import (
 func policyRequested(req *localv1.UpdateSettingsRequest) bool {
 	return req.GetResetPolicy() ||
 		req.RelayMaxSizeBytes != nil ||
+		req.BluetoothMaxSizeBytes != nil ||
 		req.GetUnmetered() != nil ||
 		req.GetMetered() != nil ||
 		req.GetRoaming() != nil ||
@@ -75,6 +76,9 @@ func (s *Service) applyPolicy(ctx context.Context, req *localv1.UpdateSettingsRe
 	if req.RelayMaxSizeBytes != nil {
 		cfg.RelayMaxSize = *req.RelayMaxSizeBytes
 	}
+	if req.BluetoothMaxSizeBytes != nil {
+		cfg.Bluetooth.MaxSize = *req.BluetoothMaxSizeBytes
+	}
 	if err := cfg.Validate(); err != nil {
 		return connect.NewError(connect.CodeInvalidArgument, err)
 	}
@@ -121,6 +125,11 @@ func (s *Service) applyPolicy(ctx context.Context, req *localv1.UpdateSettingsRe
 			return err
 		}
 	}
+	if req.BluetoothMaxSizeBytes != nil {
+		if err := settings.SetInt(ctx, policy.BluetoothMaxSizeKey, *req.BluetoothMaxSizeBytes); err != nil {
+			return err
+		}
+	}
 	return s.node.ReloadPolicy(ctx)
 }
 
@@ -131,6 +140,7 @@ func fillPolicy(settings *localv1.Settings, cfg policy.Config) {
 	settings.Roaming = policyRowProto(cfg.Roaming)
 	settings.DataSaver = policyRowProto(cfg.DataSaver)
 	settings.RelayMaxSizeBytes = cfg.RelayMaxSize
+	settings.BluetoothMaxSizeBytes = cfg.Bluetooth.MaxSize
 }
 
 // policyRowProto returns the message of one row.

@@ -3,6 +3,9 @@ package api
 import (
 	"testing"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+
 	"github.com/lebe-dev/unison/core/model"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
 )
@@ -35,6 +38,64 @@ func TestPathToProto(t *testing.T) {
 		if got := pathToProto(path); got != want {
 			t.Errorf("path %s: got %s, want %s", path, got, want)
 		}
+	}
+}
+
+// TestBluetoothProtoValues keeps the numbers of the Bluetooth fields stable: a
+// client of an older version ignores them and nothing is renumbered.
+func TestBluetoothProtoValues(t *testing.T) {
+	fields := []struct {
+		message proto.Message
+		name    string
+		number  int32
+	}{
+		{&localv1.Settings{}, "bluetooth_enabled", 18},
+		{&localv1.Settings{}, "bluetooth_prefer_text", 19},
+		{&localv1.Settings{}, "bluetooth_max_size_bytes", 20},
+		{&localv1.UpdateSettingsRequest{}, "bluetooth_enabled", 20},
+		{&localv1.UpdateSettingsRequest{}, "bluetooth_prefer_text", 21},
+		{&localv1.UpdateSettingsRequest{}, "bluetooth_max_size_bytes", 22},
+		{&localv1.GetStatusResponse{}, "bluetooth", 15},
+		{&localv1.Event{}, "bluetooth", 20},
+		{&localv1.BluetoothState{}, "supported", 1},
+		{&localv1.BluetoothState{}, "enabled", 2},
+		{&localv1.BluetoothState{}, "prefer_text", 3},
+		{&localv1.BluetoothState{}, "permission", 4},
+		{&localv1.BluetoothState{}, "adapter", 5},
+		{&localv1.BluetoothState{}, "detail", 6},
+	}
+	for _, field := range fields {
+		descriptor := field.message.ProtoReflect().Descriptor().Fields().ByName(protoreflect.Name(field.name))
+		if descriptor == nil {
+			t.Fatalf("%T has no field %q", field.message, field.name)
+		}
+		if got := int32(descriptor.Number()); got != field.number {
+			t.Errorf("%T.%s is %d, want %d", field.message, field.name, got, field.number)
+		}
+	}
+
+	values := map[int32]string{
+		0: "BLUETOOTH_PERMISSION_UNSPECIFIED",
+		1: "BLUETOOTH_PERMISSION_GRANTED",
+		2: "BLUETOOTH_PERMISSION_DENIED",
+	}
+	for value, name := range values {
+		if got := localv1.BluetoothPermission(value).String(); got != name {
+			t.Errorf("permission %d is %s, want %s", value, got, name)
+		}
+	}
+	adapters := map[int32]string{
+		0: "BLUETOOTH_ADAPTER_UNSPECIFIED",
+		1: "BLUETOOTH_ADAPTER_OFF",
+		2: "BLUETOOTH_ADAPTER_ON",
+	}
+	for value, name := range adapters {
+		if got := localv1.BluetoothAdapter(value).String(); got != name {
+			t.Errorf("adapter %d is %s, want %s", value, got, name)
+		}
+	}
+	if int32(localv1.EventKind_EVENT_KIND_BLUETOOTH) != 20 {
+		t.Errorf("the Bluetooth event is %d, want 20", localv1.EventKind_EVENT_KIND_BLUETOOTH)
 	}
 }
 
