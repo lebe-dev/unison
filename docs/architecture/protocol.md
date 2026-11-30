@@ -144,7 +144,7 @@ session. Clip announcements are also rate limited to 5 per second with a burst o
 
 Image `ClipItem` announcements and image `FileMeta` offers carry a `screenshot` flag. It is metadata
 only: the sender does not alter the image bytes. A receiver preserves the flag in history and in
-later transfers, and rejects the flag on non-image clipboard items.
+later transfers, and rejects the flag on non-image clipboard items and file offers.
 
 ### Streams
 

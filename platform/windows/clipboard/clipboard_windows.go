@@ -360,7 +360,9 @@ func (r rawSnapshot) content() (ports.Snapshot, bool) {
 	if html := fragmentOf(r.html); len(html) > 0 {
 		representations = append(representations, ports.Representation{MIME: MIMETextHTML, Data: html})
 	}
+	hasImage := false
 	if png, ok := r.imagePNG(); ok {
+		hasImage = true
 		representations = append(representations, ports.Representation{MIME: MIMEImagePNG, Data: png})
 	}
 	for _, path := range r.filePaths() {
@@ -372,7 +374,7 @@ func (r rawSnapshot) content() (ports.Snapshot, bool) {
 	return ports.Snapshot{
 		Content: ports.Content{
 			Representations: representations,
-			Screenshot:      r.screenshot && len(r.image) > 0,
+			Screenshot:      r.screenshot && hasImage,
 		},
 		OwnedByUs: r.ownedByUs,
 	}, true

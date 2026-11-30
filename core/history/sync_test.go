@@ -113,6 +113,26 @@ func TestSyncTombstone(t *testing.T) {
 	}
 }
 
+func TestSyncPreservesScreenshotFlag(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	shot := blobItem(testID(1), a.origin, 1, []byte("png"), testTime, DefaultImageTTL)
+	shot.Screenshot = true
+	a.append(shot)
+
+	syncBoth(t, a, b)
+
+	got, err := b.store.Get(ctx, shot.ID)
+	if err != nil {
+		t.Fatalf("device b did not receive the screenshot: %v", err)
+	}
+	if !got.Screenshot {
+		t.Fatal("screenshot flag was lost during history sync")
+	}
+}
+
 // TestSyncClear checks that a clear hides the entries on the other device.
 func TestSyncClear(t *testing.T) {
 	a := newFixture(t, testDevice(1))

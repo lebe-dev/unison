@@ -168,10 +168,10 @@ object ShareIntents {
         mimeType: String,
         resolver: ContentResolver,
     ): Boolean {
-        if (!mimeType.startsWith(IMAGE_MIME_PREFIX)) {
+        if (!mimeType.lowercase().startsWith(IMAGE_MIME_PREFIX)) {
             return false
         }
-        val locations = mutableListOf(uri.toString(), name)
+        val locations = mutableListOf(Uri.decode(uri.toString()), name)
         try {
             resolver.query(uri, SCREENSHOT_COLUMNS, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst() && !cursor.isNull(0)) {

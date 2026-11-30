@@ -81,6 +81,36 @@ func TestCheckFileRejectsScreenshotMetadataForNonImage(t *testing.T) {
 	}
 }
 
+func TestFilesOfRejectsScreenshotMetadataForNonImage(t *testing.T) {
+	hash := make([]byte, 32)
+	hash[0] = 1
+
+	for _, mimeType := range []string{"", "text/plain", "application/octet-stream"} {
+		_, err := filesOf([]*wirev1.FileMeta{{
+			Name:       "notes.txt",
+			Blake3:     hash,
+			MimeType:   mimeType,
+			Screenshot: true,
+		}})
+		if !errors.Is(err, ErrInvalidFile) {
+			t.Fatalf("mime %q: error is %v, want %v", mimeType, err, ErrInvalidFile)
+		}
+	}
+
+	files, err := filesOf([]*wirev1.FileMeta{{
+		Name:       "capture.png",
+		Blake3:     hash,
+		MimeType:   "IMAGE/PNG",
+		Screenshot: true,
+	}})
+	if err != nil {
+		t.Fatalf("uppercase image mime rejected: %v", err)
+	}
+	if !files[0].Screenshot {
+		t.Fatal("screenshot flag was lost")
+	}
+}
+
 func TestFilesOfLimit(t *testing.T) {
 	hash := make([]byte, 32)
 	hash[0] = 1

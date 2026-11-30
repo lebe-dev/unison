@@ -7,11 +7,11 @@ import (
 
 // screenshotPath reports common screenshot file and directory names. An
 // explicit platform flag can still mark names that do not follow them.
-func screenshotPath(path string) bool {
-	if !strings.HasPrefix(mimeOf(filepath.Base(path)), "image/") {
+func screenshotPath(path, mimeType string) bool {
+	if !isImageMIME(mimeType) {
 		return false
 	}
-	normalized := strings.ToLower(filepath.ToSlash(path))
+	normalized := strings.ToLower(strings.ReplaceAll(filepath.ToSlash(path), "\\", "/"))
 	for _, part := range strings.Split(normalized, "/") {
 		if part == "screenshots" || part == "screenshot" {
 			return true

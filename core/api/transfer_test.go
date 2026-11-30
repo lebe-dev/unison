@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"image"
+	"image/png"
 	"os"
 	"path/filepath"
 	"testing"
@@ -227,6 +229,54 @@ func TestTransferEvent(t *testing.T) {
 	if event.GetDeviceId() != b.DeviceID().String() {
 		t.Fatalf("the event is about %q", event.GetDeviceId())
 	}
+}
+
+func TestSendFilesScreenshot(t *testing.T) {
+	client, a, b := transferNodes(t, 48000)
+	ctx := callTimeout(t)
+
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, image.NewNRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatalf("encode png: %v", err)
+	}
+	// An extensionless PNG must still have its image MIME sniffed so re-sending
+	// a screenshot staged without an extension succeeds.
+	imagePath := filepath.Join(t.TempDir(), "capture")
+	if err := os.WriteFile(imagePath, encoded.Bytes(), 0o600); err != nil {
+		t.Fatalf("write image: %v", err)
+	}
+
+	response, err := client.SendFiles(ctx, connect.NewRequest(&localv1.SendFilesRequest{
+		Paths:      []string{imagePath},
+		DeviceIds:  []string{b.DeviceID().String()},
+		Screenshot: true,
+	}))
+	if err != nil {
+		t.Fatalf("send screenshot: %v", err)
+	}
+	if len(response.Msg.GetTransfers()) != 1 || !response.Msg.GetTransfers()[0].GetFiles()[0].GetScreenshot() {
+		t.Fatalf("outgoing transfer omitted screenshot flag: %v", response.Msg.GetTransfers())
+	}
+
+	incoming := waitIncomingTransfer(t, b, a.DeviceID())
+	if !incoming.GetFiles()[0].GetScreenshot() {
+		t.Fatal("incoming transfer omitted screenshot flag")
+	}
+
+	textPath, _ := shareSourceFile(t, "notes.txt", 32)
+	_, err = client.SendFiles(ctx, connect.NewRequest(&localv1.SendFilesRequest{
+		Paths:      []string{textPath},
+		DeviceIds:  []string{b.DeviceID().String()},
+		Screenshot: true,
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
+
+	_, err = client.SendFiles(ctx, connect.NewRequest(&localv1.SendFilesRequest{
+		Paths:      []string{imagePath, textPath},
+		DeviceIds:  []string{b.DeviceID().String()},
+		Screenshot: true,
+	}))
+	requireCode(t, err, connect.CodeInvalidArgument)
 }
 
 // serviceOptions returns the local API options of a node.

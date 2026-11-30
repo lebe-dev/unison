@@ -111,6 +111,9 @@ func filesOf(metas []*wirev1.FileMeta) ([]File, error) {
 		if hash == ([32]byte{}) {
 			return nil, fmt.Errorf("%w: zero hash", ErrInvalidFile)
 		}
+		if meta.GetScreenshot() && !isImageMIME(meta.GetMimeType()) {
+			return nil, fmt.Errorf("%w: screenshot is not an image", ErrInvalidFile)
+		}
 		files = append(files, File{
 			Name:       download.SafeName(meta.GetName()),
 			Size:       int64(meta.GetSize()),
@@ -148,6 +151,11 @@ func timeFromUnixMilli(ms int64) time.Time {
 	return time.UnixMilli(ms)
 }
 
+// isImageMIME reports whether mimeType names an image media type.
+func isImageMIME(mimeType string) bool {
+	return strings.HasPrefix(strings.ToLower(strings.TrimSpace(mimeType)), "image/")
+}
+
 // checkFile validates a file before it is offered.
 func checkFile(file File) error {
 	if err := checkName(file.Name); err != nil {
@@ -158,7 +166,7 @@ func checkFile(file File) error {
 		return fmt.Errorf("%w: zero hash", ErrInvalidFile)
 	case file.Size < 0:
 		return fmt.Errorf("%w: size %d", ErrInvalidFile, file.Size)
-	case file.Screenshot && !strings.HasPrefix(file.MIME, "image/"):
+	case file.Screenshot && !isImageMIME(file.MIME):
 		return fmt.Errorf("%w: screenshot is not an image", ErrInvalidFile)
 	}
 	return nil

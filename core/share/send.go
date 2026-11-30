@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"path/filepath"
 
@@ -178,18 +180,33 @@ func (s *Service) store(ctx context.Context, path string) (File, error) {
 	}
 	defer func() { _ = source.Close() }()
 
+	name := download.SafeName(filepath.Base(path))
+	mimeType := mimeOf(name)
+	if mimeType == "" && info.Size() > 0 {
+		var head [512]byte
+		n, readErr := source.Read(head[:])
+		if readErr != nil && !errors.Is(readErr, io.EOF) {
+			return File{}, fmt.Errorf("share: sniff %s: %w", filepath.Base(path), readErr)
+		}
+		if _, seekErr := source.Seek(0, io.SeekStart); seekErr != nil {
+			return File{}, fmt.Errorf("share: seek %s: %w", filepath.Base(path), seekErr)
+		}
+		if sniffed := http.DetectContentType(head[:n]); isImageMIME(sniffed) {
+			mimeType = sniffed
+		}
+	}
+
 	stored, err := s.blobs.Put(ctx, source, info.Size())
 	if err != nil {
 		return File{}, fmt.Errorf("share: store %s: %w", filepath.Base(path), err)
 	}
-	name := download.SafeName(filepath.Base(path))
 	return File{
 		Name:       name,
 		Size:       info.Size(),
 		Hash:       stored.Hash,
 		MTime:      info.ModTime(),
-		MIME:       mimeOf(name),
-		Screenshot: screenshotPath(path),
+		MIME:       mimeType,
+		Screenshot: screenshotPath(path, mimeType),
 	}, nil
 }
 

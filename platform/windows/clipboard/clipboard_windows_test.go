@@ -123,3 +123,17 @@ func TestPrepareFiles(t *testing.T) {
 		t.Fatalf("prepared paths = %v", paths)
 	}
 }
+
+func TestRawSnapshotScreenshotRequiresValidImage(t *testing.T) {
+	snap, ok := (rawSnapshot{
+		text:       encodeText([]byte("hello")),
+		image:      []byte("not a png"),
+		screenshot: true,
+	}).content()
+	if !ok {
+		t.Fatal("expected text snapshot")
+	}
+	if snap.Content.Screenshot {
+		t.Fatal("broken image must not mark a text snapshot as a screenshot")
+	}
+}
