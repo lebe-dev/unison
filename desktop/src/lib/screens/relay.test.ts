@@ -108,12 +108,28 @@ describe("relay settings", () => {
     expect(await screen.findByText(/The relay speaks a newer protocol/)).toBeTruthy();
   });
 
-  it("keeps a relay with an older protocol quiet", async () => {
+  it("warns about a relay that speaks an older protocol", async () => {
+    getRelay.mockResolvedValue(
+      create(GetRelayResponseSchema, {
+        relay: create(RelaySchema, {
+          url: "relay.example.com:443",
+          protocolOlder: true,
+        }),
+      }),
+    );
+
+    render(RelaySection);
+
+    expect(await screen.findByText(/The relay speaks an older protocol/)).toBeTruthy();
+  });
+
+  it("keeps a relay with the same protocol quiet", async () => {
     render(RelaySection);
 
     await screen.findByDisplayValue("relay.example.com:443");
 
     expect(screen.queryByText(/speaks a newer protocol/)).toBeNull();
+    expect(screen.queryByText(/speaks an older protocol/)).toBeNull();
   });
 
   it("stores the relay without sending an empty token", async () => {

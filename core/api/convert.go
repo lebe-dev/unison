@@ -150,6 +150,7 @@ func deviceToProto(peer trust.Peer, state model.PeerState, supportsMediated ...b
 		UnreachableDetail:           state.UnreachableDetail,
 		ProtocolVersion:             state.ProtocolVersion,
 		ProtocolNewer:               state.ProtocolKnown && protocol.Compare(state.ProtocolVersion) == protocol.PeerNewer,
+		ProtocolOlder:               state.ProtocolKnown && protocol.Compare(state.ProtocolVersion) == protocol.PeerOlder,
 		SupportsMediatedPair:        len(supportsMediated) > 0 && supportsMediated[0],
 	}
 	if !peer.IntroducedBy.IsZero() {
@@ -271,6 +272,7 @@ func eventToProto(event node.Event) *localv1.Event {
 		PairingMethod:   pairingMethodToProto(event.Method),
 		ProtocolVersion: event.Version,
 		ProtocolNewer:   event.ProtocolNewer,
+		ProtocolOlder:   event.ProtocolOlder,
 		AtUnixMs:        unixMilli(event.At),
 	}
 	switch event.Kind {
@@ -292,8 +294,12 @@ func eventToProto(event node.Event) *localv1.Event {
 // failureReasonOf classifies the failure of an event for the short message of
 // a client.
 func failureReasonOf(event node.Event) localv1.FailureReason {
-	if event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable) {
+	switch {
+	case event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable):
 		return localv1.FailureReason_FAILURE_REASON_UNREACHABLE
+	case event.Kind == node.EventPeerIncompatible || errors.Is(event.Err, pairing.ErrIncompatibleVersion):
+		return localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL
+	default:
+		return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 	}
-	return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 }

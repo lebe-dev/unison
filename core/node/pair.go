@@ -313,13 +313,16 @@ func (n *Node) pairingEvent(event pairing.Event) {
 		n.log.Info("pairing exchange failed", "peer", event.DeviceID,
 			"method", event.Method, "error", event.Err)
 		n.publish(Event{
-			Kind:     EventPairingFailed,
-			Peer:     event.DeviceID,
-			Name:     event.Name,
-			Platform: event.Platform,
-			Role:     event.Role,
-			Method:   event.Method,
-			Err:      event.Err,
+			Kind:          EventPairingFailed,
+			Peer:          event.DeviceID,
+			Name:          event.Name,
+			Platform:      event.Platform,
+			Role:          event.Role,
+			Method:        event.Method,
+			Version:       event.ProtocolVersion,
+			ProtocolNewer: event.ProtocolNewer,
+			ProtocolOlder: event.ProtocolOlder,
+			Err:           event.Err,
 		})
 	}
 }

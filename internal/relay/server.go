@@ -275,17 +275,21 @@ func (s *Server) register(p *peer, reg *relayv1.Register) relayv1.RelayStatus {
 // checkProtocol compares the protocol version of a client with the one of the
 // relay. The versions are additive, so a mismatch never refuses a registration.
 func (s *Server) checkProtocol(p *peer, version uint32) {
-	version = protocolVersionOf(version)
+	s.logProtocol(p, protocolVersionOf(version))
+}
+
+// logProtocol logs a warning when a client speaks another protocol version.
+func (s *Server) logProtocol(p *peer, version uint32) {
 	switch protocol.Compare(version) {
 	case protocol.PeerNewer:
-		s.log.Warn("client runs a newer protocol version",
+		s.log.Warn("client runs a newer protocol version, this relay needs an update",
 			"conn", p.id,
 			"transport", transportLabels[p.transport],
 			"client_protocol_version", version,
 			"protocol_version", protocol.Version,
 		)
 	case protocol.PeerOlder:
-		s.log.Debug("client runs an older protocol version",
+		s.log.Warn("client runs an older protocol version and needs an update",
 			"conn", p.id,
 			"transport", transportLabels[p.transport],
 			"client_protocol_version", version,

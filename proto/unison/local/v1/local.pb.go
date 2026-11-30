@@ -467,6 +467,8 @@ const (
 	// The other device did not answer on any address: it is turned off, or the
 	// network keeps the two devices apart.
 	FailureReason_FAILURE_REASON_UNREACHABLE FailureReason = 1
+	// The other device speaks another protocol version.
+	FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL FailureReason = 2
 )
 
 // Enum value maps for FailureReason.
@@ -474,10 +476,12 @@ var (
 	FailureReason_name = map[int32]string{
 		0: "FAILURE_REASON_UNSPECIFIED",
 		1: "FAILURE_REASON_UNREACHABLE",
+		2: "FAILURE_REASON_INCOMPATIBLE_PROTOCOL",
 	}
 	FailureReason_value = map[string]int32{
-		"FAILURE_REASON_UNSPECIFIED": 0,
-		"FAILURE_REASON_UNREACHABLE": 1,
+		"FAILURE_REASON_UNSPECIFIED":           0,
+		"FAILURE_REASON_UNREACHABLE":           1,
+		"FAILURE_REASON_INCOMPATIBLE_PROTOCOL": 2,
 	}
 )
 
@@ -1372,8 +1376,11 @@ type Device struct {
 	ProtocolNewer bool `protobuf:"varint,21,opt,name=protocol_newer,json=protocolNewer,proto3" json:"protocol_newer,omitempty"`
 	// The device can take part in an introduction through a trusted device.
 	SupportsMediatedPair bool `protobuf:"varint,22,opt,name=supports_mediated_pair,json=supportsMediatedPair,proto3" json:"supports_mediated_pair,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// The device speaks an older protocol version than this device, so that
+	// device has to be updated.
+	ProtocolOlder bool `protobuf:"varint,23,opt,name=protocol_older,json=protocolOlder,proto3" json:"protocol_older,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Device) Reset() {
@@ -1549,6 +1556,13 @@ func (x *Device) GetProtocolNewer() bool {
 func (x *Device) GetSupportsMediatedPair() bool {
 	if x != nil {
 		return x.SupportsMediatedPair
+	}
+	return false
+}
+
+func (x *Device) GetProtocolOlder() bool {
+	if x != nil {
+		return x.ProtocolOlder
 	}
 	return false
 }
@@ -1973,10 +1987,15 @@ type Event struct {
 	// reason is known.
 	FailureReason FailureReason `protobuf:"varint,16,opt,name=failure_reason,json=failureReason,proto3,enum=unison.local.v1.FailureReason" json:"failure_reason,omitempty"`
 	// The peer speaks a newer protocol version than this device, so this client
-	// has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+	// has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+	// EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
 	ProtocolNewer bool `protobuf:"varint,17,opt,name=protocol_newer,json=protocolNewer,proto3" json:"protocol_newer,omitempty"`
 	// Mediated pairing exchange, set on the mediated pair events.
-	MediatedPair  *MediatedPair `protobuf:"bytes,18,opt,name=mediated_pair,json=mediatedPair,proto3" json:"mediated_pair,omitempty"`
+	MediatedPair *MediatedPair `protobuf:"bytes,18,opt,name=mediated_pair,json=mediatedPair,proto3" json:"mediated_pair,omitempty"`
+	// The peer speaks an older protocol version than this device, so that device
+	// has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+	// EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+	ProtocolOlder bool `protobuf:"varint,19,opt,name=protocol_older,json=protocolOlder,proto3" json:"protocol_older,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2135,6 +2154,13 @@ func (x *Event) GetMediatedPair() *MediatedPair {
 		return x.MediatedPair
 	}
 	return nil
+}
+
+func (x *Event) GetProtocolOlder() bool {
+	if x != nil {
+		return x.ProtocolOlder
+	}
+	return false
 }
 
 // State of the pairing window.
@@ -6954,6 +6980,9 @@ type Relay struct {
 	// The relay speaks a newer protocol version than this device, so this client
 	// has to be updated.
 	ProtocolNewer bool `protobuf:"varint,8,opt,name=protocol_newer,json=protocolNewer,proto3" json:"protocol_newer,omitempty"`
+	// The relay speaks an older protocol version than this device, so the relay
+	// has to be updated.
+	ProtocolOlder bool `protobuf:"varint,9,opt,name=protocol_older,json=protocolOlder,proto3" json:"protocol_older,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7040,6 +7069,13 @@ func (x *Relay) GetProtocolVersion() uint32 {
 func (x *Relay) GetProtocolNewer() bool {
 	if x != nil {
 		return x.ProtocolNewer
+	}
+	return false
+}
+
+func (x *Relay) GetProtocolOlder() bool {
+	if x != nil {
+		return x.ProtocolOlder
 	}
 	return false
 }
@@ -8270,7 +8306,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\aroaming\x18\x05 \x01(\bR\aroaming\x12\x10\n" +
 	"\x03vpn\x18\x06 \x01(\bR\x03vpn\x12\x1d\n" +
 	"\n" +
-	"data_saver\x18\a \x01(\bR\tdataSaver\"\xae\a\n" +
+	"data_saver\x18\a \x01(\bR\tdataSaver\"\xd5\a\n" +
 	"\x06Device\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -8293,7 +8329,8 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x15allow_remote_settings\x18\x13 \x01(\bR\x13allowRemoteSettings\x12)\n" +
 	"\x10protocol_version\x18\x14 \x01(\rR\x0fprotocolVersion\x12%\n" +
 	"\x0eprotocol_newer\x18\x15 \x01(\bR\rprotocolNewer\x124\n" +
-	"\x16supports_mediated_pair\x18\x16 \x01(\bR\x14supportsMediatedPair\"F\n" +
+	"\x16supports_mediated_pair\x18\x16 \x01(\bR\x14supportsMediatedPair\x12%\n" +
+	"\x0eprotocol_older\x18\x17 \x01(\bR\rprotocolOlder\"F\n" +
 	"\x10FriendsDiscovery\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\"\n" +
 	"\runtil_unix_ms\x18\x02 \x01(\x03R\vuntilUnixMs\"c\n" +
@@ -8326,7 +8363,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"screenshot\"3\n" +
 	"\x03Sas\x12\x16\n" +
 	"\x06digits\x18\x01 \x01(\tR\x06digits\x12\x14\n" +
-	"\x05emoji\x18\x02 \x03(\tR\x05emoji\"\x85\x06\n" +
+	"\x05emoji\x18\x02 \x03(\tR\x05emoji\"\xac\x06\n" +
 	"\x05Event\x12.\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1a.unison.local.v1.EventKindR\x04kind\x12\x1b\n" +
 	"\tdevice_id\x18\x02 \x01(\tR\bdeviceId\x12\x12\n" +
@@ -8347,7 +8384,8 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x0epairing_method\x18\x0f \x01(\x0e2\x1e.unison.local.v1.PairingMethodR\rpairingMethod\x12E\n" +
 	"\x0efailure_reason\x18\x10 \x01(\x0e2\x1e.unison.local.v1.FailureReasonR\rfailureReason\x12%\n" +
 	"\x0eprotocol_newer\x18\x11 \x01(\bR\rprotocolNewer\x12B\n" +
-	"\rmediated_pair\x18\x12 \x01(\v2\x1d.unison.local.v1.MediatedPairR\fmediatedPair\"d\n" +
+	"\rmediated_pair\x18\x12 \x01(\v2\x1d.unison.local.v1.MediatedPairR\fmediatedPair\x12%\n" +
+	"\x0eprotocol_older\x18\x13 \x01(\bR\rprotocolOlder\"d\n" +
 	"\rPairingWindow\x12\x12\n" +
 	"\x04open\x18\x01 \x01(\bR\x04open\x12\x12\n" +
 	"\x04addr\x18\x02 \x01(\tR\x04addr\x12+\n" +
@@ -8648,7 +8686,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x16ImportSettingsResponse\x125\n" +
 	"\bsettings\x18\x01 \x01(\v2\x19.unison.local.v1.SettingsR\bsettings\x12\x18\n" +
 	"\aignored\x18\x02 \x03(\tR\aignored\x12,\n" +
-	"\x12from_newer_version\x18\x03 \x01(\bR\x10fromNewerVersion\"\xbc\x02\n" +
+	"\x12from_newer_version\x18\x03 \x01(\bR\x10fromNewerVersion\"\xe3\x02\n" +
 	"\x05Relay\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1b\n" +
 	"\ttoken_set\x18\x02 \x01(\bR\btokenSet\x12\x1c\n" +
@@ -8657,7 +8695,8 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x12changed_at_unix_ms\x18\x05 \x01(\x03R\x0fchangedAtUnixMs\x12(\n" +
 	"\x10files_on_request\x18\x06 \x01(\bR\x0efilesOnRequest\x12)\n" +
 	"\x10protocol_version\x18\a \x01(\rR\x0fprotocolVersion\x12%\n" +
-	"\x0eprotocol_newer\x18\b \x01(\bR\rprotocolNewer\"\x11\n" +
+	"\x0eprotocol_newer\x18\b \x01(\bR\rprotocolNewer\x12%\n" +
+	"\x0eprotocol_older\x18\t \x01(\bR\rprotocolOlder\"\x11\n" +
 	"\x0fGetRelayRequest\"@\n" +
 	"\x10GetRelayResponse\x12,\n" +
 	"\x05relay\x18\x01 \x01(\v2\x16.unison.local.v1.RelayR\x05relay\"\x8c\x01\n" +
@@ -8788,10 +8827,11 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x1eEVENT_KIND_MEDIATED_PAIR_OFFER\x10\x10\x12$\n" +
 	" EVENT_KIND_MEDIATED_PAIR_UPDATED\x10\x11\x12&\n" +
 	"\"EVENT_KIND_MEDIATED_PAIR_COMPLETED\x10\x12\x12%\n" +
-	"!EVENT_KIND_MEDIATED_PAIR_CANCELED\x10\x13*O\n" +
+	"!EVENT_KIND_MEDIATED_PAIR_CANCELED\x10\x13*y\n" +
 	"\rFailureReason\x12\x1e\n" +
 	"\x1aFAILURE_REASON_UNSPECIFIED\x10\x00\x12\x1e\n" +
-	"\x1aFAILURE_REASON_UNREACHABLE\x10\x01*w\n" +
+	"\x1aFAILURE_REASON_UNREACHABLE\x10\x01\x12(\n" +
+	"$FAILURE_REASON_INCOMPATIBLE_PROTOCOL\x10\x02*w\n" +
 	"\x11ConfirmationScope\x12\"\n" +
 	"\x1eCONFIRMATION_SCOPE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCONFIRMATION_SCOPE_CLIPBOARD\x10\x01\x12\x1c\n" +

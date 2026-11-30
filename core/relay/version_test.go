@@ -68,14 +68,33 @@ func TestClientWarnsAboutANewerRelay(t *testing.T) {
 	logs.expect(t, "relay runs a newer protocol version, this client needs an update")
 }
 
+// TestClientWarnsAboutAnOlderRelay checks that an older relay is marked in
+// status and logged at WARN level.
+func TestClientWarnsAboutAnOlderRelay(t *testing.T) {
+	status := statusOf(TransportQUIC, registration{ProtocolVersion: protocol.Version - 1})
+	if !status.ProtocolOlder || status.ProtocolNewer {
+		t.Fatalf("status = %+v, want ProtocolOlder", status)
+	}
+
+	logs := newLogCapture()
+	d := &Dialer{log: slog.New(logs)}
+	d.logProtocol(TransportQUIC, protocol.Version-1)
+	logs.expectLevel(t, slog.LevelWarn, "relay runs an older protocol version and needs an update")
+}
+
 // logCapture collects the messages of a logger and never blocks the caller.
 type logCapture struct {
-	messages chan string
+	messages chan logRecord
+}
+
+type logRecord struct {
+	level   slog.Level
+	message string
 }
 
 // newLogCapture returns a handler that keeps the messages of a logger.
 func newLogCapture() *logCapture {
-	return &logCapture{messages: make(chan string, 16)}
+	return &logCapture{messages: make(chan logRecord, 16)}
 }
 
 // Enabled accepts every level.
@@ -84,7 +103,7 @@ func (c *logCapture) Enabled(context.Context, slog.Level) bool { return true }
 // Handle keeps one message.
 func (c *logCapture) Handle(_ context.Context, record slog.Record) error {
 	select {
-	case c.messages <- record.Message:
+	case c.messages <- logRecord{level: record.Level, message: record.Message}:
 	default:
 	}
 	return nil
@@ -99,16 +118,31 @@ func (c *logCapture) WithGroup(string) slog.Handler { return c }
 // expect waits for one logged message.
 func (c *logCapture) expect(t *testing.T, want string) {
 	t.Helper()
-
 	deadline := time.After(testTimeout)
 	for {
 		select {
 		case got := <-c.messages:
-			if got == want {
+			if got.message == want {
 				return
 			}
 		case <-deadline:
-			t.Fatalf("no log message %q", want)
+			t.Fatalf("did not log %q", want)
+		}
+	}
+}
+
+// expectLevel waits for one logged message at the expected level.
+func (c *logCapture) expectLevel(t *testing.T, level slog.Level, want string) {
+	t.Helper()
+	deadline := time.After(testTimeout)
+	for {
+		select {
+		case got := <-c.messages:
+			if got.level == level && got.message == want {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("did not log %s %q", level, want)
 		}
 	}
 }

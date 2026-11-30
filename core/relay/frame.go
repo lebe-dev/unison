@@ -91,16 +91,21 @@ type Status struct {
 	// ProtocolNewer reports a relay with a newer protocol version than this
 	// client.
 	ProtocolNewer bool
+	// ProtocolOlder reports a relay with an older protocol version than this
+	// client.
+	ProtocolOlder bool
 }
 
 // statusOf returns the status of a registered connection.
 func statusOf(transport Transport, reg registration) Status {
+	relation := protocol.Compare(reg.ProtocolVersion)
 	return Status{
 		Connected:       true,
 		Transport:       transport,
 		Limits:          reg.Limits,
 		ProtocolVersion: reg.ProtocolVersion,
-		ProtocolNewer:   protocol.Compare(reg.ProtocolVersion) == protocol.PeerNewer,
+		ProtocolNewer:   relation == protocol.PeerNewer,
+		ProtocolOlder:   relation == protocol.PeerOlder,
 	}
 }
 

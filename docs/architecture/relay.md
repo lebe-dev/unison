@@ -156,9 +156,8 @@ version. The server compares the SHA-256 of the presented token with every confi
 constant time, checks that there are at most `max_mailboxes` ids of 16 bytes each, and joins the
 mailboxes inside the namespace of the token. It answers with `RegisterResult`, which carries the
 limits block and the protocol version, then closes the registration stream or ends the WebSocket
-registration phase. A client that does not send the version is read as version `1`. The server logs
-a client with a newer version, because the client has to be updated, and a client with an older
-one, because the server has to be updated; both continue.
+registration phase. A client that does not send the version is read as version `1`. The server logs a warning for a client with a newer version, because the relay has to be updated, and
+for a client with an older one, because the client has to be updated; both continue.
 
 | Status | Meaning |
 |--------|---------|

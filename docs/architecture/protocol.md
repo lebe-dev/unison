@@ -21,14 +21,15 @@ Every client checks the version it receives:
 
 | Client | Check |
 |--------|-------|
-| daemon and mobile core | `Hello` of a peer |
+| daemon and mobile core | `Hello` of a peer, `PairRequest` and `PairResponse` during pairing |
 | relay client | `RegisterResult` of the relay |
 | relay server | `Register` of a client |
 
-A peer with the same version continues. A peer with another version is reported: when the peer is
-newer, this client needs an update; when it is older, the peer needs an update. The daemon reports
-the direction through the local API, so the command line, the desktop app and the Android app show
-it; the relay logs it.
+A peer with the same version continues. A peer with another version is reported on both sides: when
+the peer is newer, this client needs an update; when it is older, the peer needs an update. Both
+sides log a warning and the daemon reports both directions through the local API, so the command
+line, the desktop app and the Android app show it; the relay server and client log a warning in both
+directions as well.
 
 ## Transport
 
@@ -253,8 +254,10 @@ The token belongs to one window, is accepted once and is replaced after a comple
 
 A pairing message is a uvarint length and a protobuf payload of at most 64 KiB. The exchange is
 `PairRequest`, `PairResponse`, `PairDecision` and `PairAccept`; the last one carries the rendezvous
-key of the pair and, for a Personal peer, the discovery key and up to 64 introductions. No group
-data is sent before both sides accept.
+key of the pair and, for a Personal peer, the discovery key and up to 64 introductions. `PairRequest`
+and `PairResponse` carry the protocol version (unset reads as `1`); a mismatch is rejected after
+`PairResponse` so both sides log a warning and report which device needs an update. No group data is
+sent before both sides accept.
 
 The URI of a code is `unison://pair` with the parameters `v`, `id`, `fp`, `t`, `a` and `role`. It is
 at most 512 bytes and carries at most four addresses, each an IP address with a port, so the

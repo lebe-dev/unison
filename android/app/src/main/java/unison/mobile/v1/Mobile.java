@@ -2139,7 +2139,7 @@ public final class Mobile {
      * @param value The screenshot to set.
      */
     private void setScreenshot(boolean value) {
-
+      
       screenshot_ = value;
     }
     /**
@@ -5259,7 +5259,7 @@ public final class Mobile {
      * @param value The screenshot to set.
      */
     private void setScreenshot(boolean value) {
-
+      
       screenshot_ = value;
     }
     /**

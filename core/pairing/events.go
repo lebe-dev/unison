@@ -89,6 +89,15 @@ type Event struct {
 	Role model.Role
 	// SAS is the short authentication string to show, set on EventRequest.
 	SAS SAS
+	// ProtocolVersion is the protocol version of the peer, set on EventFailed
+	// when Err is ErrIncompatibleVersion.
+	ProtocolVersion uint32
+	// ProtocolNewer reports that the peer speaks a newer protocol version, so
+	// this device needs an update.
+	ProtocolNewer bool
+	// ProtocolOlder reports that the peer speaks an older protocol version, so
+	// that device needs an update.
+	ProtocolOlder bool
 	// Err reports why an exchange failed, set on EventFailed.
 	Err error
 }

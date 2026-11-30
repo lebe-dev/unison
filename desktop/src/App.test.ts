@@ -152,18 +152,19 @@ describe("protocol banner", () => {
     expect(screen.getByText(/speaks a newer protocol than this app/)).toBeTruthy();
   });
 
-  it("stays quiet when the other side speaks an older protocol", () => {
+  it("warns when the other side speaks an older protocol", () => {
     daemon.status = create(GetStatusResponseSchema, {
       running: true,
       devices: [create(DeviceSchema, { deviceId: "device-1", name: "Pixel" })],
     });
     daemon.peerIncompatible = create(EventSchema, {
       kind: EventKind.PEER_INCOMPATIBLE,
-      protocolNewer: false,
+      protocolOlder: true,
     });
 
     render(App);
 
     expect(screen.queryByText(/speaks a newer protocol than this app/)).toBeNull();
+    expect(screen.getByText(/speaks an older protocol than this app/)).toBeTruthy();
   });
 });

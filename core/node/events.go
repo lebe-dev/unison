@@ -143,11 +143,15 @@ type Event struct {
 	// of an exchange.
 	Method pairing.Method
 	// Version is the protocol version of the peer, set on
-	// EventPeerIncompatible.
+	// EventPeerIncompatible and on EventPairingFailed when the protocol
+	// versions differ.
 	Version uint32
-	// ProtocolNewer reports that the peer of EventPeerIncompatible speaks a
-	// newer protocol version, so this device needs an update.
+	// ProtocolNewer reports that the peer speaks a newer protocol version, so
+	// this device needs an update.
 	ProtocolNewer bool
+	// ProtocolOlder reports that the peer speaks an older protocol version, so
+	// that device needs an update.
+	ProtocolOlder bool
 	// Transfer is the file transfer, set on EventTransfer.
 	Transfer share.Transfer
 	// Mediated is the mediated pairing exchange, set on the mediated pair

@@ -73,6 +73,14 @@ func TestLocalEventFailureReason(t *testing.T) {
 	if event.GetFailureReason() != localv1.FailureReason_FAILURE_REASON_UNREACHABLE || event.GetError() == "" {
 		t.Errorf("event = %v, want an unreachable failure with details", event)
 	}
+	if got := localEventToProto(node.Event{
+		Kind:          node.EventPairingFailed,
+		Version:       protocol.Version - 1,
+		ProtocolOlder: true,
+		Err:           pairing.ErrIncompatibleVersion,
+	}); got.GetFailureReason() != localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL || !got.GetProtocolOlder() {
+		t.Errorf("incompatible pairing = %v, want incompatible older", got)
+	}
 	if got := localEventToProto(node.Event{Kind: node.EventPairingFailed, Err: pairing.ErrRejected}); got.GetFailureReason() != localv1.FailureReason_FAILURE_REASON_UNSPECIFIED {
 		t.Errorf("reason of a refusal = %v, want none", got.GetFailureReason())
 	}

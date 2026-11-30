@@ -194,6 +194,8 @@
   <Notice {notice} />
   {#if relay?.protocolNewer}
     <Notice kind="warn" role="alert" text={t("relay.protocolNewer")} />
+  {:else if relay?.protocolOlder}
+    <Notice kind="warn" role="alert" text={t("relay.protocolOlder")} />
   {/if}
   <div class="list">
     <div class="form-row">

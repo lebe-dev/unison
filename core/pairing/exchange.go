@@ -17,6 +17,7 @@ import (
 	"github.com/lebe-dev/unison/core/identity"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/model/protoconv"
+	"github.com/lebe-dev/unison/core/protocol"
 	"github.com/lebe-dev/unison/core/transport"
 	"github.com/lebe-dev/unison/core/trust"
 	"github.com/lebe-dev/unison/internal/observability"
@@ -35,6 +36,9 @@ const (
 	maxIntroductions = 64
 	// closeTimeout bounds the wait for the peer to close the stream.
 	closeTimeout = 5 * time.Second
+	// unsetProtocolVersion is the version of a peer that predates the version
+	// field in pairing messages.
+	unsetProtocolVersion uint32 = 1
 )
 
 // Signature types and layout of the messages the QR flow signs.
@@ -87,13 +91,14 @@ func (fl flow) checkScan(conn transport.PairingPeer, peer peerInfo) error {
 
 // peerInfo is the remote device of an exchange.
 type peerInfo struct {
-	id       model.DeviceID
-	public   identity.PublicIdentity
-	name     string
-	platform model.Platform
-	role     model.Role
-	sas      SAS
-	ekm      []byte
+	id              model.DeviceID
+	public          identity.PublicIdentity
+	name            string
+	platform        model.Platform
+	role            model.Role
+	protocolVersion uint32
+	sas             SAS
+	ekm             []byte
 }
 
 // exchange is one pairing exchange in progress.
@@ -274,6 +279,12 @@ func (w *Window) handshake(ctx context.Context, conn *transport.PairingConn, rea
 	if err := writeMessage(stream, w.response(peer)); err != nil {
 		return peer, fl, fmt.Errorf("pairing: send response: %w", err)
 	}
+	// Check the protocol version after sending the response so both sides learn
+	// which device needs an update.
+	if err := w.checkProtocol(peer); err != nil {
+		_ = writeMessage(stream, &wirev1.PairDecision{Accepted: false})
+		return peer, fl, err
+	}
 	// The identity is not secret and the initiator needs it to learn why the
 	// exchange ends, so the trust checks follow the response.
 	if err := w.checkPeer(ctx, peer); err != nil {
@@ -292,11 +303,12 @@ func (w *Window) handshake(ctx context.Context, conn *transport.PairingConn, rea
 func (w *Window) request(fl flow) (*wirev1.PairRequest, error) {
 	local := w.opts.Identity.Public()
 	request := &wirev1.PairRequest{
-		Ed25519Pub: local.Ed25519,
-		MldsaPub:   local.MLDSABytes(),
-		DeviceName: w.opts.Name,
-		Platform:   protoconv.PlatformToProto(w.opts.Platform),
-		Role:       protoconv.RoleToProto(w.opts.Role),
+		Ed25519Pub:      local.Ed25519,
+		MldsaPub:        local.MLDSABytes(),
+		DeviceName:      w.opts.Name,
+		Platform:        protoconv.PlatformToProto(w.opts.Platform),
+		Role:            protoconv.RoleToProto(w.opts.Role),
+		ProtocolVersion: protocol.Version,
 	}
 	if fl.method != MethodQR {
 		return request, nil
@@ -320,17 +332,23 @@ func (w *Window) request(fl flow) (*wirev1.PairRequest, error) {
 func (w *Window) response(peer peerInfo) *wirev1.PairResponse {
 	local := w.opts.Identity.Public()
 	return &wirev1.PairResponse{
-		Ed25519Pub: local.Ed25519,
-		MldsaPub:   local.MLDSABytes(),
-		DeviceName: w.opts.Name,
-		Platform:   protoconv.PlatformToProto(w.opts.Platform),
-		Role:       protoconv.RoleToProto(peer.role),
+		Ed25519Pub:      local.Ed25519,
+		MldsaPub:        local.MLDSABytes(),
+		DeviceName:      w.opts.Name,
+		Platform:        protoconv.PlatformToProto(w.opts.Platform),
+		Role:            protoconv.RoleToProto(peer.role),
+		ProtocolVersion: protocol.Version,
 	}
 }
 
 // peerFromRequest validates a request of a device that wants to pair.
 func (w *Window) peerFromRequest(request *wirev1.PairRequest) (peerInfo, error) {
-	return w.peerInfo(request.Ed25519Pub, request.MldsaPub, request.DeviceName, request.Platform, request.Role)
+	peer, err := w.peerInfo(request.Ed25519Pub, request.MldsaPub, request.DeviceName, request.Platform, request.Role)
+	if err != nil {
+		return peer, err
+	}
+	peer.protocolVersion = protocolVersionOf(request.GetProtocolVersion())
+	return peer, nil
 }
 
 // qrRequest checks the token and the signature of a request that carries the
@@ -388,10 +406,49 @@ func (w *Window) peerFromResponse(ctx context.Context, response *wirev1.PairResp
 	if err != nil {
 		return peer, err
 	}
+	peer.protocolVersion = protocolVersionOf(response.GetProtocolVersion())
+	if err := w.checkProtocol(peer); err != nil {
+		return peer, err
+	}
 	if peer.role != w.opts.Role {
 		return peer, fmt.Errorf("%w: role %s, proposed %s", ErrInvalidPeer, peer.role, w.opts.Role)
 	}
 	return peer, w.checkPeer(ctx, peer)
+}
+
+// checkProtocol rejects a pairing peer whose protocol version differs from the
+// local one and logs which side needs an update.
+func (w *Window) checkProtocol(peer peerInfo) error {
+	relation := protocol.Compare(peer.protocolVersion)
+	if relation == protocol.Same {
+		return nil
+	}
+	if w.log != nil {
+		if relation == protocol.PeerNewer {
+			w.log.Warn("pairing peer runs a newer protocol version, this device needs an update",
+				"peer", peer.id,
+				"version", peer.protocolVersion,
+				"local_version", protocol.Version,
+			)
+		} else {
+			w.log.Warn("pairing peer runs an older protocol version and needs an update",
+				"peer", peer.id,
+				"version", peer.protocolVersion,
+				"local_version", protocol.Version,
+			)
+		}
+	}
+	return fmt.Errorf("%w: peer version %d, want %d (%s)",
+		ErrIncompatibleVersion, peer.protocolVersion, protocol.Version, relation)
+}
+
+// protocolVersionOf reads the protocol version of a pairing peer. An unset
+// field reads as version 1.
+func protocolVersionOf(version uint32) uint32 {
+	if version == 0 {
+		return unsetProtocolVersion
+	}
+	return version
 }
 
 // peerInfo validates the identity fields of a pairing message.
@@ -904,7 +961,7 @@ func (w *Window) reportFailure(peer peerInfo, fl flow, err error) {
 	if w.log != nil {
 		w.log.Info("pairing exchange failed", "device", peer.id, "method", fl.method, "error", err)
 	}
-	w.emit(Event{
+	event := Event{
 		Kind:     EventFailed,
 		Method:   fl.method,
 		DeviceID: peer.id,
@@ -912,5 +969,11 @@ func (w *Window) reportFailure(peer peerInfo, fl flow, err error) {
 		Platform: peer.platform,
 		Role:     peer.role,
 		Err:      err,
-	})
+	}
+	if errors.Is(err, ErrIncompatibleVersion) {
+		event.ProtocolVersion = peer.protocolVersion
+		event.ProtocolNewer = protocol.Compare(peer.protocolVersion) == protocol.PeerNewer
+		event.ProtocolOlder = protocol.Compare(peer.protocolVersion) == protocol.PeerOlder
+	}
+	w.emit(event)
 }

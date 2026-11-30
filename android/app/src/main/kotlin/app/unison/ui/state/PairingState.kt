@@ -58,4 +58,8 @@ data class PairingResult(
     val rejected: Boolean = false,
     /** The other device did not answer on any address; error holds the details. */
     val unreachable: Boolean = false,
+    /** The other device speaks a newer protocol than this app. */
+    val protocolNewer: Boolean = false,
+    /** The other device speaks an older protocol than this app. */
+    val protocolOlder: Boolean = false,
 )

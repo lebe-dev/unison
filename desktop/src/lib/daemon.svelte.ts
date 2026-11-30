@@ -106,10 +106,21 @@ class DaemonStore {
     return this.devices.filter((device) => device.protocolNewer);
   }
 
+  /** olderProtocolDevices lists paired devices that speak an older protocol. */
+  get olderProtocolDevices(): Device[] {
+    return this.devices.filter((device) => device.protocolOlder);
+  }
+
   /** protocolUpdateNeeded reports a device or event that speaks a newer
    * protocol than this app. */
   get protocolUpdateNeeded(): boolean {
     return this.newerProtocolDevices.length > 0 || (this.peerIncompatible?.protocolNewer ?? false);
+  }
+
+  /** peerProtocolOlder reports a device or event that speaks an older protocol
+   * than this app. */
+  get peerProtocolOlder(): boolean {
+    return this.olderProtocolDevices.length > 0 || (this.peerIncompatible?.protocolOlder ?? false);
   }
 
   /** localNetworkBlocked reports a daemon that the system keeps off the local

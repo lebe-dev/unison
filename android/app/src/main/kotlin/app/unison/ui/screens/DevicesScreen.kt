@@ -469,9 +469,10 @@ private fun ClipboardOffer(
     }
 }
 
-/** Warning inside a device row when the device speaks a newer protocol. */
+/** Warning inside a device row when the device speaks another protocol. */
 @Composable
 private fun InlineProtocolWarning(device: Local.Device) {
+    val newer = NetworkIssues.isNewerProtocol(device)
     Column(
         modifier =
             Modifier
@@ -482,12 +483,19 @@ private fun InlineProtocolWarning(device: Local.Device) {
                 .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text(
-            text = stringResource(R.string.device_protocol_newer_summary, displayName(device)),
+            text =
+                stringResource(
+                    if (newer) R.string.device_protocol_newer_summary else R.string.device_protocol_older_summary,
+                    displayName(device),
+                ),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
         )
         Text(
-            text = stringResource(R.string.device_protocol_newer_hint),
+            text =
+                stringResource(
+                    if (newer) R.string.device_protocol_newer_hint else R.string.device_protocol_older_hint,
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.padding(top = 2.dp),
@@ -524,7 +532,7 @@ private fun DeviceSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (NetworkIssues.isNewerProtocol(device)) {
+                    if (NetworkIssues.hasProtocolMismatch(device)) {
                         InlineProtocolWarning(device = device)
                     }
                 }
@@ -613,11 +621,19 @@ private fun DeviceDetail(
             )
         }
 
-        if (NetworkIssues.isNewerProtocol(device)) {
+        if (NetworkIssues.hasProtocolMismatch(device)) {
+            val newer = NetworkIssues.isNewerProtocol(device)
             Spacer(modifier = Modifier.height(16.dp))
             NetworkIssueCard(
-                summary = stringResource(R.string.device_protocol_newer_summary, displayName(device)),
-                hint = stringResource(R.string.device_protocol_newer_hint),
+                summary =
+                    stringResource(
+                        if (newer) R.string.device_protocol_newer_summary else R.string.device_protocol_older_summary,
+                        displayName(device),
+                    ),
+                hint =
+                    stringResource(
+                        if (newer) R.string.device_protocol_newer_hint else R.string.device_protocol_older_hint,
+                    ),
                 details = "",
             )
         }

@@ -219,6 +219,12 @@
         </div>
       {/if}
 
+      {#if daemon.peerProtocolOlder}
+        <div class="banner" role="alert">
+          <p>{t("app.protocolOlderBanner")}</p>
+        </div>
+      {/if}
+
       {#if daemon.localNetworkBlocked}
         <div class="banner" role="alert">
           <p>{t("app.localNetworkBanner")}</p>

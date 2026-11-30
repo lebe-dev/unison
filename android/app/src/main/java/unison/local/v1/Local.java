@@ -659,13 +659,13 @@ public final class Local {
             }
           };
 
-    public static com.google.protobuf.Internal.EnumVerifier
+    public static com.google.protobuf.Internal.EnumVerifier 
         internalGetVerifier() {
       return ScreenshotFilterVerifier.INSTANCE;
     }
 
-    private static final class ScreenshotFilterVerifier implements
-         com.google.protobuf.Internal.EnumVerifier {
+    private static final class ScreenshotFilterVerifier implements 
+         com.google.protobuf.Internal.EnumVerifier { 
             static final com.google.protobuf.Internal.EnumVerifier
                 INSTANCE = new ScreenshotFilterVerifier();
             @java.lang.Override
@@ -1117,6 +1117,14 @@ public final class Local {
      * <code>FAILURE_REASON_UNREACHABLE = 1;</code>
      */
     FAILURE_REASON_UNREACHABLE(1),
+    /**
+     * <pre>
+     * The other device speaks another protocol version.
+     * </pre>
+     *
+     * <code>FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;</code>
+     */
+    FAILURE_REASON_INCOMPATIBLE_PROTOCOL(2),
     UNRECOGNIZED(-1),
     ;
 
@@ -1133,6 +1141,14 @@ public final class Local {
      * <code>FAILURE_REASON_UNREACHABLE = 1;</code>
      */
     public static final int FAILURE_REASON_UNREACHABLE_VALUE = 1;
+    /**
+     * <pre>
+     * The other device speaks another protocol version.
+     * </pre>
+     *
+     * <code>FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;</code>
+     */
+    public static final int FAILURE_REASON_INCOMPATIBLE_PROTOCOL_VALUE = 2;
 
 
     @java.lang.Override
@@ -1157,6 +1173,7 @@ public final class Local {
       switch (value) {
         case 0: return FAILURE_REASON_UNSPECIFIED;
         case 1: return FAILURE_REASON_UNREACHABLE;
+        case 2: return FAILURE_REASON_INCOMPATIBLE_PROTOCOL;
         default: return null;
       }
     }
@@ -3826,6 +3843,17 @@ public final class Local {
      * @return The supportsMediatedPair.
      */
     boolean getSupportsMediatedPair();
+
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
   }
   /**
    * <pre>
@@ -4759,6 +4787,47 @@ public final class Local {
     private void clearSupportsMediatedPair() {
 
       supportsMediatedPair_ = false;
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 23;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
     }
 
     public static unison.local.v1.Local.Device parseFrom(
@@ -5826,6 +5895,49 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Device)
     }
     @java.lang.Override
@@ -5863,12 +5975,13 @@ public final class Local {
               "protocolVersion_",
               "protocolNewer_",
               "supportsMediatedPair_",
+              "protocolOlder_",
             };
             java.lang.String info =
-                "\u0000\u0015\u0000\u0000\u0001\u0016\u0015\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0000\u0016\u0000\u0000\u0001\u0017\u0016\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
                 "\u0003\f\u0004\f\u0005\u0007\u0006\f\u0007\u0007\b\u0007\t\u0002\n\u0002\u000b\u0007" +
                 "\r\u0208\u000e\u0007\u000f\u0007\u0010\u0007\u0011\u0002\u0012\u0208\u0013\u0007" +
-                "\u0014\u000b\u0015\u0007\u0016\u0007";
+                "\u0014\u000b\u0015\u0007\u0016\u0007\u0017\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -8244,7 +8357,7 @@ public final class Local {
      * @param value The screenshot to set.
      */
     private void setScreenshot(boolean value) {
-
+      
       screenshot_ = value;
     }
     /**
@@ -9881,7 +9994,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -9907,6 +10021,18 @@ public final class Local {
      * @return The mediatedPair.
      */
     unison.local.v1.Local.MediatedPair getMediatedPair();
+
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
   }
   /**
    * <pre>
@@ -10801,7 +10927,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10814,7 +10941,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10827,7 +10955,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10902,6 +11031,50 @@ public final class Local {
     private void clearMediatedPair() {
       mediatedPair_ = null;
       bitField0_ = (bitField0_ & ~0x00000008);
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 19;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
     }
 
     public static unison.local.v1.Local.Event parseFrom(
@@ -11927,7 +12100,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -11940,7 +12114,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -11955,7 +12130,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -12038,6 +12214,52 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Event)
     }
     @java.lang.Override
@@ -12073,12 +12295,13 @@ public final class Local {
               "failureReason_",
               "protocolNewer_",
               "mediatedPair_",
+              "protocolOlder_",
             };
             java.lang.String info =
-                "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0000\u0000\u0001\f\u0002\u0208" +
                 "\u0003\u0208\u0004\f\u0005\f\u0006\f\u0007\u0007\b\u1009\u0000\t\u0208\n\u1009\u0001" +
                 "\u000b\u000b\f\u0208\r\u0002\u000e\u1009\u0002\u000f\f\u0010\f\u0011\u0007\u0012" +
-                "\u1009\u0003";
+                "\u1009\u0003\u0013\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -37653,7 +37876,7 @@ java.lang.String defaultValue) {
      * @param value The screenshot to set.
      */
     private void setScreenshot(boolean value) {
-
+      
       screenshot_ = value;
     }
     /**
@@ -40239,7 +40462,7 @@ java.lang.String defaultValue) {
      * @param value The screenshot to set.
      */
     private void setScreenshot(boolean value) {
-
+      
       screenshot_ = value;
     }
     /**
@@ -51909,6 +52132,17 @@ java.lang.String defaultValue) {
      * @return The protocolNewer.
      */
     boolean getProtocolNewer();
+
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
   }
   /**
    * <pre>
@@ -52272,6 +52506,47 @@ java.lang.String defaultValue) {
     private void clearProtocolNewer() {
 
       protocolNewer_ = false;
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 9;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
     }
 
     public static unison.local.v1.Local.Relay parseFrom(
@@ -52742,6 +53017,49 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Relay)
     }
     @java.lang.Override
@@ -52766,10 +53084,11 @@ java.lang.String defaultValue) {
               "filesOnRequest_",
               "protocolVersion_",
               "protocolNewer_",
+              "protocolOlder_",
             };
             java.lang.String info =
-                "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
-                "\u0004\f\u0005\u0002\u0006\u0007\u0007\u000b\b\u0007";
+                "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
+                "\u0004\f\u0005\u0002\u0006\u0007\u0007\u000b\b\u0007\t\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

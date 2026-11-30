@@ -472,6 +472,32 @@ private fun ScanningCard(onCancel: () -> Unit) {
     }
 }
 
+/** Warning card for a pairing exchange rejected due to a protocol version mismatch. */
+@Composable
+private fun ProtocolMismatchCard(
+    result: PairingResult,
+    onDismiss: () -> Unit,
+) {
+    val summary =
+        if (result.protocolNewer) {
+            R.string.pairing_protocol_newer_summary
+        } else {
+            R.string.pairing_protocol_older_summary
+        }
+    val hint =
+        if (result.protocolNewer) {
+            R.string.device_protocol_newer_hint
+        } else {
+            R.string.device_protocol_older_hint
+        }
+    NetworkIssueCard(
+        summary = stringResource(summary),
+        hint = stringResource(hint),
+        details = result.error,
+        onDismiss = onDismiss,
+    )
+}
+
 /** Outcome of the last exchange. */
 @Composable
 private fun ResultCard(
@@ -485,6 +511,10 @@ private fun ResultCard(
             details = result.error,
             onDismiss = onDismiss,
         )
+        return
+    }
+    if (!result.paired && (result.protocolNewer || result.protocolOlder)) {
+        ProtocolMismatchCard(result = result, onDismiss = onDismiss)
         return
     }
     val message =

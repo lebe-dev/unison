@@ -194,6 +194,7 @@ func localEventToProto(event node.Event) *localv1.Event {
 		Sas:             sasToProto(event.SAS),
 		ProtocolVersion: event.Version,
 		ProtocolNewer:   event.ProtocolNewer,
+		ProtocolOlder:   event.ProtocolOlder,
 		AtUnixMs:        unixMilli(event.At),
 		PairingMethod:   pairingMethodToProto(event.Method),
 	}
@@ -213,10 +214,14 @@ func localEventToProto(event node.Event) *localv1.Event {
 // failureReasonOf classifies the failure of an event for the short message of
 // the host.
 func failureReasonOf(event node.Event) localv1.FailureReason {
-	if event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable) {
+	switch {
+	case event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable):
 		return localv1.FailureReason_FAILURE_REASON_UNREACHABLE
+	case event.Kind == node.EventPeerIncompatible || errors.Is(event.Err, pairing.ErrIncompatibleVersion):
+		return localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL
+	default:
+		return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 	}
-	return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 }
 
 // eventToMobile converts a node event to the form delivered to the host.

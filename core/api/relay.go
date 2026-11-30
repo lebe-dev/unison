@@ -162,6 +162,7 @@ func relayToProto(settings trust.RelaySettings, changedAt time.Time, status rela
 		Transport:       relayTransportToProto(status.Transport),
 		ProtocolVersion: status.ProtocolVersion,
 		ProtocolNewer:   status.ProtocolNewer,
+		ProtocolOlder:   status.ProtocolOlder,
 	}
 }
 

@@ -116,10 +116,10 @@ func TestStatusProtocolNoticesJSON(t *testing.T) {
 	}
 }
 
-// TestStatusProtocolOlder checks that a daemon with the same or an older
+// TestStatusProtocolSameOrUnset checks that a daemon with the same or unset
 // protocol is not reported.
 func TestStatusProtocolOlder(t *testing.T) {
-	for _, version := range []uint32{protocol.Version, protocol.Version - 1} {
+	for _, version := range []uint32{protocol.Version, 0} {
 		client := &protocolClient{status: &localv1.GetStatusResponse{
 			Version:         testVersion,
 			ProtocolVersion: version,
@@ -131,6 +131,48 @@ func TestStatusProtocolOlder(t *testing.T) {
 		if strings.Contains(stdout.String(), "protocol") || stderr.String() != "" {
 			t.Errorf("protocol %d is reported, stdout %q stderr %q", version, stdout.String(), stderr.String())
 		}
+	}
+}
+
+// TestStatusProtocolOlderDeviceAndRelay checks that an older device and an
+// older relay are reported to the user.
+func TestStatusProtocolOlderDeviceAndRelay(t *testing.T) {
+	older := protocol.Version - 1
+	id := model.DeviceID{5}.String()
+	client := &protocolClient{
+		status: &localv1.GetStatusResponse{
+			Version:         testVersion,
+			Running:         true,
+			ProtocolVersion: protocol.Version,
+			Devices: []*localv1.Device{{
+				DeviceId:        id,
+				Name:            "OldPhone",
+				ProtocolVersion: older,
+				ProtocolOlder:   true,
+			}},
+		},
+		relay: &localv1.Relay{
+			Url:             "relay.example.com:443",
+			Connected:       true,
+			ProtocolVersion: older,
+			ProtocolOlder:   true,
+		},
+	}
+	instance, stdout, stderr := newProtocolApp(client)
+	if err := instance.status(t.Context(), nil); err != nil {
+		t.Fatalf("status: %v", err)
+	}
+
+	for _, want := range []string{
+		fmt.Sprintf("device OldPhone (%s) speaks an older protocol (%d); update that device", fingerprintOf(id), older),
+		fmt.Sprintf("the relay speaks an older protocol (%d); update the relay", older),
+	} {
+		if !strings.Contains(stdout.String(), want) {
+			t.Errorf("the status does not report %q:\n%s", want, stdout.String())
+		}
+	}
+	if stderr.String() != "" {
+		t.Errorf("the status wrote to stderr: %q", stderr.String())
 	}
 }
 

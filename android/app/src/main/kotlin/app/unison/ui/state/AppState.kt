@@ -1331,6 +1331,12 @@ class AppState(
                                 paired = false,
                                 error = payload.error,
                                 unreachable = payload.failureReason == Local.FailureReason.FAILURE_REASON_UNREACHABLE,
+                                protocolNewer =
+                                    payload.failureReason == Local.FailureReason.FAILURE_REASON_INCOMPATIBLE_PROTOCOL &&
+                                        payload.protocolNewer,
+                                protocolOlder =
+                                    payload.failureReason == Local.FailureReason.FAILURE_REASON_INCOMPATIBLE_PROTOCOL &&
+                                        payload.protocolOlder,
                             ),
                     )
                 }

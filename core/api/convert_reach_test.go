@@ -32,6 +32,17 @@ func TestEventToProtoFailureReason(t *testing.T) {
 		t.Errorf("peer event = %v, want an unreachable peer", peer)
 	}
 
+	incompatible := eventToProto(node.Event{
+		Kind:          node.EventPairingFailed,
+		Version:       protocol.Version + 1,
+		ProtocolNewer: true,
+		Err:           pairing.ErrIncompatibleVersion,
+	})
+	if incompatible.GetFailureReason() != localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL ||
+		!incompatible.GetProtocolNewer() || incompatible.GetProtocolOlder() {
+		t.Errorf("incompatible event = %v, want incompatible protocol newer", incompatible)
+	}
+
 	rejected := eventToProto(node.Event{Kind: node.EventPairingFailed, Err: pairing.ErrRejected})
 	if rejected.GetFailureReason() != localv1.FailureReason_FAILURE_REASON_UNSPECIFIED {
 		t.Errorf("reason of a refusal = %v, want none", rejected.GetFailureReason())
@@ -64,27 +75,36 @@ func TestEventToProtoProtocolNewer(t *testing.T) {
 	}
 
 	older := eventToProto(node.Event{
-		Kind:    node.EventPeerIncompatible,
-		Version: protocol.Version - 1,
+		Kind:          node.EventPeerIncompatible,
+		Version:       protocol.Version - 1,
+		ProtocolOlder: true,
 	})
-	if older.GetProtocolNewer() || older.GetProtocolVersion() != protocol.Version-1 {
+	if older.GetProtocolNewer() || !older.GetProtocolOlder() || older.GetProtocolVersion() != protocol.Version-1 {
 		t.Errorf("event = %v, want an older peer", older)
 	}
 }
 
-// TestDeviceToProtoProtocolNewer checks that a device with a newer protocol is
-// marked for the client.
+// TestDeviceToProtoProtocolNewer checks that a device with a newer or older
+// protocol is marked for the client.
 func TestDeviceToProtoProtocolNewer(t *testing.T) {
 	newer := deviceToProto(trust.Peer{Name: "phone"}, model.PeerState{
 		ProtocolVersion: protocol.Version + 1,
 		ProtocolKnown:   true,
 	})
-	if !newer.GetProtocolNewer() || newer.GetProtocolVersion() != protocol.Version+1 {
+	if !newer.GetProtocolNewer() || newer.GetProtocolOlder() || newer.GetProtocolVersion() != protocol.Version+1 {
 		t.Errorf("device = %v, want a newer protocol", newer)
 	}
 
+	older := deviceToProto(trust.Peer{Name: "phone"}, model.PeerState{
+		ProtocolVersion: protocol.Version - 1,
+		ProtocolKnown:   true,
+	})
+	if older.GetProtocolNewer() || !older.GetProtocolOlder() || older.GetProtocolVersion() != protocol.Version-1 {
+		t.Errorf("device = %v, want an older protocol", older)
+	}
+
 	unknown := deviceToProto(trust.Peer{Name: "phone"}, model.PeerState{})
-	if unknown.GetProtocolNewer() || unknown.GetProtocolVersion() != 0 {
+	if unknown.GetProtocolNewer() || unknown.GetProtocolOlder() || unknown.GetProtocolVersion() != 0 {
 		t.Errorf("device = %v, want no protocol", unknown)
 	}
 }

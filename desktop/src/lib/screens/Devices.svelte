@@ -411,7 +411,7 @@
           {/if}
         {/if}
 
-        {#if device.protocolNewer}
+        {#if device.protocolNewer || device.protocolOlder}
           {@const protocolIssue = deviceProtocolIssue(device)}
           {#if protocolIssue}
             <NetworkIssue summary={protocolIssue.summary} hint={protocolIssue.hint} />

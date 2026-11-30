@@ -187,6 +187,7 @@
     <string name="relay_state_quic">Подключено к ретранслятору через QUIC.</string>
     <string name="relay_state_wss">Подключено к ретранслятору через WebSocket.</string>
     <string name="relay_protocol_newer">Ретранслятор поддерживает более новый протокол, чем это приложение. Обновите Unison на этом устройстве.</string>
+    <string name="relay_protocol_older">Ретранслятор поддерживает более старый протокол, чем это приложение. Обновите ретранслятор.</string>
     <string name="relay_off">Отключить для группы</string>
     <string name="relay_saved">Ретранслятор сохранен и отправлен другим вашим устройствам</string>
     <string name="relay_save_failed">Не удалось сохранить ретранслятор</string>
@@ -332,6 +333,10 @@
     <string name="device_unreachable_since">Не отвечает с %1$s.</string>
     <string name="device_protocol_newer_summary">Устройство %1$s поддерживает более новый протокол, чем это приложение.</string>
     <string name="device_protocol_newer_hint">Обновите Unison на этом устройстве, чтобы синхронизация с ним продолжилась.</string>
+    <string name="device_protocol_older_summary">Устройство %1$s поддерживает более старый протокол, чем это приложение.</string>
+    <string name="device_protocol_older_hint">Обновите Unison на том устройстве, чтобы синхронизация с ним продолжилась.</string>
+    <string name="pairing_protocol_newer_summary">Другое устройство поддерживает более новый протокол, чем это приложение.</string>
+    <string name="pairing_protocol_older_summary">Другое устройство поддерживает более старый протокол, чем это приложение.</string>
     <string name="protocol_newer_notice">Другое устройство поддерживает более новый протокол. Обновите Unison на этом устройстве.</string>
     <string name="protocol_older_notice">Другое устройство использует более старый протокол. Обновите Unison на том устройстве.</string>
     <string name="network_details_show">Подробности</string>

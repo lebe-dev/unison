@@ -67,6 +67,9 @@ var (
 	// ErrTooManyAttempts reports a window that received more pairing
 	// connections than it accepts in one attempt window.
 	ErrTooManyAttempts = errors.New("pairing: too many pairing attempts")
+	// ErrIncompatibleVersion reports a peer that speaks another protocol
+	// version.
+	ErrIncompatibleVersion = errors.New("pairing: incompatible protocol version")
 )
 
 // ListenPacketFunc binds a packet connection for the pairing listener and for

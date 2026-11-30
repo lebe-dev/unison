@@ -931,13 +931,16 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 				version = sess.PeerHello().Version
 				l.setProtocolVersion(version)
 			}
-			newer := protocol.Compare(version) == protocol.PeerNewer
+			relation := protocol.Compare(version)
+			newer := relation == protocol.PeerNewer
+			older := relation == protocol.PeerOlder
 			n.publish(Event{
 				Kind:          EventPeerIncompatible,
 				Peer:          l.id,
 				Name:          peer.Name,
 				Version:       version,
 				ProtocolNewer: newer,
+				ProtocolOlder: older,
 				Err:           err,
 			})
 			if newer {

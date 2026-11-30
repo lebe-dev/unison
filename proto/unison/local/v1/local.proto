@@ -105,6 +105,8 @@ enum FailureReason {
   // The other device did not answer on any address: it is turned off, or the
   // network keeps the two devices apart.
   FAILURE_REASON_UNREACHABLE = 1;
+  // The other device speaks another protocol version.
+  FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;
 }
 
 // Content a confirmation flag covers.
@@ -335,6 +337,9 @@ message Device {
   bool protocol_newer = 21;
   // The device can take part in an introduction through a trusted device.
   bool supports_mediated_pair = 22;
+  // The device speaks an older protocol version than this device, so that
+  // device has to be updated.
+  bool protocol_older = 23;
 }
 
 // State of the clipboard pause.
@@ -430,10 +435,15 @@ message Event {
   // reason is known.
   FailureReason failure_reason = 16;
   // The peer speaks a newer protocol version than this device, so this client
-  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+  // EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
   bool protocol_newer = 17;
   // Mediated pairing exchange, set on the mediated pair events.
   MediatedPair mediated_pair = 18;
+  // The peer speaks an older protocol version than this device, so that device
+  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+  // EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+  bool protocol_older = 19;
 }
 
 // State of the pairing window.
@@ -1047,6 +1057,9 @@ message Relay {
   // The relay speaks a newer protocol version than this device, so this client
   // has to be updated.
   bool protocol_newer = 8;
+  // The relay speaks an older protocol version than this device, so the relay
+  // has to be updated.
+  bool protocol_older = 9;
 }
 
 message GetRelayRequest {}
