@@ -127,6 +127,7 @@ func run(args []string) int {
 		Platform:  daemon.Platform,
 		Keystore:  keystore,
 		Clipboard: clip,
+		Bluetooth: daemon.NewBluetooth(),
 		LogLevel:  logLevel,
 	}
 	if *stderr {

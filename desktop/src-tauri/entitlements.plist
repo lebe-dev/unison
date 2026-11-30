@@ -8,5 +8,7 @@
   <!-- The daemon answers the QUIC connections of the paired devices. -->
   <key>com.apple.security.network.server</key>
   <true/>
+  <!-- Unison is not sandboxed, so CoreBluetooth needs no entitlement here. A
+       sandboxed target needs com.apple.security.device.bluetooth. -->
 </dict>
 </plist>

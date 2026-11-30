@@ -51,6 +51,10 @@ type Options struct {
 	// Discovery finds the devices of the local network. Multicast DNS is used
 	// when nil.
 	Discovery ports.Discovery
+	// Bluetooth is the optional Bluetooth radio of the platform. It is nil on
+	// a platform without a backend; the path stays off and LAN and relay keep
+	// working.
+	Bluetooth ports.Bluetooth
 	// Clock is the time source. The system clock is used when nil.
 	Clock ports.Clock
 	// LogLevel is the minimum level of the log.
@@ -270,6 +274,7 @@ func newNode(opts Options, name string, key *keyProvider, log *slog.Logger) (*no
 		Keystore:  opts.Keystore,
 		Clipboard: opts.Clipboard,
 		Discovery: disc,
+		Bluetooth: opts.Bluetooth,
 		Clock:     opts.Clock,
 		Logger:    log,
 	})

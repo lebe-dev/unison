@@ -81,6 +81,7 @@ stop-daemon dir=daemon_dir:
 # Run the unit tests.
 test: lint-go
     go test ./...
+    {{ if os() == "macos" { "packaging/macos/verify_test.sh" } else { "echo 'the macOS bundle checks run on macOS only'" } }}
 
 # Fuzz the parser of the pairing code.
 fuzz-qr time="30s":
@@ -361,6 +362,10 @@ package-macos *args: lint-rust
 # Check the layout, the property lists and the signature of the packaged macOS bundle.
 verify-macos *args:
     packaging/macos/verify.sh {{args}}
+
+# Check the macOS bundle verification against synthetic bundles.
+test-macos-package:
+    packaging/macos/verify_test.sh
 
 # Build the Windows installer with the daemon, its startup entry and its firewall rule.
 package-windows *args: lint-rust
