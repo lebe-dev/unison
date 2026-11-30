@@ -29,6 +29,7 @@ func TestEventKindToProto(t *testing.T) {
 		node.EventPairingPaired:    localv1.EventKind_EVENT_KIND_PAIRING_PAIRED,
 		node.EventPairingFailed:    localv1.EventKind_EVENT_KIND_PAIRING_FAILED,
 		node.EventPairingClosed:    localv1.EventKind_EVENT_KIND_PAIRING_CLOSED,
+		node.EventBluetoothState:   localv1.EventKind_EVENT_KIND_BLUETOOTH,
 	}
 	for kind, want := range cases {
 		if got := eventKindToProto(kind); got != want {
@@ -112,6 +113,38 @@ func TestLocalEventProtocolVersion(t *testing.T) {
 	})
 	if event.GetProtocolVersion() != protocol.Version+1 || !event.GetProtocolNewer() {
 		t.Fatalf("event = %v, want a newer peer", event)
+	}
+}
+
+// TestLocalEventBluetooth checks that the Bluetooth state keeps its fields on
+// the way to the host.
+func TestLocalEventBluetooth(t *testing.T) {
+	event := localEventToProto(node.Event{
+		Kind: node.EventBluetoothState,
+		Bluetooth: &node.BluetoothStatus{
+			Supported:  true,
+			Enabled:    true,
+			PreferText: false,
+			Permission: ports.PermissionDenied,
+			Adapter:    ports.AdapterOff,
+			Detail:     "the adapter is off",
+		},
+	})
+	if event.GetKind() != localv1.EventKind_EVENT_KIND_BLUETOOTH {
+		t.Fatalf("kind is %s", event.GetKind())
+	}
+	state := event.GetBluetooth()
+	if !state.GetSupported() || !state.GetEnabled() || state.GetPreferText() {
+		t.Errorf("state is %v", state)
+	}
+	if state.GetPermission() != localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED {
+		t.Errorf("permission is %s", state.GetPermission())
+	}
+	if state.GetAdapter() != localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF {
+		t.Errorf("adapter is %s", state.GetAdapter())
+	}
+	if state.GetDetail() != "the adapter is off" {
+		t.Errorf("detail is %q", state.GetDetail())
 	}
 }
 

@@ -155,6 +155,8 @@ func pathText(path localv1.Path) string {
 		return "lan"
 	case localv1.Path_PATH_RELAY:
 		return "relay"
+	case localv1.Path_PATH_BLUETOOTH:
+		return "bluetooth"
 	default:
 		return ""
 	}
@@ -265,6 +267,37 @@ func pauseStateText(pause *localv1.Pause) string {
 	default:
 		return "until " + formatTime(pause.GetUntilUnixMs())
 	}
+}
+
+// bluetoothStateText describes the Bluetooth path of the status.
+func bluetoothStateText(state *localv1.BluetoothState) string {
+	if state == nil {
+		return "unknown"
+	}
+	switch {
+	case !state.GetSupported():
+		return detailText("not supported", state.GetDetail())
+	case !state.GetEnabled():
+		return "off"
+	case state.GetPermission() == localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED:
+		return "on, permission denied"
+	case state.GetAdapter() == localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF:
+		return "on, adapter off"
+	case state.GetAdapter() == localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_UNSPECIFIED:
+		return detailText("on, adapter unknown", state.GetDetail())
+	case !state.GetPreferText():
+		return "on, text over relay"
+	default:
+		return detailText("on", state.GetDetail())
+	}
+}
+
+// detailText appends the explanation of an unavailable state.
+func detailText(text, detail string) string {
+	if detail == "" {
+		return text
+	}
+	return text + ": " + detail
 }
 
 // formatTime renders a time in unix milliseconds in the local zone. A time on

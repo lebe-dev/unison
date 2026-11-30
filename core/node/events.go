@@ -66,6 +66,9 @@ const (
 	// EventMediatedPairCanceled reports an exchange that ended without a new
 	// device.
 	EventMediatedPairCanceled
+	// EventBluetoothState reports a change of the Bluetooth path: the stored
+	// setting, the permission, the adapter or the explanation.
+	EventBluetoothState
 )
 
 // String returns the name of the event kind.
@@ -109,6 +112,8 @@ func (k EventKind) String() string {
 		return "mediated-pair-completed"
 	case EventMediatedPairCanceled:
 		return "mediated-pair-canceled"
+	case EventBluetoothState:
+		return "bluetooth"
 	default:
 		return "unknown"
 	}
@@ -157,6 +162,9 @@ type Event struct {
 	// Mediated is the mediated pairing exchange, set on the mediated pair
 	// events.
 	Mediated *mediate.Exchange
+	// Bluetooth is the state of the Bluetooth path, set on
+	// EventBluetoothState.
+	Bluetooth *BluetoothStatus
 	// Err reports a failure.
 	Err error
 	// At is when the event happened.

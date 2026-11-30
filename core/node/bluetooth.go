@@ -61,6 +61,7 @@ func (n *Node) bluetoothLoop(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
+		n.reportBluetooth(ctx)
 		if !n.bluetoothWanted(ctx) {
 			n.stopBluetoothSession()
 			if !n.waitBluetooth(ctx, 0) {
@@ -674,6 +675,64 @@ func (n *Node) BluetoothState() (ports.BluetoothState, bool) {
 		return ports.BluetoothState{}, false
 	}
 	return n.bt.State(), n.bluetoothRunning()
+}
+
+// BluetoothStatus is the state of the Bluetooth path reported to the clients.
+type BluetoothStatus struct {
+	// Supported reports whether the platform provides a Bluetooth backend.
+	Supported bool
+	// Enabled reports the stored setting.
+	Enabled bool
+	// PreferText reports whether text uses Bluetooth instead of the relay.
+	PreferText bool
+	// Permission is the state of the system permission.
+	Permission ports.BluetoothPermission
+	// Adapter is the state of the local adapter.
+	Adapter ports.BluetoothAdapter
+	// Detail explains an unavailable state.
+	Detail string
+}
+
+// BluetoothStatus returns the state of the Bluetooth path: the stored settings
+// and the radio state.
+func (n *Node) BluetoothStatus(ctx context.Context) (BluetoothStatus, error) {
+	enabled, err := n.BluetoothEnabled(ctx)
+	if err != nil {
+		return BluetoothStatus{}, err
+	}
+	prefer, err := n.BluetoothPreferText(ctx)
+	if err != nil {
+		return BluetoothStatus{}, err
+	}
+	state, _ := n.BluetoothState()
+	return BluetoothStatus{
+		Supported:  state.Supported,
+		Enabled:    enabled,
+		PreferText: prefer,
+		Permission: state.Permission,
+		Adapter:    state.Adapter,
+		Detail:     state.Detail,
+	}, nil
+}
+
+// reportBluetooth publishes the Bluetooth state when it changed. A client keeps
+// its switches in step with the radio without polling.
+func (n *Node) reportBluetooth(ctx context.Context) {
+	status, err := n.BluetoothStatus(ctx)
+	if err != nil {
+		n.log.Debug("reading the Bluetooth state failed", "error", err)
+		return
+	}
+
+	n.btMu.Lock()
+	changed := n.btLast == nil || *n.btLast != status
+	if changed {
+		n.btLast = &status
+	}
+	n.btMu.Unlock()
+	if changed {
+		n.publish(Event{Kind: EventBluetoothState, Bluetooth: &status})
+	}
 }
 
 // wakeBluetooth tells the Bluetooth loop to look at the setting again.

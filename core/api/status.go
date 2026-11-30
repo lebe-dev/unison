@@ -116,6 +116,11 @@ func (s *Service) GetStatus(ctx context.Context, _ *connect.Request[localv1.GetS
 	if s.lanBlocked != nil {
 		status.LocalNetworkBlocked = s.lanBlocked()
 	}
+	bluetooth, err := s.bluetoothState(ctx)
+	if err != nil {
+		return nil, errorOf(err)
+	}
+	status.Bluetooth = bluetooth
 
 	pause, err := s.pauseState(ctx)
 	if err != nil {
@@ -135,6 +140,15 @@ func (s *Service) GetStatus(ctx context.Context, _ *connect.Request[localv1.GetS
 	}
 	status.FriendsDiscovery = friendsDiscoveryToProto(on, until)
 	return connect.NewResponse(status), nil
+}
+
+// bluetoothState returns the state of the Bluetooth path.
+func (s *Service) bluetoothState(ctx context.Context) (*localv1.BluetoothState, error) {
+	status, err := s.node.BluetoothStatus(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return bluetoothStateToProto(&status), nil
 }
 
 // WatchEvents streams the node events until the client disconnects.

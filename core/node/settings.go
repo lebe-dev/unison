@@ -106,6 +106,7 @@ func (n *Node) SetBluetoothEnabled(ctx context.Context, enabled bool) error {
 	}
 	n.wakeBluetooth()
 	n.log.Info("Bluetooth setting changed", "enabled", enabled)
+	n.reportBluetooth(ctx)
 	return nil
 }
 
@@ -127,5 +128,6 @@ func (n *Node) SetBluetoothPreferText(ctx context.Context, prefer bool) error {
 		return fmt.Errorf("node: store the Bluetooth text preference: %w", err)
 	}
 	n.log.Info("Bluetooth text preference changed", "prefer_text", prefer)
+	n.reportBluetooth(ctx)
 	return nil
 }

@@ -319,6 +319,13 @@ commands:
   settings ttl reset          back to the default lifetimes
   settings remote on|off      allow paired devices to change the confirmation
                               flags of this device remotely
+  settings bluetooth          show the state of the Bluetooth path
+  settings bluetooth on|off   turn the Bluetooth path on or off
+  settings bluetooth prefer-text on|off
+                              keep text on Bluetooth or on the relay when no
+                              local network is available
+  settings bluetooth limit <size>
+                              largest text item for Bluetooth, like 64k
   settings export [path]      write the settings as a JSON file, or print the
                               document when no path is given
   settings import <path|->    apply the settings of a JSON file; keys the file

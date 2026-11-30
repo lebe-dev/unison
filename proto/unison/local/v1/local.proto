@@ -28,6 +28,22 @@ enum Path {
   PATH_BLUETOOTH = 3;
 }
 
+// Permission of the operating system for Bluetooth.
+enum BluetoothPermission {
+  // The backend did not report the permission yet.
+  BLUETOOTH_PERMISSION_UNSPECIFIED = 0;
+  BLUETOOTH_PERMISSION_GRANTED = 1;
+  BLUETOOTH_PERMISSION_DENIED = 2;
+}
+
+// State of the local Bluetooth adapter.
+enum BluetoothAdapter {
+  // The backend did not report the adapter yet.
+  BLUETOOTH_ADAPTER_UNSPECIFIED = 0;
+  BLUETOOTH_ADAPTER_OFF = 1;
+  BLUETOOTH_ADAPTER_ON = 2;
+}
+
 // Content kind of a clip item.
 enum Kind {
   KIND_UNSPECIFIED = 0;
@@ -97,6 +113,8 @@ enum EventKind {
   EVENT_KIND_MEDIATED_PAIR_COMPLETED = 18;
   // A mediated pairing exchange ended without a new device.
   EVENT_KIND_MEDIATED_PAIR_CANCELED = 19;
+  // The Bluetooth path changed its state.
+  EVENT_KIND_BLUETOOTH = 20;
 }
 
 // Why an operation failed, so a client can show a short message in plain
@@ -291,6 +309,24 @@ message NetworkState {
   bool data_saver = 7;
 }
 
+// State of the Bluetooth path of this device. Bluetooth carries clipboard text
+// only, so images and files keep using the local network or the relay.
+message BluetoothState {
+  // The platform provides a Bluetooth backend.
+  bool supported = 1;
+  // The user turned the path on. The path may stay down while the adapter is
+  // off or the permission is missing.
+  bool enabled = 2;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  bool prefer_text = 3;
+  BluetoothPermission permission = 4;
+  BluetoothAdapter adapter = 5;
+  // Short explanation of an unavailable state, in English. Empty when the path
+  // can run.
+  string detail = 6;
+}
+
 // A paired device.
 message Device {
   // Device ID in lowercase hex.
@@ -445,6 +481,8 @@ message Event {
   // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
   // EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
   bool protocol_older = 19;
+  // State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+  BluetoothState bluetooth = 20;
 }
 
 // State of the pairing window.
@@ -545,6 +583,13 @@ message Settings {
   // The user allows every paired device to change the confirmation flags of
   // this device remotely.
   bool allow_remote_settings = 17;
+  // The Bluetooth path may be used. It is off by default.
+  bool bluetooth_enabled = 18;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  bool bluetooth_prefer_text = 19;
+  // Largest text item transferred over Bluetooth, in bytes.
+  int64 bluetooth_max_size_bytes = 20;
 }
 
 message GetStatusRequest {}
@@ -577,6 +622,8 @@ message GetStatusResponse {
   string keystore_backend = 13;
   // Protocol version of this daemon.
   uint32 protocol_version = 14;
+  // State of the Bluetooth path.
+  BluetoothState bluetooth = 15;
 }
 
 message WatchEventsRequest {}
@@ -991,6 +1038,13 @@ message UpdateSettingsRequest {
   // The user allows every paired device to change the confirmation flags of
   // this device remotely.
   optional bool allow_remote_settings = 19;
+  // The Bluetooth path may be used.
+  optional bool bluetooth_enabled = 20;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  optional bool bluetooth_prefer_text = 21;
+  // Largest text item transferred over Bluetooth, in bytes.
+  optional int64 bluetooth_max_size_bytes = 22;
 }
 
 message UpdateSettingsResponse {

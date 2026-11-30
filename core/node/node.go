@@ -246,6 +246,9 @@ type Node struct {
 	btSeen map[string]bluetoothCandidate
 	// btSig wakes the Bluetooth session loop when the setting changes.
 	btSig chan struct{}
+	// btLast is the Bluetooth state reported last, so a change is published
+	// once.
+	btLast *BluetoothStatus
 
 	// relayMu guards the relay client of the stored settings.
 	relayMu     sync.Mutex

@@ -135,6 +135,85 @@ func connectBluetoothText(t *testing.T, pair bluetoothPair) {
 	waitPath(t, pair.b, pair.a.DeviceID(), model.PathBluetooth)
 }
 
+// waitBluetoothEvent waits until a Bluetooth state event matches want.
+func waitBluetoothEvent(t *testing.T, sub *Subscriber, want func(*BluetoothStatus) bool) Event {
+	t.Helper()
+
+	timeout := time.After(testTimeout)
+	for {
+		select {
+		case event, ok := <-sub.Events():
+			if !ok {
+				t.Fatal("subscription closed while waiting for a Bluetooth state")
+			}
+			if event.Kind == EventBluetoothState && event.Bluetooth != nil && want(event.Bluetooth) {
+				return event
+			}
+		case <-timeout:
+			t.Fatalf("no Bluetooth state event within %v", testTimeout)
+		}
+	}
+}
+
+// TestBluetoothStatus checks the reported state of the path and the events that
+// follow a change.
+func TestBluetoothStatus(t *testing.T) {
+	network := vnet.NewNetwork()
+	bus := fake.NewBus()
+	radio := fake.NewRadio()
+	t.Cleanup(func() { _ = radio.Close() })
+	adapter := radio.Adapter()
+	n := newBluetoothNodeWith(t, network, bus, adapter, 3900, nil)
+	n.start(t)
+
+	status, err := n.BluetoothStatus(ctxOf(t))
+	if err != nil {
+		t.Fatalf("read the Bluetooth status: %v", err)
+	}
+	if !status.Supported || status.Enabled || !status.PreferText {
+		t.Fatalf("initial status is %+v", status)
+	}
+	if status.Permission != ports.PermissionGranted || status.Adapter != ports.AdapterOn {
+		t.Fatalf("initial radio state is %+v", status)
+	}
+
+	events := n.subscribe(t)
+	if err := n.SetBluetoothEnabled(ctxOf(t), true); err != nil {
+		t.Fatalf("enable bluetooth: %v", err)
+	}
+	event := waitBluetoothEvent(t, events, func(s *BluetoothStatus) bool { return s.Enabled })
+	if !event.Bluetooth.PreferText {
+		t.Error("the event lost the text preference")
+	}
+
+	if err := n.SetBluetoothPreferText(ctxOf(t), false); err != nil {
+		t.Fatalf("set the text preference: %v", err)
+	}
+	waitBluetoothEvent(t, events, func(s *BluetoothStatus) bool { return !s.PreferText })
+
+	waitBluetoothRunning(t, n)
+	adapter.SetAdapter(false)
+	waitBluetoothEvent(t, events, func(s *BluetoothStatus) bool { return s.Adapter == ports.AdapterOff })
+}
+
+// TestBluetoothStatusWithoutRadio checks the state of a platform without a
+// Bluetooth backend.
+func TestBluetoothStatusWithoutRadio(t *testing.T) {
+	n := newTestNode(t, vnet.NewNetwork(), fake.NewBus(), 3904)
+	n.start(t)
+
+	status, err := n.BluetoothStatus(ctxOf(t))
+	if err != nil {
+		t.Fatalf("read the Bluetooth status: %v", err)
+	}
+	if status.Supported {
+		t.Fatal("a node without a radio reports Bluetooth support")
+	}
+	if status.Enabled || !status.PreferText {
+		t.Fatalf("defaults of a node without a radio are %+v", status)
+	}
+}
+
 // TestBluetoothTextSync checks that a text item reaches the peer over Bluetooth
 // when the local network is gone.
 func TestBluetoothTextSync(t *testing.T) {

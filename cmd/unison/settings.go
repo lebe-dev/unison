@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/settingsfile"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
+	"github.com/lebe-dev/unison/proto/unison/local/v1/localv1connect"
 )
 
 // settings prints the settings of the daemon and changes the lifetimes of the
@@ -34,6 +36,8 @@ func (a *app) settings(ctx context.Context, args []string) error {
 		return a.settingsTTL(ctx, rest)
 	case "remote":
 		return a.settingsRemote(ctx, rest)
+	case "bluetooth":
+		return a.settingsBluetooth(ctx, rest)
 	case "export":
 		return a.settingsExport(ctx, rest)
 	case "import":
@@ -63,7 +67,104 @@ func (a *app) showSettings(ctx context.Context) error {
 	a.field("downloads", settings.GetDownloadsDir())
 	a.field("ad params", onOff(settings.GetStripTracking()))
 	a.field("remote changes", onOff(settings.GetAllowRemoteSettings()))
+	a.field("bluetooth", onOff(settings.GetBluetoothEnabled()))
+	a.field("bluetooth text", bluetoothPreferText(settings.GetBluetoothPreferText()))
+	a.field("bluetooth limit", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
 	return a.writeTTLs(settings)
+}
+
+// settingsBluetooth prints or changes the Bluetooth settings.
+func (a *app) settingsBluetooth(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("settings bluetooth")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	request := &localv1.UpdateSettingsRequest{}
+	switch {
+	case len(positional) == 1:
+		enabled, err := onOffValue(positional[0])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothEnabled = &enabled
+	case len(positional) == 2 && positional[0] == "prefer-text":
+		prefer, err := onOffValue(positional[1])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothPreferText = &prefer
+	case len(positional) == 2 && positional[0] == "limit":
+		limit, err := parseSize(positional[1])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothMaxSizeBytes = &limit
+	case len(positional) == 0:
+		return a.settingsBluetoothState(ctx)
+	default:
+		return a.usageError("settings bluetooth takes on|off, prefer-text on|off or limit <size>")
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	response, err := client.UpdateSettings(ctx, connect.NewRequest(request))
+	if err != nil {
+		return fmt.Errorf("change the Bluetooth settings: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(response.Msg)
+	}
+	settings := response.Msg.GetSettings()
+	if request.BluetoothMaxSizeBytes != nil {
+		a.info("bluetooth limit is %s", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
+		return nil
+	}
+	a.info("bluetooth is %s", bluetoothStateSummary(ctx, client, settings.GetBluetoothEnabled()))
+	return nil
+}
+
+// settingsBluetoothState prints the Bluetooth state of the daemon.
+func (a *app) settingsBluetoothState(ctx context.Context) error {
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	response, err := client.GetStatus(ctx, connect.NewRequest(&localv1.GetStatusRequest{}))
+	if err != nil {
+		return fmt.Errorf("read the Bluetooth state: %w", err)
+	}
+	state := response.Msg.GetBluetooth()
+	if state == nil {
+		state = &localv1.BluetoothState{}
+	}
+	if a.json {
+		return a.writeJSON(state)
+	}
+	a.info("bluetooth is %s", bluetoothStateText(state))
+	return nil
+}
+
+// bluetoothStateSummary describes the radio state after an update.
+func bluetoothStateSummary(ctx context.Context, client localv1connect.UnisonServiceClient, enabled bool) string {
+	if !enabled {
+		return "off"
+	}
+	status, err := client.GetStatus(ctx, connect.NewRequest(&localv1.GetStatusRequest{}))
+	if err != nil {
+		return "on"
+	}
+	return bluetoothStateText(status.Msg.GetBluetooth())
+}
+
+// bluetoothPreferText renders the preference of text over the relay.
+func bluetoothPreferText(prefer bool) string {
+	if prefer {
+		return "bluetooth"
+	}
+	return "relay"
 }
 
 // settingsRemote turns the permission of every paired device to change the
@@ -291,6 +392,34 @@ func ttlRequest(kind, value string) (*localv1.UpdateSettingsRequest, error) {
 		return nil, fmt.Errorf("unknown kind %q, want text, image or files", kind)
 	}
 	return request, nil
+}
+
+// parseSize parses a byte size like "65536", "64k" or "1M". A suffix is a
+// power of KiB.
+func parseSize(value string) (int64, error) {
+	text := strings.ToLower(strings.TrimSpace(value))
+	multiplier := int64(1)
+	for _, suffix := range []struct {
+		name   string
+		factor int64
+	}{
+		{"kib", 1 << 10},
+		{"mib", 1 << 20},
+		{"k", 1 << 10},
+		{"m", 1 << 20},
+	} {
+		tail, ok := strings.CutSuffix(text, suffix.name)
+		if ok {
+			text = strings.TrimSpace(tail)
+			multiplier = suffix.factor
+			break
+		}
+	}
+	count, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || count <= 0 || count > math.MaxInt64/multiplier {
+		return 0, fmt.Errorf("invalid size %q, use bytes or a value like 64k", value)
+	}
+	return count * multiplier, nil
 }
 
 // parseLifetime parses a lifetime like "24h", "90m" or "7d" into seconds.
