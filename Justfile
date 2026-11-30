@@ -208,6 +208,56 @@ btspike:
     mkdir -p bin
     BTSPIKE_RESULT="{{justfile_directory()}}/bin/btspike-results.json" go test -count=1 -v -tags btspike ./core/bluetooth ./internal/btspike
 
+# Run the unit tests of the Bluetooth core with the race detector.
+test-bluetooth:
+    go test -count=1 -race ./core/bluetooth ./core/ports/fake ./core/pairing ./core/policy ./core/discovery ./core/clip
+
+# Run the node scenarios of the Bluetooth path over the fake radio with the race detector.
+test-bluetooth-node:
+    go test -count=1 -race -timeout 20m -run 'Bluetooth|MultiPath|Migration|Reachability|Takeover' ./core/node
+
+# Run the end-to-end scenarios of the Bluetooth path over the fake radio.
+test-bluetooth-e2e:
+    go test -count=1 -timeout 10m ./e2e/bluetooth
+
+# Prove that the end-to-end checks fail on an injected duplicate event and a
+# corrupt payload, so a passing run is not vacuous.
+test-bluetooth-e2e-negative:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if BT_E2E_INJECT=duplicate go test -count=1 -run '^TestPathMigration$' ./e2e/bluetooth >/dev/null 2>&1; then
+        echo "the duplicate event check accepted an injected duplicate" >&2
+        exit 1
+    fi
+    if BT_E2E_INJECT=corrupt go test -count=1 -run '^TestHistoryBlobArrivesOverRelay$' ./e2e/bluetooth >/dev/null 2>&1; then
+        echo "the payload check accepted an injected corruption" >&2
+        exit 1
+    fi
+    echo "ok: the e2e checks reject a duplicate event and a corrupt payload"
+
+# Run the Bluetooth checks that need neither hardware nor a second device.
+test-bluetooth-all: test-bluetooth test-bluetooth-node test-bluetooth-e2e test-bluetooth-e2e-negative
+
+# Fuzz the Bluetooth metadata and fragment parsers for the given time each.
+fuzz-bluetooth time="10s":
+    just fuzz-target ./core/bluetooth FuzzDecodeMetadata {{time}}
+    just fuzz-target ./core/bluetooth FuzzParseFragment {{time}}
+
+# Run the Bluetooth unit tests and the Kotlin checks of the Android app.
+test-bluetooth-android: aar
+    ./android/gradlew -p android :app:testDebugUnitTest --tests 'app.unison.bluetooth.*' :app:ktlintMainSourceSetCheck :app:detekt
+
+# Run the Bluetooth and journal component tests of the desktop app.
+test-bluetooth-desktop:
+    cd desktop && yarn test src/lib/bluetooth.test.ts src/lib/journal.test.ts src/lib/history.test.ts
+
+# Build every Go package for the Windows and Linux desktop targets without cgo.
+build-cross:
+    GOOS=windows GOARCH=amd64 go build ./...
+    GOOS=windows GOARCH=arm64 go build ./...
+    GOOS=linux GOARCH=amd64 go build ./...
+    GOOS=linux GOARCH=arm64 go build ./...
+
 # Build the binaries of the end-to-end scenarios.
 e2e-build: lint-go build-unisond-host
     go build -trimpath -ldflags "{{debug_ldflags}}" -o bin/unison ./cmd/unison
@@ -217,19 +267,23 @@ e2e-build: lint-go build-unisond-host
 e2e *scenarios: e2e-build
     e2e/run.sh {{scenarios}}
 
-# Lint and build the Go sources for Windows from any host.
+# Lint and build the Go sources for Windows from any host. Parallel runners are
+# allowed, so the Linux check can run next to it.
 vet-windows:
-    GOOS=windows golangci-lint run
+    GOOS=windows golangci-lint run --allow-parallel-runners
+    GOOS=windows go vet ./...
     GOOS=windows go build ./...
 
-# Lint and build the Go sources for Linux amd64 from any host.
+# Lint and build the Go sources for Linux amd64 from any host. Parallel runners
+# are allowed, so the Windows check can run next to it.
 vet-linux:
-    GOOS=linux GOARCH=amd64 golangci-lint run
+    GOOS=linux GOARCH=amd64 golangci-lint run --allow-parallel-runners
+    GOOS=linux GOARCH=amd64 go vet ./...
     GOOS=linux GOARCH=amd64 go build ./...
 
 # Lint the Go sources, including the security checks of gosec and the format.
 lint-go:
-    golangci-lint run
+    golangci-lint run --allow-parallel-runners
 
 # Lint the protobuf definitions.
 proto-lint:
