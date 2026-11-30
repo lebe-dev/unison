@@ -53,11 +53,11 @@ that come from the daemon are shown as they are.
 
 The Settings screen groups its sections into five tabs: General holds the device name, appearance,
 dashboard, startup, the updates, the application log and the settings file, Clipboard holds the pause, the
-confirmation of new devices, tracking parameters and the history lifetimes, Files holds the received
-folder and the network policy, Network holds the friends search, the remote settings switch and the
-relay, and Privacy holds diagnostics and the keystore warning. The state of the daemon and the
-notices stay above the tabs, so a lost connection is visible from every tab. The screen opens on
-General.
+confirmation of new devices, tracking parameters, the hiding of confidential data and the history
+lifetimes, Files holds the received folder and the network policy, Network holds the friends search, the
+remote settings switch and the relay, and Privacy holds diagnostics and the keystore warning. The state of
+the daemon and the notices stay above the tabs, so a lost connection is visible from every tab. The screen
+opens on General.
 
 ### Dashboard
 

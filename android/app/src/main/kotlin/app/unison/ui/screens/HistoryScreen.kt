@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unison.R
 import app.unison.history.HistoryText
+import app.unison.privacy.SensitiveText
 import app.unison.ui.ConfirmDialog
 import app.unison.ui.ErrorCard
 import app.unison.ui.IconTile
@@ -61,6 +62,7 @@ fun HistoryScreen(
     history: HistoryState,
     status: Local.GetStatusResponse?,
     held: Set<String>,
+    maskSensitive: Boolean = true,
     onRefresh: () -> Unit,
     onKindChange: (Local.Kind) -> Unit,
     onDeviceChange: (String) -> Unit,
@@ -154,6 +156,7 @@ fun HistoryScreen(
                         device = deviceName(status, entry.item.origin),
                         busy = entry.item.id in history.busy,
                         held = entry.item.id in held,
+                        maskSensitive = maskSensitive,
                         onCopy = { onCopy(entry) },
                         onApply = { onApply(entry) },
                         onDownload = { onDownload(entry) },
@@ -258,6 +261,7 @@ private fun HistoryRow(
     device: String,
     busy: Boolean,
     held: Boolean,
+    maskSensitive: Boolean,
     onCopy: () -> Unit,
     onApply: () -> Unit,
     onDownload: () -> Unit,
@@ -307,7 +311,7 @@ private fun HistoryRow(
                     }
                 }
 
-                val preview = previewOf(item)
+                val preview = previewOf(item, maskSensitive)
                 if (preview.isNotEmpty()) {
                     Text(
                         text = preview,
@@ -443,9 +447,15 @@ private fun devicesOf(
 
 /** Short preview of the item content. */
 @Composable
-private fun previewOf(item: Local.ClipItem): String =
+private fun previewOf(
+    item: Local.ClipItem,
+    maskSensitive: Boolean,
+): String =
     when (item.kind) {
-        Local.Kind.KIND_TEXT -> HistoryText.text(item)
+        Local.Kind.KIND_TEXT -> {
+            val text = HistoryText.fullText(item)
+            HistoryText.preview(if (maskSensitive) SensitiveText.mask(text) else text)
+        }
         Local.Kind.KIND_FILES -> {
             val names = HistoryText.fileNames(item)
             if (names.rest > 0) {

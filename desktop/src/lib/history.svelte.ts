@@ -9,6 +9,8 @@ import { daemon } from "./daemon.svelte";
 import { errorText } from "./errors";
 import { historyTitle, kindLabel } from "./format";
 import { translate } from "./i18n";
+import { privacy } from "./privacy.svelte";
+import { maskSensitive } from "./sensitive";
 import { updateTray, type TrayRecentItem } from "./tray";
 
 /** Items a screen asks for at once. The daemon caps the number itself. */
@@ -283,7 +285,7 @@ function trayLabel(item: HistoryItem): string {
   if (!info) {
     return "";
   }
-  const title = historyTitle(info);
+  const title = historyTitle(info, privacy.maskSensitive ? maskSensitive : undefined);
   if (info.kind === Kind.TEXT) {
     return title;
   }

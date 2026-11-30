@@ -87,6 +87,7 @@ fun DashboardScreen(
             entry = entry,
             busy = entry.item.id in busy,
             held = entry.item.id in held,
+            maskSensitive = panel.maskSensitive,
             onClose = { previewId = null },
             onCopy = { panel.onCopy(entry) },
             onDownload = { panel.onDownload(entry) },
@@ -176,7 +177,13 @@ private fun DashboardTabContent(
             }
         DashboardTab.TEXT ->
             DashboardEntryList(entries = entries) { entry, units, shape ->
-                TextCard(entry = entry, units = units, shape = shape, actions = actions)
+                TextCard(
+                    entry = entry,
+                    units = units,
+                    shape = shape,
+                    actions = actions,
+                    maskSensitive = panel.maskSensitive,
+                )
             }
     }
 }
@@ -195,6 +202,7 @@ data class DashboardPanel(
     val state: DashboardState,
     val thumbnail: HistoryThumbnailLoader,
     val devices: List<Local.Device> = emptyList(),
+    val maskSensitive: Boolean = true,
     val onRefresh: () -> Unit,
     val onCopy: (Local.HistoryItem) -> Unit,
     val onSend: (Local.HistoryItem, String) -> Unit = { _, _ -> },

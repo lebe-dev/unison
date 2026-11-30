@@ -636,6 +636,13 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.stripTrackingHint":
     "Из ссылок в буфере обмена удаляются utm, fbclid, gclid и подобные параметры.",
   "settings.stripTrackingFailed": "Не удалось изменить настройку параметров отслеживания.",
+  "settings.maskSensitive": "Скрывать конфиденциальные данные",
+  "settings.maskSensitiveHint":
+    "API-токены и пароли показываются в истории точками, пока вы по ним не нажмёте.",
+  "sensitive.revealAria": "Показать конфиденциальное значение",
+  "sensitive.hideAria": "Скрыть конфиденциальное значение",
+  "sensitive.revealTitle": "Конфиденциальное значение. Нажмите, чтобы показать.",
+  "sensitive.hideTitle": "Конфиденциальное значение. Нажмите, чтобы скрыть.",
   "settings.applicationLog": "Журнал приложения",
   "settings.applicationLogHint": "Записи, которые помогают поддержке найти проблему.",
   "settings.settingsFile": "Файл настроек",

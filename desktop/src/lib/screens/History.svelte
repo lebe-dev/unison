@@ -18,6 +18,8 @@
   import ImageCanvas from "../ImageCanvas.svelte";
   import Notice from "../Notice.svelte";
   import PreviewDialog from "../PreviewDialog.svelte";
+  import { privacy } from "../privacy.svelte";
+  import { maskSensitive } from "../sensitive";
 
   /** Height of one row of the feed, in pixels. */
   const ROW_HEIGHT = 88;
@@ -111,7 +113,7 @@
       return fileNames(info).join(", ");
     }
     if (info.kind === Kind.TEXT) {
-      return textSnippet(info, 140);
+      return textSnippet(info, 140, privacy.maskSensitive ? maskSensitive : undefined);
     }
     return t("history.storedAs", {
       mime: info.representations[0]?.mimeType ?? t("history.anImage"),

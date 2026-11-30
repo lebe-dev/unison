@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Kind, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
+  import { Kind, type ClipItem, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { DASHBOARD_KINDS, dashboard, type DashboardKind } from "../dashboard.svelte";
@@ -24,6 +24,9 @@
   import ImageCanvas from "../ImageCanvas.svelte";
   import Notice from "../Notice.svelte";
   import PreviewDialog from "../PreviewDialog.svelte";
+  import { privacy } from "../privacy.svelte";
+  import { maskSensitive } from "../sensitive";
+  import SensitiveText from "../SensitiveText.svelte";
   import Spinner from "../Spinner.svelte";
   import Tabs from "../Tabs.svelte";
   import UpdateBanner from "../UpdateBanner.svelte";
@@ -223,6 +226,15 @@
 
   function fileLabel(name: string): string {
     return name || t("common.item");
+  }
+
+  /** textCardSnippet returns the snippet of a text card with its secrets
+   * hidden. */
+  function textCardSnippet(item: ClipItem): string {
+    return (
+      textSnippet(item, 180, privacy.maskSensitive ? maskSensitive : undefined) ||
+      t("format.textItem")
+    );
   }
 
   function originName(origin: string): string {
@@ -432,7 +444,7 @@
                   onclick={(event) => handleClick(event, item)}
                   oncontextmenu={(event) => openMenu(event, item)}
                 >
-                  <span class="snippet">{textSnippet(info, 180) || t("format.textItem")}</span>
+                  <span class="snippet">{textCardSnippet(info)}</span>
                   <span class="row meta">
                     <span>{formatDateTime(info.createdAtUnixMs)}</span>
                     <span>{formatBytes(itemSize(info))}</span>
@@ -483,7 +495,7 @@
     <PreviewDialog
       ariaLabel={t("dashboard.previewAria")}
       closeAriaLabel={t("dashboard.closePreviewAria")}
-      title={historyTitle(info)}
+      title={historyTitle(info, privacy.maskSensitive ? maskSensitive : undefined)}
       onClose={closePreview}
       actions={previewActions}
     >
@@ -512,7 +524,10 @@
           <p class="muted">{t("history.notDownloaded")}</p>
         {/if}
       {:else if info.kind === Kind.TEXT}
-        <pre class="text">{textContent(info)}</pre>
+        <pre class="text"><SensitiveText
+            text={textContent(info)}
+            enabled={privacy.maskSensitive}
+          /></pre>
       {:else}
         {@const previewMeta = fileMetaParts(preview)}
         <div class="preview-files-wrap">

@@ -367,6 +367,22 @@ internal fun Links(
     )
 }
 
+/** Hiding of the API tokens and passwords found in the clipboard texts. */
+@Composable
+internal fun SensitiveContent(
+    enabled: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    SectionTitle(text = stringResource(R.string.settings_section_sensitive))
+    SettingsSwitch(
+        title = stringResource(R.string.settings_mask_sensitive),
+        hint = stringResource(R.string.settings_mask_sensitive_hint),
+        checked = enabled,
+        tag = MASK_SENSITIVE_TAG,
+        onChange = onChange,
+    )
+}
+
 /**
  * Temporary search for Friends devices. The core publishes and browses the
  * Friends tags for 15 minutes, and only then can a new Friends pair connect
@@ -503,6 +519,9 @@ internal const val DIAGNOSTICS_TAG = "settings.diagnostics"
 
 /** Tag of the switch of the tracking parameters removal. */
 internal const val STRIP_TRACKING_TAG = "settings.strip_tracking"
+
+/** Tag of the switch that hides the secrets of the clipboard texts. */
+internal const val MASK_SENSITIVE_TAG = "settings.mask_sensitive"
 
 /** Tag of the switch of the search for Friends devices. */
 internal const val FRIENDS_DISCOVERY_TAG = "settings.friends_discovery"

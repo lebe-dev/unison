@@ -24,10 +24,12 @@ data class DeviceSettingsPanel(
 /** State and callbacks for the Clipboard settings page. */
 data class ClipboardSettingsPanel(
     val stripTracking: Boolean,
+    val maskSensitive: Boolean = true,
     val onPause: (PauseRequest) -> Unit = {},
     val onSelfConfirmationChange: (Local.ConfirmationScope, Boolean) -> Unit = { _, _ -> },
     val onAllowRemoteSettingsChange: (Boolean) -> Unit = {},
     val onStripTrackingChange: (Boolean) -> Unit = {},
+    val onMaskSensitiveChange: (Boolean) -> Unit = {},
 )
 
 /** State and callbacks for the Files settings page. */

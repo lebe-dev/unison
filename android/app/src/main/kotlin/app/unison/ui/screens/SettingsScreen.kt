@@ -141,6 +141,12 @@ private fun SettingsPageContent(
             SettingsCard {
                 Links(enabled = clipboard.stripTracking, onChange = clipboard.onStripTrackingChange)
             }
+            SettingsCard {
+                SensitiveContent(
+                    enabled = clipboard.maskSensitive,
+                    onChange = clipboard.onMaskSensitiveChange,
+                )
+            }
         }
         SettingsPage.FILES -> {
             val files = panel.files

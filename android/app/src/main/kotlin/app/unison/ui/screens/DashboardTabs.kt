@@ -50,6 +50,7 @@ import app.unison.history.HistoryText
 import app.unison.history.HistoryThumbnailLoader
 import app.unison.history.HistoryThumbnails
 import app.unison.history.SizeUnits
+import app.unison.privacy.SensitiveText
 import app.unison.ui.IconTile
 import app.unison.ui.groupItemColor
 import app.unison.ui.groupShape
@@ -194,6 +195,7 @@ internal fun TextCard(
     units: SizeUnits,
     shape: Shape,
     actions: DashboardItemActions,
+    maskSensitive: Boolean = true,
 ) {
     val item = entry.item
     DashboardItemCard(
@@ -205,8 +207,10 @@ internal fun TextCard(
         iconContent = MaterialTheme.colorScheme.onTertiaryContainer,
         actions = actions,
     ) {
+        val full = HistoryText.fullText(item)
+        val text = HistoryText.preview(if (maskSensitive) SensitiveText.mask(full) else full)
         Text(
-            text = HistoryText.text(item).ifEmpty { stringResource(R.string.kind_text) },
+            text = text.ifEmpty { stringResource(R.string.kind_text) },
             style = MaterialTheme.typography.bodyLarge,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,

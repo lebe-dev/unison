@@ -49,6 +49,7 @@
   import JournalSettings from "./JournalSettings.svelte";
   import RelaySection from "./RelaySection.svelte";
   import { dashboard, DASHBOARD_LIMIT_OPTIONS, isDashboardLimit } from "../dashboard.svelte";
+  import { privacy } from "../privacy.svelte";
   import { theme } from "../theme.svelte";
   import { updater } from "../updater.svelte";
   import type { CheckInterval } from "../updater";
@@ -915,6 +916,17 @@
                 <span>
                   {t("settings.stripTracking")}
                   <small>{t("settings.stripTrackingHint")}</small>
+                </span>
+              </label>
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={privacy.maskSensitive}
+                  onchange={(event) => privacy.setMaskSensitive(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.maskSensitive")}
+                  <small>{t("settings.maskSensitiveHint")}</small>
                 </span>
               </label>
             </div>

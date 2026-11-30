@@ -184,9 +184,20 @@ function decodeText(rep: Representation | undefined): string {
   return new TextDecoder().decode(rep.inlineBytes);
 }
 
-/** textSnippet returns the inline text of an item on a single line. */
-export function textSnippet(item: ClipItem | undefined, limit = 80): string {
-  const line = textContent(item).replace(/\s+/g, " ").trim();
+/** textSnippet returns the inline text of an item on a single line, with an
+ * optional change applied before it is shortened. */
+export function textSnippet(
+  item: ClipItem | undefined,
+  limit = 80,
+  transform?: (text: string) => string,
+): string {
+  const text = textContent(item);
+  return snippetText(transform ? transform(text) : text, limit);
+}
+
+/** snippetText returns text on a single line, shortened to the limit. */
+export function snippetText(text: string, limit = 80): string {
+  const line = text.replace(/\s+/g, " ").trim();
   if (line.length <= limit) {
     return line;
   }
@@ -205,14 +216,18 @@ export function textContent(item: ClipItem | undefined): string {
 }
 
 /** historyTitle returns a short title of a history entry. It never contains
- * more than a few words of a text item. */
-export function historyTitle(item: ClipItem | undefined): string {
+ * more than a few words of a text item. An optional change is applied to the
+ * text before it is shortened. */
+export function historyTitle(
+  item: ClipItem | undefined,
+  transform?: (text: string) => string,
+): string {
   if (!item) {
     return "";
   }
   switch (item.kind) {
     case Kind.TEXT: {
-      const snippet = textSnippet(item, 60);
+      const snippet = textSnippet(item, 60, transform);
       return snippet || translate("format.textItem");
     }
     case Kind.IMAGE:

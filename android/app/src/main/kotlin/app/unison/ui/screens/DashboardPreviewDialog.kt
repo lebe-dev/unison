@@ -20,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.unison.R
 import app.unison.history.HistoryText
+import app.unison.privacy.SensitiveText
+import app.unison.ui.SpoilerText
 import app.unison.ui.sizeUnits
 import unison.local.v1.Local
 
@@ -29,6 +31,7 @@ internal fun DashboardPreviewDialog(
     entry: Local.HistoryItem,
     busy: Boolean,
     held: Boolean,
+    maskSensitive: Boolean = true,
     onClose: () -> Unit,
     onCopy: () -> Unit,
     onDownload: () -> Unit,
@@ -38,10 +41,10 @@ internal fun DashboardPreviewDialog(
     val item = entry.item
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(text = previewTitle(item)) },
+        title = { Text(text = previewTitle(item, maskSensitive)) },
         text = {
             Column(modifier = Modifier.testTag(PREVIEW_TAG)) {
-                PreviewBody(entry = entry)
+                PreviewBody(entry = entry, maskSensitive = maskSensitive)
                 Row(
                     modifier =
                         Modifier
@@ -95,14 +98,18 @@ internal fun DashboardPreviewDialog(
 
 /** Content of the preview of a file or a text entry. */
 @Composable
-private fun PreviewBody(entry: Local.HistoryItem) {
+private fun PreviewBody(
+    entry: Local.HistoryItem,
+    maskSensitive: Boolean,
+) {
     val item = entry.item
     if (item.kind == Local.Kind.KIND_FILES) {
         PreviewFiles(entry = entry)
     } else {
         SelectionContainer {
-            Text(
+            SpoilerText(
                 text = HistoryText.fullText(item).ifEmpty { stringResource(R.string.kind_text) },
+                enabled = maskSensitive,
                 style = MaterialTheme.typography.bodyMedium,
                 modifier =
                     Modifier
@@ -138,10 +145,17 @@ private fun PreviewFiles(entry: Local.HistoryItem) {
 
 /** Name of an item in the title of the preview. */
 @Composable
-private fun previewTitle(item: Local.ClipItem): String =
+private fun previewTitle(
+    item: Local.ClipItem,
+    maskSensitive: Boolean,
+): String =
     when (item.kind) {
-        Local.Kind.KIND_TEXT ->
-            HistoryText.text(item, PREVIEW_TITLE_LENGTH).ifEmpty { stringResource(R.string.kind_text) }
+        Local.Kind.KIND_TEXT -> {
+            val full = HistoryText.fullText(item)
+            HistoryText
+                .preview(if (maskSensitive) SensitiveText.mask(full) else full, PREVIEW_TITLE_LENGTH)
+                .ifEmpty { stringResource(R.string.kind_text) }
+        }
         Local.Kind.KIND_FILES ->
             HistoryText.fileNames(item).shown.ifEmpty { stringResource(R.string.kind_files) }
         else -> stringResource(R.string.kind_image)

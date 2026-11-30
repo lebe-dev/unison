@@ -198,6 +198,7 @@ fun UnisonRoot(
                     history = history,
                     status = state.status,
                     held = held,
+                    maskSensitive = settings.clipboard.maskSensitive,
                     onRefresh = onRefreshHistory,
                     onKindChange = onHistoryKindChange,
                     onDeviceChange = onHistoryDeviceChange,

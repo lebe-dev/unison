@@ -69,6 +69,9 @@ object UnisonSettings {
     /** Number of newest items each tab of the dashboard shows. */
     const val KEY_DASHBOARD_LIMIT = "dashboard.limit"
 
+    /** Hide the secrets that the screens find in the clipboard texts. */
+    const val KEY_MASK_SENSITIVE = "privacy.mask_sensitive"
+
     /** True when the app looks for a new release in the background. */
     const val KEY_UPDATES_ENABLED = "updates.enabled"
 
@@ -193,5 +196,20 @@ object UnisonSettings {
         context
             .getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit { putInt(KEY_DASHBOARD_LIMIT, DashboardLimit.normalize(value)) }
+    }
+
+    /** True when the screens hide the secrets of the clipboard texts. */
+    fun maskSensitive(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_MASK_SENSITIVE, true)
+    }
+
+    fun setMaskSensitive(
+        context: Context,
+        value: Boolean,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putBoolean(KEY_MASK_SENSITIVE, value) }
     }
 }

@@ -628,6 +628,13 @@ export const en = {
   "settings.stripTrackingHint":
     "utm, fbclid, gclid and similar parameters are removed from the links in the clipboard.",
   "settings.stripTrackingFailed": "The tracking parameter setting could not be changed.",
+  "settings.maskSensitive": "Hide confidential data",
+  "settings.maskSensitiveHint":
+    "API tokens and passwords are shown as dots in the history until you click them.",
+  "sensitive.revealAria": "Show confidential value",
+  "sensitive.hideAria": "Hide confidential value",
+  "sensitive.revealTitle": "Confidential value. Click to show.",
+  "sensitive.hideTitle": "Confidential value. Click to hide.",
   "settings.applicationLog": "Application log",
   "settings.applicationLogHint": "Records that help support find a problem.",
   "settings.settingsFile": "Settings file",

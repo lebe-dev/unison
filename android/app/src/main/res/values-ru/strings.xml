@@ -143,6 +143,9 @@
     <string name="settings_strip_tracking">Удалять рекламные параметры</string>
     <string name="settings_strip_tracking_hint">Из ссылок в буфере обмена удаляются параметры UTM, fbclid, gclid и подобные.</string>
     <string name="settings_strip_tracking_failed">Не удалось сохранить настройку ссылок</string>
+    <string name="settings_section_sensitive">Конфиденциальные данные</string>
+    <string name="settings_mask_sensitive">Скрывать конфиденциальные данные</string>
+    <string name="settings_mask_sensitive_hint">API-токены и пароли показываются в истории точками, пока вы по ним не нажмёте.</string>
     <string name="settings_section_diagnostics">Диагностика</string>
     <string name="settings_diagnostics">Отправлять ошибки разработчику</string>
     <string name="settings_diagnostics_hint">Отчеты о сбоях помогают исправлять проблемы. Буфер обмена, имена устройств и файлы не отправляются.</string>

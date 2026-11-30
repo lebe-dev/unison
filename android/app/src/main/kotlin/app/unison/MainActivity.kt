@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
     private var deviceName by mutableStateOf("")
     private var operatingMode by mutableStateOf(OperatingMode.DEFAULT)
     private var dashboardLimit by mutableStateOf(DashboardLimit.DEFAULT)
+    private var maskSensitive by mutableStateOf(true)
     private var downloadsFolder by mutableStateOf<String?>(null)
     private var policy by mutableStateOf(PolicyDefaults.config)
     private var historyTtl by mutableStateOf(HistoryTtlDefaults.values)
@@ -114,6 +115,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         core = RunningCore(this)
         dashboardLimit = UnisonSettings.dashboardLimit(this)
+        maskSensitive = UnisonSettings.maskSensitive(this)
         thumbnails = HistoryThumbnails.cache(core::historyThumbnail)
         outbox = HistoryOutbox(this)
         lifecycleScope.launch(Dispatchers.IO) { outbox.clearExpired() }
@@ -170,6 +172,7 @@ class MainActivity : ComponentActivity() {
                                 state = dashboard,
                                 thumbnail = thumbnails::thumbnail,
                                 devices = state.sendTargets,
+                                maskSensitive = maskSensitive,
                                 onRefresh = appState::refreshDashboard,
                                 onCopy = { appState.copyHistoryItem(it.item.id) },
                                 onSend = { entry, deviceId -> appState.sendHistoryItem(entry.item.id, deviceId) },
@@ -285,10 +288,12 @@ class MainActivity : ComponentActivity() {
             clipboard =
                 ClipboardSettingsPanel(
                     stripTracking = state.stripTracking,
+                    maskSensitive = maskSensitive,
                     onPause = appState::setPause,
                     onSelfConfirmationChange = appState::setSelfConfirmation,
                     onAllowRemoteSettingsChange = appState::setAllowRemoteSettings,
                     onStripTrackingChange = appState::setStripTracking,
+                    onMaskSensitiveChange = ::saveMaskSensitive,
                 ),
             files =
                 FilesSettingsPanel(
@@ -614,6 +619,12 @@ class MainActivity : ComponentActivity() {
         UnisonSettings.setDashboardLimit(this, normalized)
         dashboardLimit = normalized
         appState.setDashboardLimit(normalized)
+    }
+
+    /** Stores whether the screens hide the secrets of the clipboard texts. */
+    private fun saveMaskSensitive(value: Boolean) {
+        UnisonSettings.setMaskSensitive(this, value)
+        maskSensitive = value
     }
 
     /** Stores the network policy in the core. */

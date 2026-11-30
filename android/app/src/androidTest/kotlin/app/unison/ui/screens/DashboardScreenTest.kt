@@ -116,6 +116,22 @@ class DashboardScreenTest {
     }
 
     @Test
+    fun textEntriesHideTheirSecrets() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    text = listOf(entry(id = "1", kind = Local.Kind.KIND_TEXT, text = "password=hunter2")),
+                ),
+        )
+
+        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+
+        compose.onNodeWithText("password=••••••").assertIsDisplayed()
+        compose.onNodeWithText("hunter2", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun emptyTabsAreExplained() {
         setContent(dashboard = DashboardState(loaded = true))
 
@@ -457,6 +473,7 @@ class DashboardScreenTest {
         kind: Local.Kind,
         size: Long = 11,
         complete: Boolean = true,
+        text: String = "hello world",
     ): Local.HistoryItem {
         val representation =
             when (kind) {
@@ -465,7 +482,7 @@ class DashboardScreenTest {
                         .newBuilder()
                         .setMimeType("text/plain")
                         .setSize(size)
-                        .setInlineBytes(ByteString.copyFromUtf8("hello world"))
+                        .setInlineBytes(ByteString.copyFromUtf8(text))
                         .build()
                 Local.Kind.KIND_FILES ->
                     Local.Representation
