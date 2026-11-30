@@ -262,6 +262,153 @@ public final class Mobile {
     // @@protoc_insertion_point(enum_scope:unison.mobile.v1.EventType)
   }
 
+  /**
+   * <pre>
+   * Error of one Bluetooth platform operation.
+   * </pre>
+   *
+   * Protobuf enum {@code unison.mobile.v1.BluetoothError}
+   */
+  public enum BluetoothError
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <code>BLUETOOTH_ERROR_UNSPECIFIED = 0;</code>
+     */
+    BLUETOOTH_ERROR_UNSPECIFIED(0),
+    /**
+     * <code>BLUETOOTH_ERROR_UNSUPPORTED = 1;</code>
+     */
+    BLUETOOTH_ERROR_UNSUPPORTED(1),
+    /**
+     * <code>BLUETOOTH_ERROR_PERMISSION = 2;</code>
+     */
+    BLUETOOTH_ERROR_PERMISSION(2),
+    /**
+     * <code>BLUETOOTH_ERROR_ADAPTER_OFF = 3;</code>
+     */
+    BLUETOOTH_ERROR_ADAPTER_OFF(3),
+    /**
+     * <code>BLUETOOTH_ERROR_BUSY = 4;</code>
+     */
+    BLUETOOTH_ERROR_BUSY(4),
+    /**
+     * <code>BLUETOOTH_ERROR_LINK_LOST = 5;</code>
+     */
+    BLUETOOTH_ERROR_LINK_LOST(5),
+    /**
+     * <code>BLUETOOTH_ERROR_TIMEOUT = 6;</code>
+     */
+    BLUETOOTH_ERROR_TIMEOUT(6),
+    /**
+     * <code>BLUETOOTH_ERROR_FAILED = 7;</code>
+     */
+    BLUETOOTH_ERROR_FAILED(7),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <code>BLUETOOTH_ERROR_UNSPECIFIED = 0;</code>
+     */
+    public static final int BLUETOOTH_ERROR_UNSPECIFIED_VALUE = 0;
+    /**
+     * <code>BLUETOOTH_ERROR_UNSUPPORTED = 1;</code>
+     */
+    public static final int BLUETOOTH_ERROR_UNSUPPORTED_VALUE = 1;
+    /**
+     * <code>BLUETOOTH_ERROR_PERMISSION = 2;</code>
+     */
+    public static final int BLUETOOTH_ERROR_PERMISSION_VALUE = 2;
+    /**
+     * <code>BLUETOOTH_ERROR_ADAPTER_OFF = 3;</code>
+     */
+    public static final int BLUETOOTH_ERROR_ADAPTER_OFF_VALUE = 3;
+    /**
+     * <code>BLUETOOTH_ERROR_BUSY = 4;</code>
+     */
+    public static final int BLUETOOTH_ERROR_BUSY_VALUE = 4;
+    /**
+     * <code>BLUETOOTH_ERROR_LINK_LOST = 5;</code>
+     */
+    public static final int BLUETOOTH_ERROR_LINK_LOST_VALUE = 5;
+    /**
+     * <code>BLUETOOTH_ERROR_TIMEOUT = 6;</code>
+     */
+    public static final int BLUETOOTH_ERROR_TIMEOUT_VALUE = 6;
+    /**
+     * <code>BLUETOOTH_ERROR_FAILED = 7;</code>
+     */
+    public static final int BLUETOOTH_ERROR_FAILED_VALUE = 7;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        return com.google.protobuf.Internal.throwCannotGetNumberOfUnrecognized();
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static BluetoothError valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static BluetoothError forNumber(int value) {
+      switch (value) {
+        case 0: return BLUETOOTH_ERROR_UNSPECIFIED;
+        case 1: return BLUETOOTH_ERROR_UNSUPPORTED;
+        case 2: return BLUETOOTH_ERROR_PERMISSION;
+        case 3: return BLUETOOTH_ERROR_ADAPTER_OFF;
+        case 4: return BLUETOOTH_ERROR_BUSY;
+        case 5: return BLUETOOTH_ERROR_LINK_LOST;
+        case 6: return BLUETOOTH_ERROR_TIMEOUT;
+        case 7: return BLUETOOTH_ERROR_FAILED;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<BluetoothError>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        BluetoothError> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<BluetoothError>() {
+            @java.lang.Override
+            public BluetoothError findValueByNumber(int number) {
+              return BluetoothError.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier 
+        internalGetVerifier() {
+      return BluetoothErrorVerifier.INSTANCE;
+    }
+
+    private static final class BluetoothErrorVerifier implements 
+         com.google.protobuf.Internal.EnumVerifier { 
+            static final com.google.protobuf.Internal.EnumVerifier
+                INSTANCE = new BluetoothErrorVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return BluetoothError.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private BluetoothError(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:unison.mobile.v1.BluetoothError)
+  }
+
   public interface EventOrBuilder extends
       // @@protoc_insertion_point(interface_extends:unison.mobile.v1.Event)
       com.google.protobuf.MessageLiteOrBuilder {
@@ -7086,6 +7233,7232 @@ java.lang.String defaultValue) {
     private static volatile com.google.protobuf.Parser<CandidateTxt> PARSER;
 
     public static com.google.protobuf.Parser<CandidateTxt> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothRadioStateOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothRadioState)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @return The supported.
+     */
+    boolean getSupported();
+
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @return The enum numeric value on the wire for permission.
+     */
+    int getPermissionValue();
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @return The permission.
+     */
+    unison.local.v1.Local.BluetoothPermission getPermission();
+
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @return The enum numeric value on the wire for adapter.
+     */
+    int getAdapterValue();
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @return The adapter.
+     */
+    unison.local.v1.Local.BluetoothAdapter getAdapter();
+
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * State of the Bluetooth radio reported by the host.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothRadioState}
+   */
+  public  static final class BluetoothRadioState extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothRadioState, BluetoothRadioState.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothRadioState)
+      BluetoothRadioStateOrBuilder {
+    private BluetoothRadioState() {
+      detail_ = "";
+    }
+    public static final int SUPPORTED_FIELD_NUMBER = 1;
+    private boolean supported_;
+    /**
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @return The supported.
+     */
+    @java.lang.Override
+    public boolean getSupported() {
+      return supported_;
+    }
+    /**
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @param value The supported to set.
+     */
+    private void setSupported(boolean value) {
+      
+      supported_ = value;
+    }
+    /**
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     */
+    private void clearSupported() {
+
+      supported_ = false;
+    }
+
+    public static final int PERMISSION_FIELD_NUMBER = 2;
+    private int permission_;
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @return The enum numeric value on the wire for permission.
+     */
+    @java.lang.Override
+    public int getPermissionValue() {
+      return permission_;
+    }
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @return The permission.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothPermission getPermission() {
+      unison.local.v1.Local.BluetoothPermission result = unison.local.v1.Local.BluetoothPermission.forNumber(permission_);
+      return result == null ? unison.local.v1.Local.BluetoothPermission.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @param value The enum numeric value on the wire for permission to set.
+     */
+    private void setPermissionValue(int value) {
+        permission_ = value;
+    }
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     * @param value The permission to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setPermission(unison.local.v1.Local.BluetoothPermission value) {
+      permission_ = value.getNumber();
+
+    }
+    /**
+     * <pre>
+     * State of the system permission.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+     */
+    private void clearPermission() {
+
+      permission_ = 0;
+    }
+
+    public static final int ADAPTER_FIELD_NUMBER = 3;
+    private int adapter_;
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @return The enum numeric value on the wire for adapter.
+     */
+    @java.lang.Override
+    public int getAdapterValue() {
+      return adapter_;
+    }
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @return The adapter.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothAdapter getAdapter() {
+      unison.local.v1.Local.BluetoothAdapter result = unison.local.v1.Local.BluetoothAdapter.forNumber(adapter_);
+      return result == null ? unison.local.v1.Local.BluetoothAdapter.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @param value The enum numeric value on the wire for adapter to set.
+     */
+    private void setAdapterValue(int value) {
+        adapter_ = value;
+    }
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     * @param value The adapter to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setAdapter(unison.local.v1.Local.BluetoothAdapter value) {
+      adapter_ = value.getNumber();
+
+    }
+    /**
+     * <pre>
+     * State of the local adapter.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+     */
+    private void clearAdapter() {
+
+      adapter_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 4;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state.
+     * </pre>
+     *
+     * <code>string detail = 4 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothRadioState parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothRadioState prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * State of the Bluetooth radio reported by the host.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothRadioState}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothRadioState, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothRadioState)
+        unison.mobile.v1.Mobile.BluetoothRadioStateOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothRadioState.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @return The supported.
+       */
+      @java.lang.Override
+      public boolean getSupported() {
+        return instance.getSupported();
+      }
+      /**
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @param value The supported to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSupported(boolean value) {
+        copyOnWrite();
+        instance.setSupported(value);
+        return this;
+      }
+      /**
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSupported() {
+        copyOnWrite();
+        instance.clearSupported();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * State of the system permission.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+       * @return The enum numeric value on the wire for permission.
+       */
+      @java.lang.Override
+      public int getPermissionValue() {
+        return instance.getPermissionValue();
+      }
+      /**
+       * <pre>
+       * State of the system permission.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+       * @param value The permission to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setPermissionValue(int value) {
+        copyOnWrite();
+        instance.setPermissionValue(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the system permission.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+       * @return The permission.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothPermission getPermission() {
+        return instance.getPermission();
+      }
+      /**
+       * <pre>
+       * State of the system permission.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+       * @param value The enum numeric value on the wire for permission to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPermission(unison.local.v1.Local.BluetoothPermission value) {
+        copyOnWrite();
+        instance.setPermission(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the system permission.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothPermission permission = 2 [json_name = "permission"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPermission() {
+        copyOnWrite();
+        instance.clearPermission();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * State of the local adapter.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+       * @return The enum numeric value on the wire for adapter.
+       */
+      @java.lang.Override
+      public int getAdapterValue() {
+        return instance.getAdapterValue();
+      }
+      /**
+       * <pre>
+       * State of the local adapter.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+       * @param value The adapter to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setAdapterValue(int value) {
+        copyOnWrite();
+        instance.setAdapterValue(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the local adapter.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+       * @return The adapter.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothAdapter getAdapter() {
+        return instance.getAdapter();
+      }
+      /**
+       * <pre>
+       * State of the local adapter.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+       * @param value The enum numeric value on the wire for adapter to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAdapter(unison.local.v1.Local.BluetoothAdapter value) {
+        copyOnWrite();
+        instance.setAdapter(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the local adapter.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 3 [json_name = "adapter"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAdapter() {
+        copyOnWrite();
+        instance.clearAdapter();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation of an unavailable state.
+       * </pre>
+       *
+       * <code>string detail = 4 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state.
+       * </pre>
+       *
+       * <code>string detail = 4 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state.
+       * </pre>
+       *
+       * <code>string detail = 4 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state.
+       * </pre>
+       *
+       * <code>string detail = 4 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state.
+       * </pre>
+       *
+       * <code>string detail = 4 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothRadioState)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothRadioState();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "supported_",
+              "permission_",
+              "adapter_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\u0007\u0002\f" +
+                "\u0003\f\u0004\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothRadioState> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothRadioState.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothRadioState>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothRadioState)
+    private static final unison.mobile.v1.Mobile.BluetoothRadioState DEFAULT_INSTANCE;
+    static {
+      BluetoothRadioState defaultInstance = new BluetoothRadioState();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothRadioState.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothRadioState getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothRadioState> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothRadioState> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothStartOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothStart)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * Raw v1 metadata record of the session.
+     * </pre>
+     *
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    com.google.protobuf.ByteString getMetadata();
+
+    /**
+     * <pre>
+     * Publish the service UUID while the session runs.
+     * </pre>
+     *
+     * <code>bool advertise = 2 [json_name = "advertise"];</code>
+     * @return The advertise.
+     */
+    boolean getAdvertise();
+  }
+  /**
+   * <pre>
+   * Start of a radio session. The core sends it before scanning or accepting.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothStart}
+   */
+  public  static final class BluetoothStart extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothStart, BluetoothStart.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothStart)
+      BluetoothStartOrBuilder {
+    private BluetoothStart() {
+      metadata_ = com.google.protobuf.ByteString.EMPTY;
+    }
+    public static final int METADATA_FIELD_NUMBER = 1;
+    private com.google.protobuf.ByteString metadata_;
+    /**
+     * <pre>
+     * Raw v1 metadata record of the session.
+     * </pre>
+     *
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getMetadata() {
+      return metadata_;
+    }
+    /**
+     * <pre>
+     * Raw v1 metadata record of the session.
+     * </pre>
+     *
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @param value The metadata to set.
+     */
+    private void setMetadata(com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+  
+      metadata_ = value;
+    }
+    /**
+     * <pre>
+     * Raw v1 metadata record of the session.
+     * </pre>
+     *
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     */
+    private void clearMetadata() {
+
+      metadata_ = getDefaultInstance().getMetadata();
+    }
+
+    public static final int ADVERTISE_FIELD_NUMBER = 2;
+    private boolean advertise_;
+    /**
+     * <pre>
+     * Publish the service UUID while the session runs.
+     * </pre>
+     *
+     * <code>bool advertise = 2 [json_name = "advertise"];</code>
+     * @return The advertise.
+     */
+    @java.lang.Override
+    public boolean getAdvertise() {
+      return advertise_;
+    }
+    /**
+     * <pre>
+     * Publish the service UUID while the session runs.
+     * </pre>
+     *
+     * <code>bool advertise = 2 [json_name = "advertise"];</code>
+     * @param value The advertise to set.
+     */
+    private void setAdvertise(boolean value) {
+      
+      advertise_ = value;
+    }
+    /**
+     * <pre>
+     * Publish the service UUID while the session runs.
+     * </pre>
+     *
+     * <code>bool advertise = 2 [json_name = "advertise"];</code>
+     */
+    private void clearAdvertise() {
+
+      advertise_ = false;
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStart parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStart parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStart parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothStart prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Start of a radio session. The core sends it before scanning or accepting.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothStart}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothStart, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothStart)
+        unison.mobile.v1.Mobile.BluetoothStartOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothStart.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * Raw v1 metadata record of the session.
+       * </pre>
+       *
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @return The metadata.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getMetadata() {
+        return instance.getMetadata();
+      }
+      /**
+       * <pre>
+       * Raw v1 metadata record of the session.
+       * </pre>
+       *
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @param value The metadata to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMetadata(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setMetadata(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Raw v1 metadata record of the session.
+       * </pre>
+       *
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMetadata() {
+        copyOnWrite();
+        instance.clearMetadata();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Publish the service UUID while the session runs.
+       * </pre>
+       *
+       * <code>bool advertise = 2 [json_name = "advertise"];</code>
+       * @return The advertise.
+       */
+      @java.lang.Override
+      public boolean getAdvertise() {
+        return instance.getAdvertise();
+      }
+      /**
+       * <pre>
+       * Publish the service UUID while the session runs.
+       * </pre>
+       *
+       * <code>bool advertise = 2 [json_name = "advertise"];</code>
+       * @param value The advertise to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAdvertise(boolean value) {
+        copyOnWrite();
+        instance.setAdvertise(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Publish the service UUID while the session runs.
+       * </pre>
+       *
+       * <code>bool advertise = 2 [json_name = "advertise"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAdvertise() {
+        copyOnWrite();
+        instance.clearAdvertise();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothStart)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothStart();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "metadata_",
+              "advertise_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\n\u0002\u0007" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothStart> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothStart.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothStart>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothStart)
+    private static final unison.mobile.v1.Mobile.BluetoothStart DEFAULT_INSTANCE;
+    static {
+      BluetoothStart defaultInstance = new BluetoothStart();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothStart.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStart getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothStart> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothStart> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothMetadataOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothMetadata)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    com.google.protobuf.ByteString getMetadata();
+  }
+  /**
+   * <pre>
+   * Replacement metadata of a running radio session.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothMetadata}
+   */
+  public  static final class BluetoothMetadata extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothMetadata, BluetoothMetadata.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothMetadata)
+      BluetoothMetadataOrBuilder {
+    private BluetoothMetadata() {
+      metadata_ = com.google.protobuf.ByteString.EMPTY;
+    }
+    public static final int METADATA_FIELD_NUMBER = 1;
+    private com.google.protobuf.ByteString metadata_;
+    /**
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getMetadata() {
+      return metadata_;
+    }
+    /**
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     * @param value The metadata to set.
+     */
+    private void setMetadata(com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+  
+      metadata_ = value;
+    }
+    /**
+     * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+     */
+    private void clearMetadata() {
+
+      metadata_ = getDefaultInstance().getMetadata();
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothMetadata parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothMetadata prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Replacement metadata of a running radio session.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothMetadata}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothMetadata, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothMetadata)
+        unison.mobile.v1.Mobile.BluetoothMetadataOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothMetadata.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @return The metadata.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getMetadata() {
+        return instance.getMetadata();
+      }
+      /**
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @param value The metadata to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMetadata(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setMetadata(value);
+        return this;
+      }
+      /**
+       * <code>bytes metadata = 1 [json_name = "metadata"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMetadata() {
+        copyOnWrite();
+        instance.clearMetadata();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothMetadata)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothMetadata();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "metadata_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\n";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothMetadata> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothMetadata.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothMetadata>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothMetadata)
+    private static final unison.mobile.v1.Mobile.BluetoothMetadata DEFAULT_INSTANCE;
+    static {
+      BluetoothMetadata defaultInstance = new BluetoothMetadata();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothMetadata.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothMetadata getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothMetadata> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothMetadata> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothScanOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothScan)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The scanId.
+     */
+    java.lang.String getScanId();
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The bytes for scanId.
+     */
+    com.google.protobuf.ByteString
+        getScanIdBytes();
+
+    /**
+     * <pre>
+     * Start the burst, or stop it when false.
+     * </pre>
+     *
+     * <code>bool active = 2 [json_name = "active"];</code>
+     * @return The active.
+     */
+    boolean getActive();
+  }
+  /**
+   * <pre>
+   * Control of one discovery burst. A scan never runs outside its burst.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothScan}
+   */
+  public  static final class BluetoothScan extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothScan, BluetoothScan.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothScan)
+      BluetoothScanOrBuilder {
+    private BluetoothScan() {
+      scanId_ = "";
+    }
+    public static final int SCAN_ID_FIELD_NUMBER = 1;
+    private java.lang.String scanId_;
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The scanId.
+     */
+    @java.lang.Override
+    public java.lang.String getScanId() {
+      return scanId_;
+    }
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The bytes for scanId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getScanIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(scanId_);
+    }
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @param value The scanId to set.
+     */
+    private void setScanId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      scanId_ = value;
+    }
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     */
+    private void clearScanId() {
+
+      scanId_ = getDefaultInstance().getScanId();
+    }
+    /**
+     * <pre>
+     * ID of the burst, chosen by the core.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @param value The bytes for scanId to set.
+     */
+    private void setScanIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      scanId_ = value.toStringUtf8();
+
+    }
+
+    public static final int ACTIVE_FIELD_NUMBER = 2;
+    private boolean active_;
+    /**
+     * <pre>
+     * Start the burst, or stop it when false.
+     * </pre>
+     *
+     * <code>bool active = 2 [json_name = "active"];</code>
+     * @return The active.
+     */
+    @java.lang.Override
+    public boolean getActive() {
+      return active_;
+    }
+    /**
+     * <pre>
+     * Start the burst, or stop it when false.
+     * </pre>
+     *
+     * <code>bool active = 2 [json_name = "active"];</code>
+     * @param value The active to set.
+     */
+    private void setActive(boolean value) {
+      
+      active_ = value;
+    }
+    /**
+     * <pre>
+     * Start the burst, or stop it when false.
+     * </pre>
+     *
+     * <code>bool active = 2 [json_name = "active"];</code>
+     */
+    private void clearActive() {
+
+      active_ = false;
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothScan parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothScan parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothScan parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothScan prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Control of one discovery burst. A scan never runs outside its burst.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothScan}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothScan, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothScan)
+        unison.mobile.v1.Mobile.BluetoothScanOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothScan.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * ID of the burst, chosen by the core.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return The scanId.
+       */
+      @java.lang.Override
+      public java.lang.String getScanId() {
+        return instance.getScanId();
+      }
+      /**
+       * <pre>
+       * ID of the burst, chosen by the core.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return The bytes for scanId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getScanIdBytes() {
+        return instance.getScanIdBytes();
+      }
+      /**
+       * <pre>
+       * ID of the burst, chosen by the core.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @param value The scanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScanId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setScanId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the burst, chosen by the core.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScanId() {
+        copyOnWrite();
+        instance.clearScanId();
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the burst, chosen by the core.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @param value The bytes for scanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScanIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setScanIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Start the burst, or stop it when false.
+       * </pre>
+       *
+       * <code>bool active = 2 [json_name = "active"];</code>
+       * @return The active.
+       */
+      @java.lang.Override
+      public boolean getActive() {
+        return instance.getActive();
+      }
+      /**
+       * <pre>
+       * Start the burst, or stop it when false.
+       * </pre>
+       *
+       * <code>bool active = 2 [json_name = "active"];</code>
+       * @param value The active to set.
+       * @return This builder for chaining.
+       */
+      public Builder setActive(boolean value) {
+        copyOnWrite();
+        instance.setActive(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Start the burst, or stop it when false.
+       * </pre>
+       *
+       * <code>bool active = 2 [json_name = "active"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearActive() {
+        copyOnWrite();
+        instance.clearActive();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothScan)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothScan();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "scanId_",
+              "active_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothScan> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothScan.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothScan>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothScan)
+    private static final unison.mobile.v1.Mobile.BluetoothScan DEFAULT_INSTANCE;
+    static {
+      BluetoothScan defaultInstance = new BluetoothScan();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothScan.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothScan getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothScan> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothScan> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothCandidateOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothCandidate)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The scanId.
+     */
+    java.lang.String getScanId();
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The bytes for scanId.
+     */
+    com.google.protobuf.ByteString
+        getScanIdBytes();
+
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The candidateId.
+     */
+    java.lang.String getCandidateId();
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The bytes for candidateId.
+     */
+    com.google.protobuf.ByteString
+        getCandidateIdBytes();
+
+    /**
+     * <pre>
+     * Raw v1 metadata record of the candidate.
+     * </pre>
+     *
+     * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    com.google.protobuf.ByteString getMetadata();
+  }
+  /**
+   * <pre>
+   * A peer found by a discovery burst.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothCandidate}
+   */
+  public  static final class BluetoothCandidate extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothCandidate, BluetoothCandidate.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothCandidate)
+      BluetoothCandidateOrBuilder {
+    private BluetoothCandidate() {
+      scanId_ = "";
+      candidateId_ = "";
+      metadata_ = com.google.protobuf.ByteString.EMPTY;
+    }
+    public static final int SCAN_ID_FIELD_NUMBER = 1;
+    private java.lang.String scanId_;
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The scanId.
+     */
+    @java.lang.Override
+    public java.lang.String getScanId() {
+      return scanId_;
+    }
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @return The bytes for scanId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getScanIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(scanId_);
+    }
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @param value The scanId to set.
+     */
+    private void setScanId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      scanId_ = value;
+    }
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     */
+    private void clearScanId() {
+
+      scanId_ = getDefaultInstance().getScanId();
+    }
+    /**
+     * <pre>
+     * ID of the burst that found the candidate.
+     * </pre>
+     *
+     * <code>string scan_id = 1 [json_name = "scanId"];</code>
+     * @param value The bytes for scanId to set.
+     */
+    private void setScanIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      scanId_ = value.toStringUtf8();
+
+    }
+
+    public static final int CANDIDATE_ID_FIELD_NUMBER = 2;
+    private java.lang.String candidateId_;
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The candidateId.
+     */
+    @java.lang.Override
+    public java.lang.String getCandidateId() {
+      return candidateId_;
+    }
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The bytes for candidateId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCandidateIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(candidateId_);
+    }
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @param value The candidateId to set.
+     */
+    private void setCandidateId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      candidateId_ = value;
+    }
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     */
+    private void clearCandidateId() {
+
+      candidateId_ = getDefaultInstance().getCandidateId();
+    }
+    /**
+     * <pre>
+     * Opaque candidate ID. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @param value The bytes for candidateId to set.
+     */
+    private void setCandidateIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      candidateId_ = value.toStringUtf8();
+
+    }
+
+    public static final int METADATA_FIELD_NUMBER = 3;
+    private com.google.protobuf.ByteString metadata_;
+    /**
+     * <pre>
+     * Raw v1 metadata record of the candidate.
+     * </pre>
+     *
+     * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+     * @return The metadata.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getMetadata() {
+      return metadata_;
+    }
+    /**
+     * <pre>
+     * Raw v1 metadata record of the candidate.
+     * </pre>
+     *
+     * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+     * @param value The metadata to set.
+     */
+    private void setMetadata(com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+  
+      metadata_ = value;
+    }
+    /**
+     * <pre>
+     * Raw v1 metadata record of the candidate.
+     * </pre>
+     *
+     * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+     */
+    private void clearMetadata() {
+
+      metadata_ = getDefaultInstance().getMetadata();
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothCandidate parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothCandidate prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * A peer found by a discovery burst.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothCandidate}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothCandidate, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothCandidate)
+        unison.mobile.v1.Mobile.BluetoothCandidateOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothCandidate.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * ID of the burst that found the candidate.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return The scanId.
+       */
+      @java.lang.Override
+      public java.lang.String getScanId() {
+        return instance.getScanId();
+      }
+      /**
+       * <pre>
+       * ID of the burst that found the candidate.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return The bytes for scanId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getScanIdBytes() {
+        return instance.getScanIdBytes();
+      }
+      /**
+       * <pre>
+       * ID of the burst that found the candidate.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @param value The scanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScanId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setScanId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the burst that found the candidate.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScanId() {
+        copyOnWrite();
+        instance.clearScanId();
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the burst that found the candidate.
+       * </pre>
+       *
+       * <code>string scan_id = 1 [json_name = "scanId"];</code>
+       * @param value The bytes for scanId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScanIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setScanIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Opaque candidate ID. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return The candidateId.
+       */
+      @java.lang.Override
+      public java.lang.String getCandidateId() {
+        return instance.getCandidateId();
+      }
+      /**
+       * <pre>
+       * Opaque candidate ID. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return The bytes for candidateId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getCandidateIdBytes() {
+        return instance.getCandidateIdBytes();
+      }
+      /**
+       * <pre>
+       * Opaque candidate ID. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @param value The candidateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCandidateId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setCandidateId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Opaque candidate ID. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCandidateId() {
+        copyOnWrite();
+        instance.clearCandidateId();
+        return this;
+      }
+      /**
+       * <pre>
+       * Opaque candidate ID. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @param value The bytes for candidateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCandidateIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setCandidateIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Raw v1 metadata record of the candidate.
+       * </pre>
+       *
+       * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+       * @return The metadata.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getMetadata() {
+        return instance.getMetadata();
+      }
+      /**
+       * <pre>
+       * Raw v1 metadata record of the candidate.
+       * </pre>
+       *
+       * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+       * @param value The metadata to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMetadata(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setMetadata(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Raw v1 metadata record of the candidate.
+       * </pre>
+       *
+       * <code>bytes metadata = 3 [json_name = "metadata"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMetadata() {
+        copyOnWrite();
+        instance.clearMetadata();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothCandidate)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothCandidate();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "scanId_",
+              "candidateId_",
+              "metadata_",
+            };
+            java.lang.String info =
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0003\n";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothCandidate> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothCandidate.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothCandidate>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothCandidate)
+    private static final unison.mobile.v1.Mobile.BluetoothCandidate DEFAULT_INSTANCE;
+    static {
+      BluetoothCandidate defaultInstance = new BluetoothCandidate();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothCandidate.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothCandidate getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothCandidate> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothCandidate> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothConnectOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothConnect)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The candidateId.
+     */
+    java.lang.String getCandidateId();
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The bytes for candidateId.
+     */
+    com.google.protobuf.ByteString
+        getCandidateIdBytes();
+  }
+  /**
+   * <pre>
+   * Open of an outgoing link to a candidate.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothConnect}
+   */
+  public  static final class BluetoothConnect extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothConnect, BluetoothConnect.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothConnect)
+      BluetoothConnectOrBuilder {
+    private BluetoothConnect() {
+      linkId_ = "";
+      candidateId_ = "";
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <pre>
+     * ID of the link, chosen by the core.
+     * </pre>
+     *
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int CANDIDATE_ID_FIELD_NUMBER = 2;
+    private java.lang.String candidateId_;
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The candidateId.
+     */
+    @java.lang.Override
+    public java.lang.String getCandidateId() {
+      return candidateId_;
+    }
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @return The bytes for candidateId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getCandidateIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(candidateId_);
+    }
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @param value The candidateId to set.
+     */
+    private void setCandidateId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      candidateId_ = value;
+    }
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     */
+    private void clearCandidateId() {
+
+      candidateId_ = getDefaultInstance().getCandidateId();
+    }
+    /**
+     * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+     * @param value The bytes for candidateId to set.
+     */
+    private void setCandidateIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      candidateId_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnect parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothConnect prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Open of an outgoing link to a candidate.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothConnect}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothConnect, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothConnect)
+        unison.mobile.v1.Mobile.BluetoothConnectOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothConnect.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * ID of the link, chosen by the core.
+       * </pre>
+       *
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <pre>
+       * ID of the link, chosen by the core.
+       * </pre>
+       *
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <pre>
+       * ID of the link, chosen by the core.
+       * </pre>
+       *
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the link, chosen by the core.
+       * </pre>
+       *
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <pre>
+       * ID of the link, chosen by the core.
+       * </pre>
+       *
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return The candidateId.
+       */
+      @java.lang.Override
+      public java.lang.String getCandidateId() {
+        return instance.getCandidateId();
+      }
+      /**
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return The bytes for candidateId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getCandidateIdBytes() {
+        return instance.getCandidateIdBytes();
+      }
+      /**
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @param value The candidateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCandidateId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setCandidateId(value);
+        return this;
+      }
+      /**
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearCandidateId() {
+        copyOnWrite();
+        instance.clearCandidateId();
+        return this;
+      }
+      /**
+       * <code>string candidate_id = 2 [json_name = "candidateId"];</code>
+       * @param value The bytes for candidateId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setCandidateIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setCandidateIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothConnect)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothConnect();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "candidateId_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothConnect> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothConnect.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothConnect>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothConnect)
+    private static final unison.mobile.v1.Mobile.BluetoothConnect DEFAULT_INSTANCE;
+    static {
+      BluetoothConnect defaultInstance = new BluetoothConnect();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothConnect.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnect getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothConnect> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothConnect> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothConnectResultOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothConnectResult)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <code>bool ok = 2 [json_name = "ok"];</code>
+     * @return The ok.
+     */
+    boolean getOk();
+
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+     * @return The mtu.
+     */
+    int getMtu();
+
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    int getErrorValue();
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The error.
+     */
+    unison.mobile.v1.Mobile.BluetoothError getError();
+
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * Result of opening an outgoing link.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothConnectResult}
+   */
+  public  static final class BluetoothConnectResult extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothConnectResult, BluetoothConnectResult.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothConnectResult)
+      BluetoothConnectResultOrBuilder {
+    private BluetoothConnectResult() {
+      linkId_ = "";
+      detail_ = "";
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int OK_FIELD_NUMBER = 2;
+    private boolean ok_;
+    /**
+     * <code>bool ok = 2 [json_name = "ok"];</code>
+     * @return The ok.
+     */
+    @java.lang.Override
+    public boolean getOk() {
+      return ok_;
+    }
+    /**
+     * <code>bool ok = 2 [json_name = "ok"];</code>
+     * @param value The ok to set.
+     */
+    private void setOk(boolean value) {
+      
+      ok_ = value;
+    }
+    /**
+     * <code>bool ok = 2 [json_name = "ok"];</code>
+     */
+    private void clearOk() {
+
+      ok_ = false;
+    }
+
+    public static final int MTU_FIELD_NUMBER = 3;
+    private int mtu_;
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+     * @return The mtu.
+     */
+    @java.lang.Override
+    public int getMtu() {
+      return mtu_;
+    }
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+     * @param value The mtu to set.
+     */
+    private void setMtu(int value) {
+      
+      mtu_ = value;
+    }
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+     */
+    private void clearMtu() {
+
+      mtu_ = 0;
+    }
+
+    public static final int ERROR_FIELD_NUMBER = 4;
+    private int error_;
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    @java.lang.Override
+    public int getErrorValue() {
+      return error_;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The error.
+     */
+    @java.lang.Override
+    public unison.mobile.v1.Mobile.BluetoothError getError() {
+      unison.mobile.v1.Mobile.BluetoothError result = unison.mobile.v1.Mobile.BluetoothError.forNumber(error_);
+      return result == null ? unison.mobile.v1.Mobile.BluetoothError.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @param value The enum numeric value on the wire for error to set.
+     */
+    private void setErrorValue(int value) {
+        error_ = value;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @param value The error to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setError(unison.mobile.v1.Mobile.BluetoothError value) {
+      error_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     */
+    private void clearError() {
+
+      error_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 5;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothConnectResult prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Result of opening an outgoing link.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothConnectResult}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothConnectResult, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothConnectResult)
+        unison.mobile.v1.Mobile.BluetoothConnectResultOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothConnectResult.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>bool ok = 2 [json_name = "ok"];</code>
+       * @return The ok.
+       */
+      @java.lang.Override
+      public boolean getOk() {
+        return instance.getOk();
+      }
+      /**
+       * <code>bool ok = 2 [json_name = "ok"];</code>
+       * @param value The ok to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOk(boolean value) {
+        copyOnWrite();
+        instance.setOk(value);
+        return this;
+      }
+      /**
+       * <code>bool ok = 2 [json_name = "ok"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOk() {
+        copyOnWrite();
+        instance.clearOk();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+       * @return The mtu.
+       */
+      @java.lang.Override
+      public int getMtu() {
+        return instance.getMtu();
+      }
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+       * @param value The mtu to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMtu(int value) {
+        copyOnWrite();
+        instance.setMtu(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 3 [json_name = "mtu"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMtu() {
+        copyOnWrite();
+        instance.clearMtu();
+        return this;
+      }
+
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return The enum numeric value on the wire for error.
+       */
+      @java.lang.Override
+      public int getErrorValue() {
+        return instance.getErrorValue();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @param value The error to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setErrorValue(int value) {
+        copyOnWrite();
+        instance.setErrorValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return The error.
+       */
+      @java.lang.Override
+      public unison.mobile.v1.Mobile.BluetoothError getError() {
+        return instance.getError();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @param value The enum numeric value on the wire for error to set.
+       * @return This builder for chaining.
+       */
+      public Builder setError(unison.mobile.v1.Mobile.BluetoothError value) {
+        copyOnWrite();
+        instance.setError(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearError() {
+        copyOnWrite();
+        instance.clearError();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothConnectResult)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothConnectResult();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "ok_",
+              "mtu_",
+              "error_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+                "\u0003\u0004\u0004\f\u0005\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothConnectResult> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothConnectResult.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothConnectResult>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothConnectResult)
+    private static final unison.mobile.v1.Mobile.BluetoothConnectResult DEFAULT_INSTANCE;
+    static {
+      BluetoothConnectResult defaultInstance = new BluetoothConnectResult();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothConnectResult.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothConnectResult getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothConnectResult> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothConnectResult> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothIncomingLinkOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothIncomingLink)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @return The peer.
+     */
+    java.lang.String getPeer();
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @return The bytes for peer.
+     */
+    com.google.protobuf.ByteString
+        getPeerBytes();
+
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+     * @return The mtu.
+     */
+    int getMtu();
+  }
+  /**
+   * <pre>
+   * An incoming link a peer opened.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothIncomingLink}
+   */
+  public  static final class BluetoothIncomingLink extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothIncomingLink, BluetoothIncomingLink.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothIncomingLink)
+      BluetoothIncomingLinkOrBuilder {
+    private BluetoothIncomingLink() {
+      peer_ = "";
+    }
+    public static final int PEER_FIELD_NUMBER = 1;
+    private java.lang.String peer_;
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @return The peer.
+     */
+    @java.lang.Override
+    public java.lang.String getPeer() {
+      return peer_;
+    }
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @return The bytes for peer.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getPeerBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(peer_);
+    }
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @param value The peer to set.
+     */
+    private void setPeer(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      peer_ = value;
+    }
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     */
+    private void clearPeer() {
+
+      peer_ = getDefaultInstance().getPeer();
+    }
+    /**
+     * <pre>
+     * Redacted peer label for logs. It is not a hardware address.
+     * </pre>
+     *
+     * <code>string peer = 1 [json_name = "peer"];</code>
+     * @param value The bytes for peer to set.
+     */
+    private void setPeerBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      peer_ = value.toStringUtf8();
+
+    }
+
+    public static final int MTU_FIELD_NUMBER = 2;
+    private int mtu_;
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+     * @return The mtu.
+     */
+    @java.lang.Override
+    public int getMtu() {
+      return mtu_;
+    }
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+     * @param value The mtu to set.
+     */
+    private void setMtu(int value) {
+      
+      mtu_ = value;
+    }
+    /**
+     * <pre>
+     * Negotiated ATT payload size, 20 to 512.
+     * </pre>
+     *
+     * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+     */
+    private void clearMtu() {
+
+      mtu_ = 0;
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothIncomingLink prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * An incoming link a peer opened.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothIncomingLink}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothIncomingLink, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothIncomingLink)
+        unison.mobile.v1.Mobile.BluetoothIncomingLinkOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothIncomingLink.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * Redacted peer label for logs. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string peer = 1 [json_name = "peer"];</code>
+       * @return The peer.
+       */
+      @java.lang.Override
+      public java.lang.String getPeer() {
+        return instance.getPeer();
+      }
+      /**
+       * <pre>
+       * Redacted peer label for logs. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string peer = 1 [json_name = "peer"];</code>
+       * @return The bytes for peer.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getPeerBytes() {
+        return instance.getPeerBytes();
+      }
+      /**
+       * <pre>
+       * Redacted peer label for logs. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string peer = 1 [json_name = "peer"];</code>
+       * @param value The peer to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPeer(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setPeer(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Redacted peer label for logs. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string peer = 1 [json_name = "peer"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPeer() {
+        copyOnWrite();
+        instance.clearPeer();
+        return this;
+      }
+      /**
+       * <pre>
+       * Redacted peer label for logs. It is not a hardware address.
+       * </pre>
+       *
+       * <code>string peer = 1 [json_name = "peer"];</code>
+       * @param value The bytes for peer to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPeerBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setPeerBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+       * @return The mtu.
+       */
+      @java.lang.Override
+      public int getMtu() {
+        return instance.getMtu();
+      }
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+       * @param value The mtu to set.
+       * @return This builder for chaining.
+       */
+      public Builder setMtu(int value) {
+        copyOnWrite();
+        instance.setMtu(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Negotiated ATT payload size, 20 to 512.
+       * </pre>
+       *
+       * <code>int32 mtu = 2 [json_name = "mtu"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearMtu() {
+        copyOnWrite();
+        instance.clearMtu();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothIncomingLink)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothIncomingLink();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "peer_",
+              "mtu_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0004" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothIncomingLink> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothIncomingLink.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothIncomingLink>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothIncomingLink)
+    private static final unison.mobile.v1.Mobile.BluetoothIncomingLink DEFAULT_INSTANCE;
+    static {
+      BluetoothIncomingLink defaultInstance = new BluetoothIncomingLink();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothIncomingLink.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothIncomingLink getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothIncomingLink> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothIncomingLink> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothFragmentOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothFragment)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 2 [json_name = "data"];</code>
+     * @return The data.
+     */
+    com.google.protobuf.ByteString getData();
+  }
+  /**
+   * <pre>
+   * One fragment received from a link.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothFragment}
+   */
+  public  static final class BluetoothFragment extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothFragment, BluetoothFragment.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothFragment)
+      BluetoothFragmentOrBuilder {
+    private BluetoothFragment() {
+      linkId_ = "";
+      data_ = com.google.protobuf.ByteString.EMPTY;
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int DATA_FIELD_NUMBER = 2;
+    private com.google.protobuf.ByteString data_;
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 2 [json_name = "data"];</code>
+     * @return The data.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getData() {
+      return data_;
+    }
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 2 [json_name = "data"];</code>
+     * @param value The data to set.
+     */
+    private void setData(com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+  
+      data_ = value;
+    }
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 2 [json_name = "data"];</code>
+     */
+    private void clearData() {
+
+      data_ = getDefaultInstance().getData();
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothFragment parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothFragment prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * One fragment received from a link.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothFragment}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothFragment, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothFragment)
+        unison.mobile.v1.Mobile.BluetoothFragmentOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothFragment.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 2 [json_name = "data"];</code>
+       * @return The data.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getData() {
+        return instance.getData();
+      }
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 2 [json_name = "data"];</code>
+       * @param value The data to set.
+       * @return This builder for chaining.
+       */
+      public Builder setData(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setData(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 2 [json_name = "data"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearData() {
+        copyOnWrite();
+        instance.clearData();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothFragment)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothFragment();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "data_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\n" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothFragment> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothFragment.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothFragment>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothFragment)
+    private static final unison.mobile.v1.Mobile.BluetoothFragment DEFAULT_INSTANCE;
+    static {
+      BluetoothFragment defaultInstance = new BluetoothFragment();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothFragment.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothFragment getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothFragment> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothFragment> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothSendOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothSend)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <pre>
+     * Per-link sequence number of the send.
+     * </pre>
+     *
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @return The seq.
+     */
+    long getSeq();
+
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 3 [json_name = "data"];</code>
+     * @return The data.
+     */
+    com.google.protobuf.ByteString getData();
+  }
+  /**
+   * <pre>
+   * One fragment the host has to send. The host reports every send with a
+   * BluetoothSendResult that matches the link and the sequence number.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothSend}
+   */
+  public  static final class BluetoothSend extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothSend, BluetoothSend.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothSend)
+      BluetoothSendOrBuilder {
+    private BluetoothSend() {
+      linkId_ = "";
+      data_ = com.google.protobuf.ByteString.EMPTY;
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int SEQ_FIELD_NUMBER = 2;
+    private long seq_;
+    /**
+     * <pre>
+     * Per-link sequence number of the send.
+     * </pre>
+     *
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @return The seq.
+     */
+    @java.lang.Override
+    public long getSeq() {
+      return seq_;
+    }
+    /**
+     * <pre>
+     * Per-link sequence number of the send.
+     * </pre>
+     *
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @param value The seq to set.
+     */
+    private void setSeq(long value) {
+      
+      seq_ = value;
+    }
+    /**
+     * <pre>
+     * Per-link sequence number of the send.
+     * </pre>
+     *
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     */
+    private void clearSeq() {
+
+      seq_ = 0L;
+    }
+
+    public static final int DATA_FIELD_NUMBER = 3;
+    private com.google.protobuf.ByteString data_;
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 3 [json_name = "data"];</code>
+     * @return The data.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString getData() {
+      return data_;
+    }
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 3 [json_name = "data"];</code>
+     * @param value The data to set.
+     */
+    private void setData(com.google.protobuf.ByteString value) {
+      java.util.Objects.requireNonNull(value);
+  
+      data_ = value;
+    }
+    /**
+     * <pre>
+     * One encoded fragment, at most the MTU of the link.
+     * </pre>
+     *
+     * <code>bytes data = 3 [json_name = "data"];</code>
+     */
+    private void clearData() {
+
+      data_ = getDefaultInstance().getData();
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSend parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSend parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSend parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothSend prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * One fragment the host has to send. The host reports every send with a
+     * BluetoothSendResult that matches the link and the sequence number.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothSend}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothSend, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothSend)
+        unison.mobile.v1.Mobile.BluetoothSendOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothSend.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Per-link sequence number of the send.
+       * </pre>
+       *
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @return The seq.
+       */
+      @java.lang.Override
+      public long getSeq() {
+        return instance.getSeq();
+      }
+      /**
+       * <pre>
+       * Per-link sequence number of the send.
+       * </pre>
+       *
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @param value The seq to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSeq(long value) {
+        copyOnWrite();
+        instance.setSeq(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Per-link sequence number of the send.
+       * </pre>
+       *
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSeq() {
+        copyOnWrite();
+        instance.clearSeq();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 3 [json_name = "data"];</code>
+       * @return The data.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString getData() {
+        return instance.getData();
+      }
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 3 [json_name = "data"];</code>
+       * @param value The data to set.
+       * @return This builder for chaining.
+       */
+      public Builder setData(com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setData(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * One encoded fragment, at most the MTU of the link.
+       * </pre>
+       *
+       * <code>bytes data = 3 [json_name = "data"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearData() {
+        copyOnWrite();
+        instance.clearData();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothSend)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothSend();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "seq_",
+              "data_",
+            };
+            java.lang.String info =
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
+                "\u0003\n";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothSend> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothSend.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothSend>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothSend)
+    private static final unison.mobile.v1.Mobile.BluetoothSend DEFAULT_INSTANCE;
+    static {
+      BluetoothSend defaultInstance = new BluetoothSend();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothSend.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSend getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothSend> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothSend> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothSendResultOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothSendResult)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @return The seq.
+     */
+    long getSeq();
+
+    /**
+     * <code>bool ok = 3 [json_name = "ok"];</code>
+     * @return The ok.
+     */
+    boolean getOk();
+
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    int getErrorValue();
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The error.
+     */
+    unison.mobile.v1.Mobile.BluetoothError getError();
+
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * Completion of one BluetoothSend.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothSendResult}
+   */
+  public  static final class BluetoothSendResult extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothSendResult, BluetoothSendResult.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothSendResult)
+      BluetoothSendResultOrBuilder {
+    private BluetoothSendResult() {
+      linkId_ = "";
+      detail_ = "";
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int SEQ_FIELD_NUMBER = 2;
+    private long seq_;
+    /**
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @return The seq.
+     */
+    @java.lang.Override
+    public long getSeq() {
+      return seq_;
+    }
+    /**
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     * @param value The seq to set.
+     */
+    private void setSeq(long value) {
+      
+      seq_ = value;
+    }
+    /**
+     * <code>uint64 seq = 2 [json_name = "seq"];</code>
+     */
+    private void clearSeq() {
+
+      seq_ = 0L;
+    }
+
+    public static final int OK_FIELD_NUMBER = 3;
+    private boolean ok_;
+    /**
+     * <code>bool ok = 3 [json_name = "ok"];</code>
+     * @return The ok.
+     */
+    @java.lang.Override
+    public boolean getOk() {
+      return ok_;
+    }
+    /**
+     * <code>bool ok = 3 [json_name = "ok"];</code>
+     * @param value The ok to set.
+     */
+    private void setOk(boolean value) {
+      
+      ok_ = value;
+    }
+    /**
+     * <code>bool ok = 3 [json_name = "ok"];</code>
+     */
+    private void clearOk() {
+
+      ok_ = false;
+    }
+
+    public static final int ERROR_FIELD_NUMBER = 4;
+    private int error_;
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    @java.lang.Override
+    public int getErrorValue() {
+      return error_;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @return The error.
+     */
+    @java.lang.Override
+    public unison.mobile.v1.Mobile.BluetoothError getError() {
+      unison.mobile.v1.Mobile.BluetoothError result = unison.mobile.v1.Mobile.BluetoothError.forNumber(error_);
+      return result == null ? unison.mobile.v1.Mobile.BluetoothError.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @param value The enum numeric value on the wire for error to set.
+     */
+    private void setErrorValue(int value) {
+        error_ = value;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     * @param value The error to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setError(unison.mobile.v1.Mobile.BluetoothError value) {
+      error_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+     */
+    private void clearError() {
+
+      error_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 5;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation of a failure, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 5 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSendResult parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothSendResult prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Completion of one BluetoothSend.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothSendResult}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothSendResult, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothSendResult)
+        unison.mobile.v1.Mobile.BluetoothSendResultOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothSendResult.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @return The seq.
+       */
+      @java.lang.Override
+      public long getSeq() {
+        return instance.getSeq();
+      }
+      /**
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @param value The seq to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSeq(long value) {
+        copyOnWrite();
+        instance.setSeq(value);
+        return this;
+      }
+      /**
+       * <code>uint64 seq = 2 [json_name = "seq"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSeq() {
+        copyOnWrite();
+        instance.clearSeq();
+        return this;
+      }
+
+      /**
+       * <code>bool ok = 3 [json_name = "ok"];</code>
+       * @return The ok.
+       */
+      @java.lang.Override
+      public boolean getOk() {
+        return instance.getOk();
+      }
+      /**
+       * <code>bool ok = 3 [json_name = "ok"];</code>
+       * @param value The ok to set.
+       * @return This builder for chaining.
+       */
+      public Builder setOk(boolean value) {
+        copyOnWrite();
+        instance.setOk(value);
+        return this;
+      }
+      /**
+       * <code>bool ok = 3 [json_name = "ok"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearOk() {
+        copyOnWrite();
+        instance.clearOk();
+        return this;
+      }
+
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return The enum numeric value on the wire for error.
+       */
+      @java.lang.Override
+      public int getErrorValue() {
+        return instance.getErrorValue();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @param value The error to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setErrorValue(int value) {
+        copyOnWrite();
+        instance.setErrorValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return The error.
+       */
+      @java.lang.Override
+      public unison.mobile.v1.Mobile.BluetoothError getError() {
+        return instance.getError();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @param value The enum numeric value on the wire for error to set.
+       * @return This builder for chaining.
+       */
+      public Builder setError(unison.mobile.v1.Mobile.BluetoothError value) {
+        copyOnWrite();
+        instance.setError(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 4 [json_name = "error"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearError() {
+        copyOnWrite();
+        instance.clearError();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of a failure, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 5 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothSendResult)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothSendResult();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "seq_",
+              "ok_",
+              "error_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
+                "\u0003\u0007\u0004\f\u0005\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothSendResult> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothSendResult.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothSendResult>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothSendResult)
+    private static final unison.mobile.v1.Mobile.BluetoothSendResult DEFAULT_INSTANCE;
+    static {
+      BluetoothSendResult defaultInstance = new BluetoothSendResult();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothSendResult.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSendResult getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothSendResult> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothSendResult> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothLinkClosedOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothLinkClosed)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    int getErrorValue();
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @return The error.
+     */
+    unison.mobile.v1.Mobile.BluetoothError getError();
+
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * Close of a link reported by the host.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothLinkClosed}
+   */
+  public  static final class BluetoothLinkClosed extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothLinkClosed, BluetoothLinkClosed.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothLinkClosed)
+      BluetoothLinkClosedOrBuilder {
+    private BluetoothLinkClosed() {
+      linkId_ = "";
+      detail_ = "";
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static final int ERROR_FIELD_NUMBER = 2;
+    private int error_;
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    @java.lang.Override
+    public int getErrorValue() {
+      return error_;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @return The error.
+     */
+    @java.lang.Override
+    public unison.mobile.v1.Mobile.BluetoothError getError() {
+      unison.mobile.v1.Mobile.BluetoothError result = unison.mobile.v1.Mobile.BluetoothError.forNumber(error_);
+      return result == null ? unison.mobile.v1.Mobile.BluetoothError.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @param value The enum numeric value on the wire for error to set.
+     */
+    private void setErrorValue(int value) {
+        error_ = value;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     * @param value The error to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setError(unison.mobile.v1.Mobile.BluetoothError value) {
+      error_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+     */
+    private void clearError() {
+
+      error_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 3;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation of the close, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 3 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothLinkClosed prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Close of a link reported by the host.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothLinkClosed}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothLinkClosed, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothLinkClosed)
+        unison.mobile.v1.Mobile.BluetoothLinkClosedOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothLinkClosed.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+       * @return The enum numeric value on the wire for error.
+       */
+      @java.lang.Override
+      public int getErrorValue() {
+        return instance.getErrorValue();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+       * @param value The error to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setErrorValue(int value) {
+        copyOnWrite();
+        instance.setErrorValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+       * @return The error.
+       */
+      @java.lang.Override
+      public unison.mobile.v1.Mobile.BluetoothError getError() {
+        return instance.getError();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+       * @param value The enum numeric value on the wire for error to set.
+       * @return This builder for chaining.
+       */
+      public Builder setError(unison.mobile.v1.Mobile.BluetoothError value) {
+        copyOnWrite();
+        instance.setError(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 2 [json_name = "error"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearError() {
+        copyOnWrite();
+        instance.clearError();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation of the close, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 3 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation of the close, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 3 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation of the close, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 3 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of the close, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 3 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of the close, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 3 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothLinkClosed)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothLinkClosed();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+              "error_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\u0208\u0002\f" +
+                "\u0003\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothLinkClosed> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothLinkClosed.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothLinkClosed>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothLinkClosed)
+    private static final unison.mobile.v1.Mobile.BluetoothLinkClosed DEFAULT_INSTANCE;
+    static {
+      BluetoothLinkClosed defaultInstance = new BluetoothLinkClosed();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothLinkClosed.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothLinkClosed getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothLinkClosed> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothLinkClosed> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothCloseOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothClose)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    java.lang.String getLinkId();
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    com.google.protobuf.ByteString
+        getLinkIdBytes();
+  }
+  /**
+   * <pre>
+   * Close of a link requested by the core.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothClose}
+   */
+  public  static final class BluetoothClose extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothClose, BluetoothClose.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothClose)
+      BluetoothCloseOrBuilder {
+    private BluetoothClose() {
+      linkId_ = "";
+    }
+    public static final int LINK_ID_FIELD_NUMBER = 1;
+    private java.lang.String linkId_;
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The linkId.
+     */
+    @java.lang.Override
+    public java.lang.String getLinkId() {
+      return linkId_;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @return The bytes for linkId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getLinkIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(linkId_);
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The linkId to set.
+     */
+    private void setLinkId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      linkId_ = value;
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     */
+    private void clearLinkId() {
+
+      linkId_ = getDefaultInstance().getLinkId();
+    }
+    /**
+     * <code>string link_id = 1 [json_name = "linkId"];</code>
+     * @param value The bytes for linkId to set.
+     */
+    private void setLinkIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      linkId_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothClose parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothClose parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothClose parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothClose prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Close of a link requested by the core.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothClose}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothClose, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothClose)
+        unison.mobile.v1.Mobile.BluetoothCloseOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothClose.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The linkId.
+       */
+      @java.lang.Override
+      public java.lang.String getLinkId() {
+        return instance.getLinkId();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return The bytes for linkId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getLinkIdBytes() {
+        return instance.getLinkIdBytes();
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setLinkId(value);
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearLinkId() {
+        copyOnWrite();
+        instance.clearLinkId();
+        return this;
+      }
+      /**
+       * <code>string link_id = 1 [json_name = "linkId"];</code>
+       * @param value The bytes for linkId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setLinkIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setLinkIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothClose)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothClose();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "linkId_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothClose> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothClose.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothClose>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothClose)
+    private static final unison.mobile.v1.Mobile.BluetoothClose DEFAULT_INSTANCE;
+    static {
+      BluetoothClose defaultInstance = new BluetoothClose();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothClose.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothClose getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothClose> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothClose> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothStopOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothStop)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @return The reason.
+     */
+    java.lang.String getReason();
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @return The bytes for reason.
+     */
+    com.google.protobuf.ByteString
+        getReasonBytes();
+  }
+  /**
+   * <pre>
+   * End of a radio session. Every link is closed before it is sent.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothStop}
+   */
+  public  static final class BluetoothStop extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothStop, BluetoothStop.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothStop)
+      BluetoothStopOrBuilder {
+    private BluetoothStop() {
+      reason_ = "";
+    }
+    public static final int REASON_FIELD_NUMBER = 1;
+    private java.lang.String reason_;
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @return The reason.
+     */
+    @java.lang.Override
+    public java.lang.String getReason() {
+      return reason_;
+    }
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @return The bytes for reason.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getReasonBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(reason_);
+    }
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @param value The reason to set.
+     */
+    private void setReason(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      reason_ = value;
+    }
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     */
+    private void clearReason() {
+
+      reason_ = getDefaultInstance().getReason();
+    }
+    /**
+     * <pre>
+     * Short reason of the end, for logs only.
+     * </pre>
+     *
+     * <code>string reason = 1 [json_name = "reason"];</code>
+     * @param value The bytes for reason to set.
+     */
+    private void setReasonBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      reason_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStop parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStop parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothStop parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothStop prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * End of a radio session. Every link is closed before it is sent.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothStop}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothStop, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothStop)
+        unison.mobile.v1.Mobile.BluetoothStopOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothStop.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * Short reason of the end, for logs only.
+       * </pre>
+       *
+       * <code>string reason = 1 [json_name = "reason"];</code>
+       * @return The reason.
+       */
+      @java.lang.Override
+      public java.lang.String getReason() {
+        return instance.getReason();
+      }
+      /**
+       * <pre>
+       * Short reason of the end, for logs only.
+       * </pre>
+       *
+       * <code>string reason = 1 [json_name = "reason"];</code>
+       * @return The bytes for reason.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getReasonBytes() {
+        return instance.getReasonBytes();
+      }
+      /**
+       * <pre>
+       * Short reason of the end, for logs only.
+       * </pre>
+       *
+       * <code>string reason = 1 [json_name = "reason"];</code>
+       * @param value The reason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setReason(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setReason(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short reason of the end, for logs only.
+       * </pre>
+       *
+       * <code>string reason = 1 [json_name = "reason"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearReason() {
+        copyOnWrite();
+        instance.clearReason();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short reason of the end, for logs only.
+       * </pre>
+       *
+       * <code>string reason = 1 [json_name = "reason"];</code>
+       * @param value The bytes for reason to set.
+       * @return This builder for chaining.
+       */
+      public Builder setReasonBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setReasonBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothStop)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothStop();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "reason_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothStop> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothStop.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothStop>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothStop)
+    private static final unison.mobile.v1.Mobile.BluetoothStop DEFAULT_INSTANCE;
+    static {
+      BluetoothStop defaultInstance = new BluetoothStop();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothStop.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothStop getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothStop> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothStop> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface BluetoothSessionFailedOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.mobile.v1.BluetoothSessionFailed)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    int getErrorValue();
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @return The error.
+     */
+    unison.mobile.v1.Mobile.BluetoothError getError();
+
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * Failure of a radio session the host could not start.
+   * </pre>
+   *
+   * Protobuf type {@code unison.mobile.v1.BluetoothSessionFailed}
+   */
+  public  static final class BluetoothSessionFailed extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothSessionFailed, BluetoothSessionFailed.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.mobile.v1.BluetoothSessionFailed)
+      BluetoothSessionFailedOrBuilder {
+    private BluetoothSessionFailed() {
+      detail_ = "";
+    }
+    public static final int ERROR_FIELD_NUMBER = 1;
+    private int error_;
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @return The enum numeric value on the wire for error.
+     */
+    @java.lang.Override
+    public int getErrorValue() {
+      return error_;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @return The error.
+     */
+    @java.lang.Override
+    public unison.mobile.v1.Mobile.BluetoothError getError() {
+      unison.mobile.v1.Mobile.BluetoothError result = unison.mobile.v1.Mobile.BluetoothError.forNumber(error_);
+      return result == null ? unison.mobile.v1.Mobile.BluetoothError.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @param value The enum numeric value on the wire for error to set.
+     */
+    private void setErrorValue(int value) {
+        error_ = value;
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     * @param value The error to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setError(unison.mobile.v1.Mobile.BluetoothError value) {
+      error_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+     */
+    private void clearError() {
+
+      error_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 2;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation, without hardware identifiers.
+     * </pre>
+     *
+     * <code>string detail = 2 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.mobile.v1.Mobile.BluetoothSessionFailed prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * Failure of a radio session the host could not start.
+     * </pre>
+     *
+     * Protobuf type {@code unison.mobile.v1.BluetoothSessionFailed}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.mobile.v1.Mobile.BluetoothSessionFailed, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.mobile.v1.BluetoothSessionFailed)
+        unison.mobile.v1.Mobile.BluetoothSessionFailedOrBuilder {
+      // Construct using unison.mobile.v1.Mobile.BluetoothSessionFailed.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+       * @return The enum numeric value on the wire for error.
+       */
+      @java.lang.Override
+      public int getErrorValue() {
+        return instance.getErrorValue();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+       * @param value The error to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setErrorValue(int value) {
+        copyOnWrite();
+        instance.setErrorValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+       * @return The error.
+       */
+      @java.lang.Override
+      public unison.mobile.v1.Mobile.BluetoothError getError() {
+        return instance.getError();
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+       * @param value The enum numeric value on the wire for error to set.
+       * @return This builder for chaining.
+       */
+      public Builder setError(unison.mobile.v1.Mobile.BluetoothError value) {
+        copyOnWrite();
+        instance.setError(value);
+        return this;
+      }
+      /**
+       * <code>.unison.mobile.v1.BluetoothError error = 1 [json_name = "error"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearError() {
+        copyOnWrite();
+        instance.clearError();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 2 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 2 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 2 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 2 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation, without hardware identifiers.
+       * </pre>
+       *
+       * <code>string detail = 2 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.mobile.v1.BluetoothSessionFailed)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.mobile.v1.Mobile.BluetoothSessionFailed();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "error_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.mobile.v1.Mobile.BluetoothSessionFailed> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.mobile.v1.Mobile.BluetoothSessionFailed.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.mobile.v1.Mobile.BluetoothSessionFailed>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.mobile.v1.BluetoothSessionFailed)
+    private static final unison.mobile.v1.Mobile.BluetoothSessionFailed DEFAULT_INSTANCE;
+    static {
+      BluetoothSessionFailed defaultInstance = new BluetoothSessionFailed();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothSessionFailed.class, defaultInstance);
+    }
+
+    public static unison.mobile.v1.Mobile.BluetoothSessionFailed getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothSessionFailed> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothSessionFailed> parser() {
       return DEFAULT_INSTANCE.getParserForType();
     }
   }

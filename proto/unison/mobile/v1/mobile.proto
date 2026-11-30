@@ -133,3 +133,136 @@ message Announcement {
 message CandidateTxt {
   map<string, string> records = 1;
 }
+
+// State of the Bluetooth radio reported by the host.
+message BluetoothRadioState {
+  bool supported = 1;
+  // State of the system permission.
+  unison.local.v1.BluetoothPermission permission = 2;
+  // State of the local adapter.
+  unison.local.v1.BluetoothAdapter adapter = 3;
+  // Short explanation of an unavailable state.
+  string detail = 4;
+}
+
+// Error of one Bluetooth platform operation.
+enum BluetoothError {
+  BLUETOOTH_ERROR_UNSPECIFIED = 0;
+  BLUETOOTH_ERROR_UNSUPPORTED = 1;
+  BLUETOOTH_ERROR_PERMISSION = 2;
+  BLUETOOTH_ERROR_ADAPTER_OFF = 3;
+  BLUETOOTH_ERROR_BUSY = 4;
+  BLUETOOTH_ERROR_LINK_LOST = 5;
+  BLUETOOTH_ERROR_TIMEOUT = 6;
+  BLUETOOTH_ERROR_FAILED = 7;
+}
+
+// Start of a radio session. The core sends it before scanning or accepting.
+message BluetoothStart {
+  // Raw v1 metadata record of the session.
+  bytes metadata = 1;
+  // Publish the service UUID while the session runs.
+  bool advertise = 2;
+}
+
+// Replacement metadata of a running radio session.
+message BluetoothMetadata {
+  bytes metadata = 1;
+}
+
+// Control of one discovery burst. A scan never runs outside its burst.
+message BluetoothScan {
+  // ID of the burst, chosen by the core.
+  string scan_id = 1;
+  // Start the burst, or stop it when false.
+  bool active = 2;
+}
+
+// A peer found by a discovery burst.
+message BluetoothCandidate {
+  // ID of the burst that found the candidate.
+  string scan_id = 1;
+  // Opaque candidate ID. It is not a hardware address.
+  string candidate_id = 2;
+  // Raw v1 metadata record of the candidate.
+  bytes metadata = 3;
+}
+
+// Open of an outgoing link to a candidate.
+message BluetoothConnect {
+  // ID of the link, chosen by the core.
+  string link_id = 1;
+  string candidate_id = 2;
+}
+
+// Result of opening an outgoing link.
+message BluetoothConnectResult {
+  string link_id = 1;
+  bool ok = 2;
+  // Negotiated ATT payload size, 20 to 512.
+  int32 mtu = 3;
+  BluetoothError error = 4;
+  // Short explanation of a failure, without hardware identifiers.
+  string detail = 5;
+}
+
+// An incoming link a peer opened.
+message BluetoothIncomingLink {
+  // Redacted peer label for logs. It is not a hardware address.
+  string peer = 1;
+  // Negotiated ATT payload size, 20 to 512.
+  int32 mtu = 2;
+}
+
+// One fragment received from a link.
+message BluetoothFragment {
+  string link_id = 1;
+  // One encoded fragment, at most the MTU of the link.
+  bytes data = 2;
+}
+
+// One fragment the host has to send. The host reports every send with a
+// BluetoothSendResult that matches the link and the sequence number.
+message BluetoothSend {
+  string link_id = 1;
+  // Per-link sequence number of the send.
+  uint64 seq = 2;
+  // One encoded fragment, at most the MTU of the link.
+  bytes data = 3;
+}
+
+// Completion of one BluetoothSend.
+message BluetoothSendResult {
+  string link_id = 1;
+  uint64 seq = 2;
+  bool ok = 3;
+  BluetoothError error = 4;
+  // Short explanation of a failure, without hardware identifiers.
+  string detail = 5;
+}
+
+// Close of a link reported by the host.
+message BluetoothLinkClosed {
+  string link_id = 1;
+  BluetoothError error = 2;
+  // Short explanation of the close, without hardware identifiers.
+  string detail = 3;
+}
+
+// Close of a link requested by the core.
+message BluetoothClose {
+  string link_id = 1;
+}
+
+// End of a radio session. Every link is closed before it is sent.
+message BluetoothStop {
+  // Short reason of the end, for logs only.
+  string reason = 1;
+}
+
+// Failure of a radio session the host could not start.
+message BluetoothSessionFailed {
+  BluetoothError error = 1;
+  // Short explanation, without hardware identifiers.
+  string detail = 2;
+}

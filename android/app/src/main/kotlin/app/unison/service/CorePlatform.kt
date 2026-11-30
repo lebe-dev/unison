@@ -11,6 +11,29 @@ import app.unison.discovery.NsdDiscovery
 import app.unison.storage.BlobSink
 
 /**
+ * Bluetooth operations the core asks the host to perform.
+ *
+ * The callbacks run on goroutines of the core and must return without blocking:
+ * the host moves the work to its own Bluetooth threads and reports the result
+ * through the mobile entry points.
+ */
+interface BluetoothCallbacks {
+    fun onStart(info: ByteArray)
+
+    fun onUpdateMetadata(info: ByteArray)
+
+    fun onScan(info: ByteArray)
+
+    fun onConnect(info: ByteArray)
+
+    fun onSend(info: ByteArray)
+
+    fun onClose(info: ByteArray)
+
+    fun onStop(info: ByteArray)
+}
+
+/**
  * Platform callbacks the core uses to reach Android.
  *
  * The callbacks run on goroutines of the core through JNI and have no error
@@ -22,6 +45,7 @@ class CorePlatform(
     private val context: Context,
     private val discovery: NsdDiscovery,
     private val blobs: BlobSink,
+    private val bluetooth: BluetoothCallbacks? = null,
 ) : Platform {
     override fun onEvent(evt: ByteArray) = guard("event delivery") { coreEvents.publish(evt) }
 
@@ -35,6 +59,20 @@ class CorePlatform(
     override fun keystoreWrap(plain: ByteArray): ByteArray? = guarded("keystore wrap", null) { AndroidKeystore.wrap(plain) }
 
     override fun announce(info: ByteArray) = guard("announcement") { discovery.announce(info) }
+
+    override fun bluetoothStart(info: ByteArray) = guard("bluetooth start") { bluetooth?.onStart(info) }
+
+    override fun bluetoothUpdateMetadata(info: ByteArray) = guard("bluetooth metadata") { bluetooth?.onUpdateMetadata(info) }
+
+    override fun bluetoothScan(info: ByteArray) = guard("bluetooth scan") { bluetooth?.onScan(info) }
+
+    override fun bluetoothConnect(info: ByteArray) = guard("bluetooth connect") { bluetooth?.onConnect(info) }
+
+    override fun bluetoothSend(info: ByteArray) = guard("bluetooth send") { bluetooth?.onSend(info) }
+
+    override fun bluetoothClose(info: ByteArray) = guard("bluetooth close") { bluetooth?.onClose(info) }
+
+    override fun bluetoothStop(info: ByteArray) = guard("bluetooth stop") { bluetooth?.onStop(info) }
 
     private inline fun guard(
         what: String,
