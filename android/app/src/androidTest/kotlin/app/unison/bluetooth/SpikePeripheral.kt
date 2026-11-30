@@ -38,8 +38,8 @@ class SpikePeripheral(
     private val context: Context,
 ) {
     private companion object {
-        const val FLOW_PERMITS = 4
-        const val FLOW_TIMEOUT_MS = 1000L
+        const val FLOW_PERMITS = 16
+        const val FLOW_TIMEOUT_MS = 500L
         const val PACE_MS = 8L
         const val CONNECT_TIMEOUT_MS = 20_000L
         const val RECEIVE_QUEUE_DATAGRAMS = 64
@@ -360,9 +360,10 @@ class SpikePeripheral(
 
     /** Checks a central to peripheral bulk transfer against the received bytes. */
     fun checkUplink(report: SpikeBulkReport): Boolean {
-        val received = synchronized(uplinkDigestLock) {
-            (uplinkDigest.clone() as MessageDigest).digest()
-        }
+        val received =
+            synchronized(uplinkDigestLock) {
+                (uplinkDigest.clone() as MessageDigest).digest()
+            }
         val expected = SpikeSupport.sha256(SpikeSupport.fixedPayload(report.length))
         val bytes = uplinkPayloadBytes.get()
         val intact = bytes == report.length.toLong() && received.contentEquals(expected)
