@@ -28,6 +28,9 @@ func sample() Document {
 				Image: ptr(int64(172800)),
 				Files: ptr(int64(259200)),
 			},
+			BluetoothEnabled:      ptr(true),
+			BluetoothPreferText:   ptr(false),
+			BluetoothMaxSizeBytes: ptr(int64(32 << 10)),
 			Policy: &Policy{
 				RelayMaxSizeBytes: ptr(int64(64 << 20)),
 				Unmetered: &PolicyRow{
@@ -82,6 +85,12 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	}
 	if *core.HistoryTTL.Image != 172800 {
 		t.Errorf("image lifetime %d", *core.HistoryTTL.Image)
+	}
+	if *core.BluetoothEnabled != true || *core.BluetoothPreferText != false {
+		t.Errorf("Bluetooth flags %t %t", *core.BluetoothEnabled, *core.BluetoothPreferText)
+	}
+	if *core.BluetoothMaxSizeBytes != 32<<10 {
+		t.Errorf("Bluetooth limit %d", *core.BluetoothMaxSizeBytes)
 	}
 	if *core.Policy.RelayMaxSizeBytes != 64<<20 {
 		t.Errorf("relay limit %d", *core.Policy.RelayMaxSizeBytes)
@@ -143,6 +152,32 @@ func TestDecodePartial(t *testing.T) {
 	}
 }
 
+// TestDecodeOldDocument checks that a document written before the Bluetooth
+// settings carries no Bluetooth keys and keeps the network policy.
+func TestDecodeOldDocument(t *testing.T) {
+	input := `{
+	  "schema": "unison-settings",
+	  "format_version": 1,
+	  "core": {
+	    "strip_tracking": false,
+	    "policy": {"unmetered": {"text": {"action": "auto", "max_size_bytes": 1024}}}
+	  }
+	}`
+	doc, result, err := Decode([]byte(input))
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if result.FromNewer || len(result.Unknown) != 0 {
+		t.Fatalf("the document reports %+v", result)
+	}
+	if doc.Core.BluetoothEnabled != nil || doc.Core.BluetoothPreferText != nil || doc.Core.BluetoothMaxSizeBytes != nil {
+		t.Errorf("an old document carries Bluetooth settings: %+v", doc.Core)
+	}
+	if *doc.Core.Policy.Unmetered.Text.MaxSizeBytes != 1024 {
+		t.Errorf("the network policy changed: %+v", doc.Core.Policy.Unmetered.Text)
+	}
+}
+
 // TestDecodeWithoutVersion checks that a hand written document without a
 // version is read as one of this version.
 func TestDecodeWithoutVersion(t *testing.T) {
@@ -156,6 +191,32 @@ func TestDecodeWithoutVersion(t *testing.T) {
 	}
 	if doc.FormatVersion != Version || *doc.Core.SentryEnabled != true {
 		t.Errorf("version %d, sentry %t", doc.FormatVersion, *doc.Core.SentryEnabled)
+	}
+}
+
+// TestDecodeBluetoothSettings checks the Bluetooth keys of the document.
+func TestDecodeBluetoothSettings(t *testing.T) {
+	input := `{
+	  "schema": "unison-settings",
+	  "format_version": 1,
+	  "core": {
+	    "bluetooth_enabled": true,
+	    "bluetooth_prefer_text": false,
+	    "bluetooth_max_size_bytes": 65536
+	  }
+	}`
+	doc, result, err := Decode([]byte(input))
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if len(result.Unknown) != 0 {
+		t.Fatalf("the document reports unknown keys %v", result.Unknown)
+	}
+	if *doc.Core.BluetoothEnabled != true || *doc.Core.BluetoothPreferText != false {
+		t.Errorf("Bluetooth flags %t %t", *doc.Core.BluetoothEnabled, *doc.Core.BluetoothPreferText)
+	}
+	if *doc.Core.BluetoothMaxSizeBytes != 65536 {
+		t.Errorf("Bluetooth limit %d", *doc.Core.BluetoothMaxSizeBytes)
 	}
 }
 
@@ -287,13 +348,15 @@ func TestDecodeTooLarge(t *testing.T) {
 // anything is applied.
 func TestDecodeValidation(t *testing.T) {
 	cases := map[string]string{
-		"blob limit":     `{"core": {"blob_max_size_bytes": 0}}`,
-		"ttl zero":       `{"core": {"history_ttl": {"text": 0}}}`,
-		"ttl too long":   `{"core": {"history_ttl": {"files": 100000000}}}`,
-		"relay limit":    `{"core": {"policy": {"relay_max_size_bytes": -1}}}`,
-		"action":         `{"core": {"policy": {"metered": {"text": {"action": "maybe"}}}}}`,
-		"auto no limit":  `{"core": {"policy": {"metered": {"text": {"action": "auto", "max_size_bytes": 0}}}}}`,
-		"negative limit": `{"core": {"policy": {"metered": {"image": {"max_size_bytes": -5}}}}}`,
+		"blob limit":         `{"core": {"blob_max_size_bytes": 0}}`,
+		"ttl zero":           `{"core": {"history_ttl": {"text": 0}}}`,
+		"ttl too long":       `{"core": {"history_ttl": {"files": 100000000}}}`,
+		"relay limit":        `{"core": {"policy": {"relay_max_size_bytes": -1}}}`,
+		"action":             `{"core": {"policy": {"metered": {"text": {"action": "maybe"}}}}}`,
+		"auto no limit":      `{"core": {"policy": {"metered": {"text": {"action": "auto", "max_size_bytes": 0}}}}}`,
+		"negative limit":     `{"core": {"policy": {"metered": {"image": {"max_size_bytes": -5}}}}}`,
+		"bluetooth zero":     `{"core": {"bluetooth_max_size_bytes": 0}}`,
+		"bluetooth negative": `{"core": {"bluetooth_max_size_bytes": -1}}`,
 	}
 	for name, body := range cases {
 		input := `{"schema": "unison-settings", "format_version": 1, ` + body[1:]

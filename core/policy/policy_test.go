@@ -1,6 +1,7 @@
 package policy
 
 import (
+	"errors"
 	"testing"
 
 	"github.com/lebe-dev/unison/core/model"
@@ -380,6 +381,108 @@ func TestConditionString(t *testing.T) {
 	for condition, want := range tests {
 		if got := condition.String(); got != want {
 			t.Fatalf("condition %d: got %q, want %q", condition, got, want)
+		}
+	}
+}
+
+// TestDecideBluetoothText checks that text is applied over the Bluetooth path
+// up to the limit, whatever the network condition and source.
+func TestDecideBluetoothText(t *testing.T) {
+	tests := []struct {
+		name    string
+		network model.NetworkState
+		source  model.Source
+		size    int64
+		want    Action
+	}{
+		{name: "clipboard while online", network: wifi, source: model.SourceClipboard, size: smallSize, want: ActionAutoApply},
+		{name: "clipboard offline", network: offline, source: model.SourceClipboard, size: smallSize, want: ActionAutoApply},
+		{name: "at the limit", network: wifi, source: model.SourceClipboard, size: DefaultBluetoothMaxSize, want: ActionAutoApply},
+		{name: "above the limit", network: wifi, source: model.SourceClipboard, size: DefaultBluetoothMaxSize + 1, want: ActionMetadataOnly},
+		{name: "explicit at the limit", network: wifi, source: model.SourceCLI, size: DefaultBluetoothMaxSize, want: ActionAutoApply},
+		{name: "explicit above the limit", network: wifi, source: model.SourceCLI, size: DefaultBluetoothMaxSize + 1, want: ActionMetadataOnly},
+		{name: "share above the limit", network: wifi, source: model.SourceShare, size: DefaultBluetoothMaxSize + 1, want: ActionMetadataOnly},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := Decide(Default(), Input{
+				Peer:    personal,
+				Network: test.network,
+				Path:    model.PathBluetooth,
+				Kind:    model.KindText,
+				Size:    test.size,
+				Source:  test.source,
+			})
+			if got.Action != test.want {
+				t.Fatalf("action: got %s, want %s", got.Action, test.want)
+			}
+			if want := test.want == ActionAutoApply; got.Eager != want {
+				t.Fatalf("eager: got %t, want %t", got.Eager, want)
+			}
+		})
+	}
+}
+
+// TestDecideBluetoothRefusesOtherKinds checks that images and files stay
+// metadata-only over Bluetooth, even when the user asks for them.
+func TestDecideBluetoothRefusesOtherKinds(t *testing.T) {
+	sources := []model.Source{model.SourceClipboard, model.SourceShare, model.SourceCLI}
+	for _, kind := range []model.Kind{model.KindImage, model.KindFiles} {
+		for _, source := range sources {
+			got := Decide(Default(), Input{
+				Peer:    personal,
+				Network: wifi,
+				Path:    model.PathBluetooth,
+				Kind:    kind,
+				Size:    smallSize,
+				Source:  source,
+			})
+			if got.Action != ActionMetadataOnly || got.Eager {
+				t.Fatalf("%s from %s over Bluetooth: %+v", kind, source, got)
+			}
+		}
+	}
+}
+
+// TestDecideBluetoothCell checks confirmation and a cell that does not apply
+// automatically.
+func TestDecideBluetoothCell(t *testing.T) {
+	confirmation := Peer{Role: model.RolePersonal, RequireConfirmation: true}
+	in := Input{
+		Peer:    confirmation,
+		Network: wifi,
+		Path:    model.PathBluetooth,
+		Kind:    model.KindText,
+		Size:    smallSize,
+		Source:  model.SourceShare,
+	}
+	if got := Decide(Default(), in); got.Action != ActionConfirm {
+		t.Fatalf("confirmation over Bluetooth: got %s, want %s", got.Action, ActionConfirm)
+	}
+
+	cfg := Default()
+	cfg.Bluetooth.Action = ActionMetadataOnly
+	in.Peer = personal
+	if got := Decide(cfg, in); got.Action != ActionMetadataOnly {
+		t.Fatalf("a share widened the Bluetooth cell: %s", got.Action)
+	}
+}
+
+// TestBluetoothRefusal checks the typed reason of a kind the profile does not
+// carry.
+func TestBluetoothRefusal(t *testing.T) {
+	if err := BluetoothRefusal(model.KindText); err != nil {
+		t.Fatalf("text is refused: %v", err)
+	}
+	for _, kind := range []model.Kind{model.KindImage, model.KindFiles} {
+		err := BluetoothRefusal(kind)
+		var refused BluetoothKindError
+		if !errors.As(err, &refused) {
+			t.Fatalf("%s: got %v, want BluetoothKindError", kind, err)
+		}
+		if refused.Kind != kind {
+			t.Fatalf("%s: the error names %s", kind, refused.Kind)
 		}
 	}
 }

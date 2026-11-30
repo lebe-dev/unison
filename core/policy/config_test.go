@@ -209,6 +209,37 @@ func TestLoadConfigInvalidRelayLimit(t *testing.T) {
 	}
 }
 
+func TestLoadConfigBluetoothLimit(t *testing.T) {
+	settings := fakeSettings{BluetoothMaxSizeKey: strconv.Itoa(32 << 10)}
+	cfg, err := LoadConfig(context.Background(), settings)
+	if err != nil {
+		t.Fatalf("load: %v", err)
+	}
+	if cfg.Bluetooth.MaxSize != 32<<10 {
+		t.Fatalf("Bluetooth limit: got %d, want %d", cfg.Bluetooth.MaxSize, 32<<10)
+	}
+	if cfg.Bluetooth.Action != ActionAutoApply {
+		t.Fatalf("Bluetooth action: got %s, want %s", cfg.Bluetooth.Action, ActionAutoApply)
+	}
+}
+
+// TestLoadConfigInvalidBluetoothLimit checks that a limit the daemon would
+// refuse keeps the default and is reported.
+func TestLoadConfigInvalidBluetoothLimit(t *testing.T) {
+	for _, value := range []string{"0", "-1"} {
+		t.Run(value, func(t *testing.T) {
+			settings := fakeSettings{BluetoothMaxSizeKey: value}
+			cfg, err := LoadConfig(context.Background(), settings)
+			if err == nil {
+				t.Fatal("load: expected an error")
+			}
+			if cfg.Bluetooth != Default().Bluetooth {
+				t.Fatalf("Bluetooth cell: got %+v, want the default %+v", cfg.Bluetooth, Default().Bluetooth)
+			}
+		})
+	}
+}
+
 func TestLoadConfigSettingsError(t *testing.T) {
 	want := errors.New("storage failed")
 	settings := failingSettings{err: want}
@@ -276,6 +307,34 @@ func TestConfigValidate(t *testing.T) {
 			},
 			want: true,
 		},
+		{
+			name: "Bluetooth limit",
+			mutate: func(cfg *Config) {
+				cfg.Bluetooth.MaxSize = 0
+			},
+			want: false,
+		},
+		{
+			name: "Bluetooth negative limit",
+			mutate: func(cfg *Config) {
+				cfg.Bluetooth.MaxSize = -1
+			},
+			want: false,
+		},
+		{
+			name: "Bluetooth unknown action",
+			mutate: func(cfg *Config) {
+				cfg.Bluetooth.Action = ActionAutoApply + 1
+			},
+			want: false,
+		},
+		{
+			name: "Bluetooth metadata without limit",
+			mutate: func(cfg *Config) {
+				cfg.Bluetooth = Cell{Action: ActionMetadataOnly}
+			},
+			want: true,
+		},
 	}
 
 	for _, test := range tests {
@@ -295,7 +354,7 @@ func TestConfigValidate(t *testing.T) {
 
 func TestKeys(t *testing.T) {
 	keys := Keys()
-	want := len(Conditions())*(2*len(Kinds())+1) + 2
+	want := len(Conditions())*(2*len(Kinds())+1) + 3
 	if len(keys) != want {
 		t.Fatalf("keys: got %d, want %d", len(keys), want)
 	}
@@ -312,6 +371,7 @@ func TestKeys(t *testing.T) {
 		"policy.network.data_saver.relay",
 		RelayMaxSizeKey,
 		RelayFilesKey,
+		BluetoothMaxSizeKey,
 	} {
 		if !seen[want] {
 			t.Fatalf("missing key %q", want)
