@@ -24,5 +24,7 @@
   </array>
   <key>NSLocalNetworkUsageDescription</key>
   <string>The development daemon of Unison finds your other devices on the local network.</string>
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>The development daemon of Unison finds your other devices over Bluetooth.</string>
 </dict>
 </plist>

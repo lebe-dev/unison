@@ -148,6 +148,8 @@ type TwoPeerResult struct {
 	Peers []PeerResult `json:"peers"`
 	// Corrupted reports a payload that did not arrive intact.
 	Corrupted bool `json:"corrupted"`
+	// NotMeasured explains why the scenario did not run.
+	NotMeasured string `json:"not_measured,omitempty"`
 }
 
 // PeerResult is one peer of the two-peer scenario.

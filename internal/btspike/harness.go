@@ -5,6 +5,7 @@ package btspike
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -61,6 +62,11 @@ func (h Harness) withDefaults() Harness {
 	return h
 }
 
+// ErrLinkUnavailable reports a scenario that a factory cannot open, for
+// example a concurrent second link on a machine with one radio. The harness
+// records such a scenario as not measured instead of failing.
+var ErrLinkUnavailable = errors.New("btspike: the link is unavailable")
+
 // Pair is one opened link that the harness measures.
 type Pair struct {
 	// Client is the end that dials.
@@ -69,6 +75,9 @@ type Pair struct {
 	Server *bluetooth.Conn
 	// Clock is the simulated time of the link.
 	Clock *Clock
+	// Setup is the measured time from the start of the scan to the first
+	// fragment of a hardware link. A zero value uses the model setup.
+	Setup time.Duration
 	// Close releases the link.
 	Close func()
 }
@@ -224,7 +233,16 @@ func (h Harness) measureHandshake(t testing.TB, open PairFactory, certs certific
 		t.Fatalf("dial: %v", err)
 	}
 	defer func() { _ = conn.CloseWithError(0, "") }()
-	return link.Clock.Since(start) + h.Model.WithDefaults().ConnectSetup
+	return link.Clock.Since(start) + h.setup(link)
+}
+
+// setup returns the setup time of a link: the measured setup of a hardware link
+// or the model setup of a simulated one.
+func (h Harness) setup(link Pair) time.Duration {
+	if link.Setup > 0 {
+		return link.Setup
+	}
+	return h.Model.WithDefaults().ConnectSetup
 }
 
 // measureTransfer measures the 1 MiB transfer of one matrix entry.
@@ -266,15 +284,24 @@ func (h Harness) measureTwoPeers(t testing.TB, open PairFactory, certs certifica
 			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 			defer cancel()
 			outcomes[peer], errs[peer] = transfer(ctx, link, certs, payload)
+			outcomes[peer].setup = link.Setup
+			outcomes[peer].modelSetup = h.Model.WithDefaults().ConnectSetup
 		})
 	}
 	wg.Wait()
-	setup := h.Model.WithDefaults().ConnectSetup
 	for peer := range outcomes {
+		if errors.Is(errs[peer], ErrLinkUnavailable) {
+			result.NotMeasured = errs[peer].Error()
+			return result
+		}
 		if errs[peer] != nil {
 			t.Fatalf("peer %d: %v", peer, errs[peer])
 		}
 		outcome := outcomes[peer]
+		setup := outcome.modelSetup
+		if outcome.setup > 0 {
+			setup = outcome.setup
+		}
 		result.Peers = append(result.Peers, PeerResult{
 			ConnectMS:      milliseconds(outcome.connect + setup),
 			SimulatedMS:    milliseconds(outcome.transfer),
@@ -289,6 +316,8 @@ func (h Harness) measureTwoPeers(t testing.TB, open PairFactory, certs certifica
 // transferOutcome holds the result of one measured transfer.
 type transferOutcome struct {
 	connect        time.Duration
+	setup          time.Duration
+	modelSetup     time.Duration
 	transfer       time.Duration
 	disconnect     time.Duration
 	fragments      uint64
