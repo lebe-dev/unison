@@ -6,6 +6,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -988,6 +990,89 @@ func waitClosed(t *testing.T, events <-chan ports.BluetoothCandidate) {
 			}
 		case <-deadline:
 			t.Fatal("the burst channel stayed open")
+		}
+	}
+}
+
+// TestCountersAndLogsStayBounded checks the counters of one link and the
+// journal lines of the backend.
+func TestCountersAndLogsStayBounded(t *testing.T) {
+	platform := newFakePlatform()
+	backend := newBackend(platform)
+	var out bytes.Buffer
+	backend.SetLogger(slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
+
+	if err := backend.Start(context.Background(), ports.BluetoothConfig{
+		Metadata:  []byte{1, 0, 0},
+		Advertise: true,
+	}); err != nil {
+		t.Fatalf("Start: %v", err)
+	}
+	t.Cleanup(func() { _ = backend.Stop() })
+	session := platform.last()
+	if session == nil {
+		t.Fatal("no session opened")
+	}
+
+	scanCtx, cancelScan := context.WithCancel(context.Background())
+	events, err := backend.Scan(scanCtx)
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	session.candidates <- candidate{id: "a4:c1:38:9f:12:6b", metadata: []byte{1, 0, 0}}
+	select {
+	case <-events:
+	case <-time.After(2 * time.Second):
+		t.Fatal("no candidate within the burst")
+	}
+	cancelScan()
+	deadline := time.Now().Add(2 * time.Second)
+	for backend.Counters().ScanBurstsFinished == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+
+	session.mu.Lock()
+	session.connectFn = func(context.Context, string) (platformLink, error) {
+		return newFakeLink("6ba7b810-9dad-11d1-80b4-00c04fd430c8", 244), nil
+	}
+	session.mu.Unlock()
+
+	link, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "candidate-17"})
+	if err != nil {
+		t.Fatalf("Connect: %v", err)
+	}
+	_ = link.Close()
+
+	counters := backend.Counters()
+	if counters.ScanBurstsStarted != 1 || counters.ScanBurstsFinished != 1 {
+		t.Errorf("scan burst counters are %+v", counters)
+	}
+	if counters.ScanCandidates != 1 {
+		t.Errorf("candidate counter is %+v", counters)
+	}
+	if counters.SessionsStarted != 1 || counters.SessionsStopped != 0 {
+		t.Errorf("session counters are %+v", counters)
+	}
+	if counters.LinksOpened != 1 || counters.LinksClosedLocal != 1 {
+		t.Errorf("link counters are %+v", counters)
+	}
+	if counters.MTUBuckets[4] != 1 {
+		t.Errorf("the 183..244 MTU bucket is %d, want 1", counters.MTUBuckets[4])
+	}
+
+	text := strings.ToLower(out.String())
+	for _, value := range []string{
+		"a4:c1:38:9f:12:6b",
+		"6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+		"candidate-17",
+	} {
+		if strings.Contains(text, value) {
+			t.Errorf("the log carries %q: %s", value, text)
+		}
+	}
+	for _, want := range []string{"bluetooth session started", "bluetooth link opened", "mtu=183_244", "bluetooth link closed", "reason=local"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the log lost %q: %s", want, text)
 		}
 	}
 }

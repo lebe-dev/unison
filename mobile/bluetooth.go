@@ -54,6 +54,7 @@ type bluetoothBridge struct {
 	state   ports.BluetoothState
 	session *btSession
 	nextID  uint64
+	metrics *bluetooth.Metrics
 }
 
 var _ ports.Bluetooth = (*bluetoothBridge)(nil)
@@ -89,7 +90,7 @@ func newBluetoothBridge(platform Platform, clock ports.Clock, log *slog.Logger) 
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
-	return &bluetoothBridge{platform: platform, clock: clock, log: log}
+	return &bluetoothBridge{platform: platform, clock: clock, log: log, metrics: bluetooth.NewMetrics()}
 }
 
 // Start starts one radio session. The session ends when ctx is done or Stop is
@@ -141,9 +142,14 @@ func (b *bluetoothBridge) Start(ctx context.Context, cfg ports.BluetoothConfig) 
 		Metadata:  append([]byte(nil), cfg.Metadata...),
 		Advertise: cfg.Advertise,
 	})
+	b.metrics.SessionStarted()
+	b.log.Debug("bluetooth session started", "advertise", cfg.Advertise, "metadata_bytes", len(cfg.Metadata))
 	go b.watchSession(s)
 	return nil
 }
+
+// Counters returns the bounded counters of the bridge.
+func (b *bluetoothBridge) Counters() bluetooth.Counters { return b.metrics.Snapshot() }
 
 // UpdateMetadata replaces the metadata of the running session.
 func (b *bluetoothBridge) UpdateMetadata(metadata []byte) error {
@@ -219,8 +225,10 @@ func (b *bluetoothBridge) Connect(ctx context.Context, candidate ports.Bluetooth
 	s.links[id] = l
 	b.mu.Unlock()
 
+	b.metrics.DialStarted()
 	if !b.call("connect", func(data []byte) { b.platform.BluetoothConnect(data) },
 		&mobilev1.BluetoothConnect{LinkId: id, CandidateId: candidate.ID}) {
+		b.metrics.DialFailed()
 		l.teardown(ports.ErrBluetoothBusy, false)
 		return nil, ports.ErrBluetoothBusy
 	}
@@ -228,6 +236,7 @@ func (b *bluetoothBridge) Connect(ctx context.Context, candidate ports.Bluetooth
 	select {
 	case err := <-l.ready:
 		if err != nil {
+			b.metrics.DialFailed()
 			l.teardown(err, false)
 			return nil, err
 		}
@@ -286,7 +295,7 @@ func (b *bluetoothBridge) Stop() error {
 	if s == nil {
 		return nil
 	}
-	b.finishSession(s, "stopped")
+	b.finishSession(s, bluetooth.CloseLocal)
 	return nil
 }
 
@@ -303,12 +312,12 @@ func (b *bluetoothBridge) watchSession(s *btSession) {
 	case <-s.ctx.Done():
 	case <-s.done:
 	}
-	b.finishSession(s, "session ended")
+	b.finishSession(s, bluetooth.CloseContext)
 }
 
 // finishSession closes the scans and links of a session and tells the host to
 // stop. It runs once per session.
-func (b *bluetoothBridge) finishSession(s *btSession, reason string) {
+func (b *bluetoothBridge) finishSession(s *btSession, reason bluetooth.CloseReason) {
 	s.finishOnce.Do(func() {
 		s.cancel()
 		close(s.done)
@@ -336,7 +345,11 @@ func (b *bluetoothBridge) finishSession(s *btSession, reason string) {
 			l.teardown(net.ErrClosed, true)
 		}
 		b.call("stop", func(data []byte) { b.platform.BluetoothStop(data) },
-			&mobilev1.BluetoothStop{Reason: reason})
+			&mobilev1.BluetoothStop{Reason: reason.String()})
+		b.metrics.SessionStopped()
+		b.log.Debug("bluetooth session stopped",
+			"reason", reason.String(), "links", len(links), "scans", len(scans))
+		b.log.Debug("bluetooth counters", b.metrics.Snapshot().LogAttrs()...)
 	})
 }
 
@@ -427,6 +440,7 @@ func (b *bluetoothBridge) connectResult(msg *mobilev1.BluetoothConnectResult) {
 		return
 	}
 	if !msg.GetOk() {
+		b.metrics.DialFailed()
 		err := bluetoothError(msg.GetError(), msg.GetDetail())
 		l.signalReady(err)
 		l.teardown(err, false)
@@ -445,6 +459,9 @@ func (b *bluetoothBridge) connectResult(msg *mobilev1.BluetoothConnectResult) {
 		l.teardown(err, true)
 		return
 	}
+	b.metrics.LinkOpened()
+	b.metrics.NegotiatedMTU(mtu)
+	b.log.Debug("bluetooth link opened", "mtu", bluetooth.MTUBucket(mtu))
 	l.signalReady(nil)
 }
 
@@ -474,6 +491,9 @@ func (b *bluetoothBridge) incomingLink(msg *mobilev1.BluetoothIncomingLink) stri
 		l.teardown(err, false)
 		return ""
 	}
+	b.metrics.LinkOpened()
+	b.metrics.NegotiatedMTU(mtu)
+	b.log.Debug("bluetooth link opened", "mtu", bluetooth.MTUBucket(mtu), "incoming", true)
 
 	select {
 	case <-s.done:
@@ -516,6 +536,7 @@ func (b *bluetoothBridge) fragment(msg *mobilev1.BluetoothFragment) {
 	mtu := l.attMTU()
 	if mtu == 0 || len(data) == 0 || len(data) > mtu {
 		l.dropped.Add(1)
+		b.metrics.FragmentsDropped(1)
 		return
 	}
 	l.push(append([]byte(nil), data...))
@@ -579,7 +600,7 @@ func (b *bluetoothBridge) applyState(msg *mobilev1.BluetoothRadioState) {
 
 	if s != nil && radioUnavailable(state) {
 		// The host callback must not wait for the session teardown.
-		go b.finishSession(s, "radio unavailable")
+		go b.finishSession(s, bluetooth.CloseLinkLost)
 	}
 }
 
@@ -600,7 +621,7 @@ func (b *bluetoothBridge) sessionFailed(msg *mobilev1.BluetoothSessionFailed) {
 	b.mu.Unlock()
 
 	if s != nil {
-		go b.finishSession(s, "start failed")
+		go b.finishSession(s, bluetooth.CloseFailed)
 	}
 }
 
@@ -669,6 +690,7 @@ type bridgeLink struct {
 	mtu     int
 	err     error
 	closed  bool
+	opened  bool
 	core    *bluetooth.Link
 	dropped atomic.Uint64
 
@@ -757,6 +779,7 @@ func (l *bridgeLink) open(mtu int) error {
 		return net.ErrClosed
 	}
 	l.core = core
+	l.opened = true
 	l.mu.Unlock()
 	return nil
 }
@@ -855,6 +878,7 @@ func (l *bridgeLink) push(data []byte) {
 	case l.inbound <- data:
 	default:
 		l.dropped.Add(1)
+		l.bridge.metrics.FragmentsDropped(1)
 	}
 }
 
@@ -966,13 +990,36 @@ func (l *bridgeLink) teardown(err error, notify bool) {
 			l.err = err
 		}
 		l.closed = true
+		opened := l.opened
+		mtu := l.mtu
+		core := l.core
 		l.mu.Unlock()
+		var stats bluetooth.LinkStats
+		if core != nil {
+			stats = core.Stats()
+		}
 
 		l.cancel()
 		close(l.done)
 		l.failSends(l.stopErr())
 		l.signalReady(err)
 		l.bridge.removeLink(l)
+		if opened {
+			reason := bluetooth.CloseReasonOf(err)
+			l.bridge.metrics.LinkClosed(reason)
+			l.bridge.metrics.FragmentsSent(stats.FragmentsSent)
+			l.bridge.metrics.FragmentsReceived(stats.FragmentsReceived)
+			l.bridge.metrics.FragmentsDropped(stats.DroppedFragments)
+			l.bridge.metrics.DatagramsSent(stats.DatagramsSent)
+			l.bridge.metrics.DatagramsReceived(stats.DatagramsReceived)
+			l.bridge.metrics.DatagramsDropped(stats.DroppedDatagrams)
+			l.bridge.metrics.DatagramsTimedOut(stats.TimedOutDatagrams)
+			stats.CloseReason = reason
+			if stats.MTUBucket == "" {
+				stats.MTUBucket = bluetooth.MTUBucket(mtu)
+			}
+			l.bridge.log.Debug("bluetooth link closed", stats.LogAttrs()...)
+		}
 	})
 	if first && notify {
 		l.bridge.closeCallback(l.id)

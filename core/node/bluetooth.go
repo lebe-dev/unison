@@ -114,8 +114,11 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	sessionCtx, cancel := context.WithCancel(ctx)
 	if err := n.bt.Start(sessionCtx, ports.BluetoothConfig{Metadata: metadata, Advertise: true}); err != nil {
 		cancel()
+		n.log.Debug("bluetooth session start failed",
+			"reason", bluetooth.CloseReasonOf(err).String(), "error", err)
 		return err
 	}
+	n.bluetoothSessionStarted()
 
 	n.btMu.Lock()
 	n.btRun = true
@@ -136,6 +139,7 @@ func (n *Node) serveBluetoothSession(ctx context.Context) error {
 	cancel()
 	if wasRun {
 		_ = n.bt.Stop()
+		n.bluetoothSessionStopped(bluetooth.CloseReasonOf(err))
 	}
 	if errors.Is(err, context.Canceled) || errors.Is(err, net.ErrClosed) {
 		return nil
@@ -177,6 +181,7 @@ func (n *Node) serveBluetoothLink(ctx context.Context, link ports.BluetoothLink)
 		n.log.Debug("opening an incoming Bluetooth link failed", "error", err)
 		return
 	}
+	n.bluetoothLinkOpened(link.MTU(), true)
 
 	acceptCtx, cancel := context.WithTimeout(ctx, n.limits.DialTimeout)
 	conn, err := bearer.listener.Accept(acceptCtx)
@@ -228,6 +233,7 @@ func (n *Node) dialBluetooth(ctx context.Context, candidate ports.BluetoothCandi
 	if err != nil {
 		return nil, nil, err
 	}
+	n.bluetoothLinkOpened(link.MTU(), false)
 	conn, err := bearer.dialer.Dial(ctx, candidate.Addr)
 	if err != nil {
 		bearer.close()
@@ -328,6 +334,7 @@ func (n *Node) bluetoothMetadataLoop(ctx context.Context) {
 // session asks for the relay.
 func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, delivered bool) {
 	l.noteTraffic(item.Kind)
+	l.noteBluetoothText(textBytes(item))
 	if l.pathIs(model.PathLAN) {
 		return
 	}
@@ -391,6 +398,8 @@ func (n *Node) startBluetoothBurst(peer model.DeviceID, item model.ClipItem, res
 	n.btBurst = burst
 	n.btMu.Unlock()
 
+	n.btMetrics.ScanBurstStarted()
+	n.logBluetoothMetrics("bluetooth discovery burst started", "peers", len(burst.want))
 	n.spawn(func() { n.runBluetoothBurst(ctx, burst) })
 }
 
@@ -404,6 +413,7 @@ func (n *Node) runBluetoothBurst(ctx context.Context, burst *bluetoothBurst) {
 
 	candidates, err := n.bt.Scan(scanCtx)
 	if err != nil {
+		n.btMetrics.ScanBurstFailed()
 		n.log.Debug("Bluetooth discovery burst failed", "error", err)
 		return
 	}
@@ -429,6 +439,7 @@ func (n *Node) handleBluetoothCandidate(ctx context.Context, burst *bluetoothBur
 	if !n.bluetoothCandidateTrusted(ctx, candidate) {
 		return
 	}
+	n.btMetrics.ScanCandidate()
 	n.rememberBluetoothCandidate(candidate)
 
 	n.btMu.Lock()
@@ -467,9 +478,11 @@ func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, i
 	}
 	defer l.endBluetoothDial()
 
+	n.btMetrics.DialStarted()
 	conn, release, err := n.dialBluetooth(ctx, candidate)
 	if err != nil {
 		if ctx.Err() == nil {
+			n.btMetrics.DialFailed()
 			l.bluetoothFailed(n.clock.Now(), n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)
 			n.log.Debug("Bluetooth peer did not answer",
 				"endpoint", EndpointFromAddr(candidate.Addr).String(), "error", err)
@@ -622,6 +635,7 @@ func (n *Node) finishBluetoothBurst(burst *bluetoothBurst) {
 	}
 	n.btMu.Unlock()
 	burst.cancel()
+	n.bluetoothBurstEnded(burst)
 }
 
 // bluetoothRunning reports whether a radio session runs.
@@ -645,6 +659,7 @@ func (n *Node) stopBluetoothSession() {
 	}
 	if running && n.bt != nil {
 		_ = n.bt.Stop()
+		n.bluetoothSessionStopped(bluetooth.CloseLocal)
 	}
 }
 
@@ -666,6 +681,7 @@ func (n *Node) stopBluetooth() {
 	if err := n.bt.Stop(); err != nil && !errors.Is(err, net.ErrClosed) {
 		n.log.Debug("stopping the Bluetooth radio failed", "error", err)
 	}
+	n.logBluetoothMetrics("bluetooth counters at stop")
 }
 
 // BluetoothState returns the state of the radio and whether the path is

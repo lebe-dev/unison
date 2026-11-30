@@ -143,10 +143,14 @@ type Link struct {
 
 	mu  sync.Mutex
 	err error
+	// reason is the close reason of the error, CloseNone while the link runs.
+	reason CloseReason
 
 	fragmentsSent     atomic.Uint64
 	fragmentsReceived atomic.Uint64
 	dropped           atomic.Uint64
+	datagramsSent     atomic.Uint64
+	datagramsReceived atomic.Uint64
 	peakQueued        atomic.Int64
 }
 
@@ -161,6 +165,22 @@ type LinkStats struct {
 	DroppedFragments uint64
 	// PeakQueuedDatagrams is the largest queue of complete datagrams.
 	PeakQueuedDatagrams int
+	// DatagramsSent is the number of complete datagrams written by the
+	// transport.
+	DatagramsSent uint64
+	// DatagramsReceived is the number of complete datagrams delivered to the
+	// transport.
+	DatagramsReceived uint64
+	// DroppedDatagrams is the number of incomplete datagrams a reassembly
+	// limit evicted.
+	DroppedDatagrams uint64
+	// TimedOutDatagrams is the number of incomplete datagrams the reassembly
+	// timeout dropped.
+	TimedOutDatagrams uint64
+	// MTUBucket is the bounded name of the negotiated ATT payload.
+	MTUBucket string
+	// CloseReason is why the link ended, CloseNone while it runs.
+	CloseReason CloseReason
 }
 
 // NewLink wraps a bearer in a link and starts its read loop. The link closes
@@ -263,12 +283,33 @@ func (l *Link) MTU() int { return l.mtu }
 
 // Stats returns a snapshot of the link.
 func (l *Link) Stats() LinkStats {
-	return LinkStats{
+	stats := LinkStats{
 		FragmentsSent:       l.fragmentsSent.Load(),
 		FragmentsReceived:   l.fragmentsReceived.Load(),
 		DroppedFragments:    l.dropped.Load(),
+		DatagramsSent:       l.datagramsSent.Load(),
+		DatagramsReceived:   l.datagramsReceived.Load(),
 		PeakQueuedDatagrams: int(l.peakQueued.Load()),
+		MTUBucket:           MTUBucket(l.mtu),
 	}
+	for index := range l.channels {
+		if conn := l.channels[index].Load(); conn != nil {
+			reassembly := conn.reassembler.Stats()
+			stats.DroppedDatagrams += uint64(reassembly.Evicted)
+			stats.TimedOutDatagrams += uint64(reassembly.Expired)
+		}
+	}
+	l.mu.Lock()
+	stats.CloseReason = l.reason
+	l.mu.Unlock()
+	return stats
+}
+
+// CloseReason returns why the link ended, CloseNone while it runs.
+func (l *Link) CloseReason() CloseReason {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.reason
 }
 
 // readLoop reassembles the fragments of the bearer into datagrams.
@@ -312,6 +353,7 @@ func (l *Link) readLoop() {
 		if !conn.deliver(datagram) {
 			return
 		}
+		l.datagramsReceived.Add(1)
 	}
 }
 
@@ -332,6 +374,7 @@ func (l *Link) fail(err error) {
 	l.mu.Lock()
 	if l.err == nil {
 		l.err = err
+		l.reason = CloseReasonOf(err)
 	}
 	l.mu.Unlock()
 

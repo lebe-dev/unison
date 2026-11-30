@@ -61,6 +61,22 @@ class JournalFormatTest {
     }
 
     @Test
+    fun identifierInMessageAndAttributeIsReplaced() {
+        val line =
+            JournalFormat.line(
+                at = at,
+                level = JournalLevel.DEBUG,
+                message = "peer a4:c1:38:9f:12:6b opened peer-17",
+                attrs = listOf("uuid" to "6ba7b810-9dad-11d1-80b4-00c04fd430c8"),
+            )
+
+        assertEquals(
+            "2026-11-17T19:48:02.123Z DEBUG peer [mac] opened [handle] uuid=[uuid]\n",
+            line,
+        )
+    }
+
+    @Test
     fun messageWithNewlineKeepsOneLine() {
         val line = JournalFormat.line(at, JournalLevel.WARN, "two\nlines")
 

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
+import app.unison.diagnostics.Journal
 import app.unison.service.BluetoothCallbacks
 import com.google.protobuf.ByteString
 import unison.local.v1.Local
@@ -123,9 +124,15 @@ class BluetoothPlatform(
             val data = message.data.toByteArray()
             val link = links.find(linkId)
             when {
-                link == null -> sendResult(linkId, message.seq, false, BluetoothFailure.LINK_LOST)
-                !link.send(message.seq, data) -> sendResult(linkId, message.seq, false, BluetoothFailure.BUSY)
-                else -> Unit
+                link == null -> {
+                    BluetoothMetrics.fragmentDropped()
+                    sendResult(linkId, message.seq, false, BluetoothFailure.LINK_LOST)
+                }
+                !link.send(message.seq, data) -> {
+                    BluetoothMetrics.fragmentDropped()
+                    sendResult(linkId, message.seq, false, BluetoothFailure.BUSY)
+                }
+                else -> BluetoothMetrics.fragmentSent()
             }
         }
 
@@ -133,6 +140,9 @@ class BluetoothPlatform(
         post("close") {
             val message = MobileProto.BluetoothClose.parseFrom(info)
             val linkId = limitID(message.linkId) ?: return@post
+            if (links.find(linkId) != null) {
+                BluetoothMetrics.linkClosed(BluetoothCloseReason.LOCAL)
+            }
             client.close(linkId)
             server.close(linkId)
             links.detach(linkId)
@@ -166,6 +176,8 @@ class BluetoothPlatform(
         session = true
         client.start()
         server.start(limit(metadata), advertise)
+        BluetoothMetrics.sessionStarted()
+        Journal.info("bluetooth session started", "advertise" to advertise)
     }
 
     private fun stopSession() {
@@ -173,9 +185,13 @@ class BluetoothPlatform(
             return
         }
         session = false
+        repeat(links.size) { BluetoothMetrics.linkClosed(BluetoothCloseReason.SESSION_ENDED) }
         client.stop()
         server.stop()
         links.closeAll()
+        BluetoothMetrics.sessionStopped()
+        Journal.info("bluetooth session stopped")
+        Journal.debug("bluetooth counters", "counters" to BluetoothMetrics.summary())
     }
 
     private fun reportState() {
@@ -216,6 +232,7 @@ class BluetoothPlatform(
         detail: String,
     ) {
         Log.w(TAG, "the Bluetooth session failed: ${detail.ifEmpty { failure.name }}")
+        Journal.warn("bluetooth session failed", "reason" to failure.name)
         val message =
             MobileProto.BluetoothSessionFailed
                 .newBuilder()
@@ -257,7 +274,18 @@ class BluetoothPlatform(
                     Log.w(TAG, "registering the incoming link failed: ${e.message}")
                     null
                 }
-            return limitID(id)
+            val accepted = limitID(id)
+            if (accepted != null) {
+                val payload = BluetoothAtt.clampPayload(mtu)
+                BluetoothMetrics.linkOpened()
+                BluetoothMetrics.mtu(payload)
+                Journal.debug(
+                    "bluetooth link opened",
+                    "mtu" to BluetoothMetrics.MTU_BUCKETS[BluetoothMetrics.mtuBucket(payload)],
+                    "incoming" to true,
+                )
+            }
+            return accepted
         }
 
         override fun fragment(
@@ -311,6 +339,7 @@ class BluetoothPlatform(
             if (!session) {
                 return
             }
+            BluetoothMetrics.candidate()
             val message =
                 MobileProto.BluetoothCandidate
                     .newBuilder()
@@ -358,12 +387,23 @@ class BluetoothPlatform(
             if (!session) {
                 return
             }
+            val payload = if (ok) BluetoothAtt.clampPayload(mtu) else 0
+            if (ok) {
+                BluetoothMetrics.linkOpened()
+                BluetoothMetrics.mtu(payload)
+                Journal.debug(
+                    "bluetooth link opened",
+                    "mtu" to BluetoothMetrics.MTU_BUCKETS[BluetoothMetrics.mtuBucket(payload)],
+                )
+            } else {
+                Journal.debug("bluetooth connect failed", "reason" to failure.name)
+            }
             val message =
                 MobileProto.BluetoothConnectResult
                     .newBuilder()
                     .setLinkId(linkId)
                     .setOk(ok)
-                    .setMtu(if (ok) BluetoothAtt.clampPayload(mtu) else 0)
+                    .setMtu(payload)
                     .setError(errorValue(failure))
                     .setDetail(limitText(detail))
                     .build()
@@ -384,6 +424,8 @@ class BluetoothPlatform(
     }
 
     private fun linkClosed(linkId: String) {
+        BluetoothMetrics.linkClosed(BluetoothCloseReason.LINK_LOST)
+        Journal.debug("bluetooth link closed", "reason" to BluetoothCloseReason.LINK_LOST.token)
         val message =
             MobileProto.BluetoothLinkClosed
                 .newBuilder()

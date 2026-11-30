@@ -309,7 +309,7 @@ func format(record slog.Record, attrs []slog.Attr, groups []string) []byte {
 	b.WriteByte(' ')
 	b.WriteString(levelName(record.Level))
 	b.WriteByte(' ')
-	b.WriteString(text(redact.Paths(record.Message)))
+	b.WriteString(text(redact.Text(record.Message)))
 
 	for _, attr := range attrs {
 		writeAttr(&b, attr)
@@ -371,7 +371,7 @@ func prefix(groups []string) string {
 func valueText(value slog.Value) string {
 	switch value.Kind() {
 	case slog.KindString:
-		return redact.Paths(value.String())
+		return redact.Text(value.String())
 	case slog.KindInt64:
 		return strconv.FormatInt(value.Int64(), 10)
 	case slog.KindUint64:
@@ -388,12 +388,12 @@ func valueText(value slog.Value) string {
 		return ""
 	case slog.KindAny:
 		if err, ok := value.Any().(error); ok && err != nil {
-			return redact.Paths(err.Error())
+			return redact.Text(err.Error())
 		}
 		if value.Any() == nil {
 			return "nil"
 		}
-		return redact.Paths(fmt.Sprint(value.Any()))
+		return redact.Text(fmt.Sprint(value.Any()))
 	default:
 		return value.String()
 	}
