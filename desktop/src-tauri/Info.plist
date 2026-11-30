@@ -36,5 +36,8 @@
   </array>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Unison finds your other devices on the local network and exchanges clipboard items and files with them.</string>
+  <!-- The daemon discovers and serves the paired devices over Bluetooth. -->
+  <key>NSBluetoothAlwaysUsageDescription</key>
+  <string>Unison finds your other devices over Bluetooth and exchanges clipboard items and files with them.</string>
 </dict>
 </plist>
