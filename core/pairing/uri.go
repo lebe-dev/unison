@@ -1,6 +1,7 @@
 package pairing
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net"
@@ -23,8 +24,11 @@ var (
 const (
 	// qrPrefix opens every pairing code.
 	qrPrefix = "unison://pair?"
-	// qrVersion is the version of the code layout.
-	qrVersion = "1"
+	// qrVersionV1 is the code without a Bluetooth locator.
+	qrVersionV1 = "1"
+	// qrVersionV2 is the code with a Bluetooth locator. The locator always
+	// decides the version, so every code has exactly one encoding.
+	qrVersionV2 = "2"
 	// maxQRLength bounds the text of a code in bytes. The text reaches a camera
 	// and a parser of another device, so its size is limited from the start.
 	maxQRLength = 512
@@ -41,23 +45,40 @@ const (
 	qrParamFingerprint = "fp"
 	qrParamToken       = "t"
 	qrParamAddrs       = "a"
+	qrParamLocator     = "bt"
 	qrParamRole        = "role"
 )
 
-// qrParams lists the parameters of a code. A code with another parameter, or
-// without one of these, is refused.
+// qrParams lists every parameter of a code. A code with another parameter, or
+// with a duplicate, is refused.
 var qrParams = [...]string{
 	qrParamVersion,
 	qrParamDeviceID,
 	qrParamFingerprint,
 	qrParamToken,
 	qrParamAddrs,
+	qrParamLocator,
 	qrParamRole,
+}
+
+// qrVersionParams lists the parameters of each code version. The addresses are
+// optional only in the version with a Bluetooth locator.
+var qrVersionParams = map[string][]string{
+	qrVersionV1: {
+		qrParamVersion,
+		qrParamDeviceID,
+		qrParamFingerprint,
+		qrParamToken,
+		qrParamAddrs,
+		qrParamRole,
+	},
+	qrVersionV2: qrParams[:],
 }
 
 // QR is the content of a pairing QR code. The device that shows the code owns
 // the pairing window it describes; the device that scans it connects to one of
-// the addresses and sends the token.
+// the addresses or to the Bluetooth device with the locator, and sends the
+// token.
 type QR struct {
 	// DeviceID identifies the device that shows the code.
 	DeviceID model.DeviceID
@@ -66,8 +87,14 @@ type QR struct {
 	Fingerprint identity.CertFingerprint
 	// Token is the one time token of the code.
 	Token Token
-	// Addrs are the addresses of the pairing listener.
+	// Addrs are the addresses of the pairing listener. A window that runs on
+	// Bluetooth only has none.
 	Addrs []string
+	// Locator is the Bluetooth pairing locator the showing device publishes in
+	// its metadata, or nil when the code carries none. The locator marks one
+	// pairing window and is not an identity, so the code must not be logged or
+	// stored.
+	Locator []byte
 	// Role is the role the showing device proposes for the pair.
 	Role model.Role
 }
@@ -78,6 +105,13 @@ func (q QR) URI() (string, error) {
 	addrs, err := q.checkedAddrs()
 	if err != nil {
 		return "", err
+	}
+	locator, err := q.checkedLocator()
+	if err != nil {
+		return "", err
+	}
+	if len(addrs) == 0 && locator == nil {
+		return "", fmt.Errorf("%w: no address and no Bluetooth locator", ErrQR)
 	}
 	if q.DeviceID.IsZero() {
 		return "", fmt.Errorf("%w: device id is missing", ErrQR)
@@ -92,12 +126,21 @@ func (q QR) URI() (string, error) {
 		return "", fmt.Errorf("%w: role %s cannot be proposed", ErrQR, q.Role)
 	}
 
-	uri := qrPrefix + qrParamVersion + "=" + qrVersion +
+	version := qrVersionV1
+	if locator != nil {
+		version = qrVersionV2
+	}
+	uri := qrPrefix + qrParamVersion + "=" + version +
 		"&" + qrParamDeviceID + "=" + q.DeviceID.String() +
 		"&" + qrParamFingerprint + "=" + q.Fingerprint.String() +
-		"&" + qrParamToken + "=" + q.Token.String() +
-		"&" + qrParamAddrs + "=" + strings.Join(addrs, ",") +
-		"&" + qrParamRole + "=" + q.Role.String()
+		"&" + qrParamToken + "=" + q.Token.String()
+	if len(addrs) > 0 {
+		uri += "&" + qrParamAddrs + "=" + strings.Join(addrs, ",")
+	}
+	if locator != nil {
+		uri += "&" + qrParamLocator + "=" + hex.EncodeToString(locator)
+	}
+	uri += "&" + qrParamRole + "=" + q.Role.String()
 	if len(uri) > maxQRLength {
 		return "", fmt.Errorf("%w: code of %d bytes, limit %d", ErrQR, len(uri), maxQRLength)
 	}
@@ -106,7 +149,8 @@ func (q QR) URI() (string, error) {
 
 // ParseQR parses the text of a pairing code. It is strict: an unknown parameter,
 // a missing parameter, a duplicate, a non canonical value or a code that is too
-// long is refused.
+// long is refused. A code of either version is accepted, and a code must name at
+// least one way to reach the showing device.
 func ParseQR(uri string) (QR, error) {
 	if uri == "" {
 		return QR{}, fmt.Errorf("%w: empty code", ErrQR)
@@ -123,9 +167,7 @@ func ParseQR(uri string) (QR, error) {
 	if err != nil {
 		return QR{}, err
 	}
-	if version := values[qrParamVersion]; version != qrVersion {
-		return QR{}, fmt.Errorf("%w: version %q", ErrQR, version)
-	}
+	version := values[qrParamVersion]
 
 	id, err := parseLowerHexID(values[qrParamDeviceID])
 	if err != nil {
@@ -139,9 +181,26 @@ func ParseQR(uri string) (QR, error) {
 	if err != nil {
 		return QR{}, err
 	}
-	addrs, err := parseAddresses(values[qrParamAddrs])
-	if err != nil {
-		return QR{}, err
+
+	var addrs []string
+	if value := values[qrParamAddrs]; value != "" {
+		addrs, err = parseAddresses(value)
+		if err != nil {
+			return QR{}, err
+		}
+	}
+	var locator []byte
+	if value := values[qrParamLocator]; value != "" {
+		locator, err = parseLocator(value)
+		if err != nil {
+			return QR{}, err
+		}
+	}
+	switch {
+	case locator != nil && version != qrVersionV2:
+		return QR{}, fmt.Errorf("%w: Bluetooth locator in version %s", ErrQR, version)
+	case locator == nil && version != qrVersionV1:
+		return QR{}, fmt.Errorf("%w: version %s without a Bluetooth locator", ErrQR, version)
 	}
 
 	var role model.Role
@@ -154,7 +213,7 @@ func ParseQR(uri string) (QR, error) {
 		return QR{}, fmt.Errorf("%w: role %q", ErrQR, roleName)
 	}
 
-	qr := QR{DeviceID: id, Fingerprint: fingerprint, Token: token, Addrs: addrs, Role: role}
+	qr := QR{DeviceID: id, Fingerprint: fingerprint, Token: token, Addrs: addrs, Locator: locator, Role: role}
 	// The builder refuses values the parser accepts, so a code that cannot be
 	// written again is refused here rather than later.
 	if _, err := qr.URI(); err != nil {
@@ -164,7 +223,7 @@ func ParseQR(uri string) (QR, error) {
 }
 
 // parseQRParams splits the query of a code into its parameters and checks the
-// set of names.
+// set of names of the version.
 func parseQRParams(query string) (map[string]string, error) {
 	if query == "" {
 		return nil, fmt.Errorf("%w: no parameters", ErrQR)
@@ -183,10 +242,38 @@ func parseQRParams(query string) (map[string]string, error) {
 		}
 		values[name] = value
 	}
-	if len(values) != len(qrParams) {
-		return nil, fmt.Errorf("%w: %d parameters, want %d", ErrQR, len(values), len(qrParams))
+
+	version := values[qrParamVersion]
+	allowed, ok := qrVersionParams[version]
+	if !ok {
+		return nil, fmt.Errorf("%w: version %q", ErrQR, version)
+	}
+	if err := checkQRParamSet(values, allowed, version); err != nil {
+		return nil, err
+	}
+	if version == qrVersionV2 && values[qrParamAddrs] == "" && values[qrParamLocator] == "" {
+		return nil, fmt.Errorf("%w: version 2 without an address or a Bluetooth locator", ErrQR)
 	}
 	return values, nil
+}
+
+// checkQRParamSet reports a parameter that the version does not allow and one
+// that it requires.
+func checkQRParamSet(values map[string]string, allowed []string, version string) error {
+	for name := range values {
+		if !slices.Contains(allowed, name) {
+			return fmt.Errorf("%w: parameter %q is not part of version %s", ErrQR, name, version)
+		}
+	}
+	for _, name := range allowed {
+		if version == qrVersionV2 && (name == qrParamAddrs || name == qrParamLocator) {
+			continue
+		}
+		if _, ok := values[name]; !ok {
+			return fmt.Errorf("%w: parameter %q is missing", ErrQR, name)
+		}
+	}
+	return nil
 }
 
 // parseLowerHexID parses the device ID of a code.
@@ -260,12 +347,24 @@ func parseAddress(value string) (string, error) {
 	return addr.String(), nil
 }
 
+// parseLocator parses the Bluetooth locator of a code.
+func parseLocator(value string) ([]byte, error) {
+	if !isLowerHex(value, locatorSize*2) {
+		return nil, fmt.Errorf("%w: Bluetooth locator", ErrQR)
+	}
+	locator := make([]byte, locatorSize)
+	if _, err := hex.Decode(locator, []byte(value)); err != nil {
+		return nil, fmt.Errorf("%w: Bluetooth locator: %w", ErrQR, err)
+	}
+	if isZeroLocator(locator) {
+		return nil, fmt.Errorf("%w: Bluetooth locator is zero", ErrQR)
+	}
+	return locator, nil
+}
+
 // checkedAddrs returns the addresses of the code, checked and without
 // duplicates.
 func (q QR) checkedAddrs() ([]string, error) {
-	if len(q.Addrs) == 0 {
-		return nil, fmt.Errorf("%w: no address", ErrQR)
-	}
 	if len(q.Addrs) > maxQRAddresses {
 		return nil, fmt.Errorf("%w: %d addresses, limit %d", ErrQR, len(q.Addrs), maxQRAddresses)
 	}
@@ -281,6 +380,28 @@ func (q QR) checkedAddrs() ([]string, error) {
 		addrs = append(addrs, addr)
 	}
 	return addrs, nil
+}
+
+// checkedLocator returns the Bluetooth locator of the code, or nil when it has
+// none.
+func (q QR) checkedLocator() ([]byte, error) {
+	if len(q.Locator) == 0 {
+		return nil, nil
+	}
+	if len(q.Locator) != locatorSize {
+		return nil, fmt.Errorf("%w: Bluetooth locator of %d bytes", ErrQR, len(q.Locator))
+	}
+	if isZeroLocator(q.Locator) {
+		return nil, fmt.Errorf("%w: Bluetooth locator is zero", ErrQR)
+	}
+	return slices.Clone(q.Locator), nil
+}
+
+// isZeroLocator reports whether the locator is the all zero value, which no
+// window uses.
+func isZeroLocator(locator []byte) bool {
+	var zero [locatorSize]byte
+	return slices.Equal(locator, zero[:])
 }
 
 // isLowerHex reports whether s is a lowercase hex string of exactly n bytes.

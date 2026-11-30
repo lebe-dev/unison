@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
+	"slices"
 	"sync"
 
 	"github.com/lebe-dev/unison/core/bluetooth"
@@ -150,14 +151,16 @@ func (b *bluetoothPairing) Scan(ctx context.Context) (<-chan pairing.Candidate, 
 				if !ok {
 					return
 				}
-				if !b.remember(candidate) {
+				locator, ok := b.remember(candidate)
+				if !ok {
 					continue
 				}
 				select {
 				case out <- pairing.Candidate{
-					Bearer: pairing.BearerBluetooth,
-					Addr:   candidate.Addr.String(),
-					TXT:    map[string]string{"transport": "bluetooth"},
+					Bearer:  pairing.BearerBluetooth,
+					Addr:    candidate.Addr.String(),
+					Locator: locator,
+					TXT:     map[string]string{"transport": "bluetooth"},
 				}:
 				case <-ctx.Done():
 					return
@@ -168,28 +171,29 @@ func (b *bluetoothPairing) Scan(ctx context.Context) (<-chan pairing.Candidate, 
 	return out, nil
 }
 
-// remember caches a candidate that publishes a pairing locator and reports
-// whether the window should report it.
-func (b *bluetoothPairing) remember(candidate ports.BluetoothCandidate) bool {
+// remember caches a candidate that publishes a pairing locator and returns the
+// locator the window reports with it.
+func (b *bluetoothPairing) remember(candidate ports.BluetoothCandidate) ([]byte, bool) {
 	if candidate.Addr == nil {
-		return false
+		return nil, false
 	}
 	metadata, err := bluetooth.DecodeMetadata(candidate.Metadata)
 	if err != nil || metadata.PairingLocator == nil {
-		return false
+		return nil, false
 	}
+	locator := metadata.PairingLocator[:]
 	addr := candidate.Addr.String()
 
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.closed {
-		return false
+		return nil, false
 	}
 	if _, ok := b.candidates[addr]; !ok && len(b.candidates) >= maxCandidates {
-		return false
+		return nil, false
 	}
 	b.candidates[addr] = candidate
-	return true
+	return slices.Clone(locator), true
 }
 
 // candidate returns a cached candidate by its link label.
