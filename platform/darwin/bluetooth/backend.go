@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net"
 	"sync"
 	"time"
@@ -22,7 +23,9 @@ import (
 // session and every link and scan it created, so a callback of a stopped
 // session has nowhere to go.
 type Backend struct {
-	radio platform
+	radio   platform
+	log     *slog.Logger
+	metrics *corebt.Metrics
 
 	// startMu serializes Start and Stop, which open and close one session.
 	startMu sync.Mutex
@@ -50,12 +53,25 @@ func New() *Backend {
 // newBackend returns a backend over the given platform.
 func newBackend(radio platform) *Backend {
 	return &Backend{
-		radio: radio,
-		poll:  stateInterval,
-		links: make(map[*link]struct{}),
-		scans: make(map[*scan]struct{}),
+		radio:   radio,
+		log:     slog.New(slog.DiscardHandler),
+		metrics: corebt.NewMetrics(),
+		poll:    stateInterval,
+		links:   make(map[*link]struct{}),
+		scans:   make(map[*scan]struct{}),
 	}
 }
+
+// SetLogger sets the logger of the backend. Call it before Start.
+func (b *Backend) SetLogger(log *slog.Logger) {
+	if log == nil {
+		log = slog.New(slog.DiscardHandler)
+	}
+	b.log = log
+}
+
+// Counters returns the bounded counters of the backend.
+func (b *Backend) Counters() corebt.Counters { return b.metrics.Snapshot() }
 
 // Start starts a radio session with the given metadata and advertisement.
 func (b *Backend) Start(ctx context.Context, cfg ports.BluetoothConfig) error {
@@ -69,6 +85,8 @@ func (b *Backend) Start(ctx context.Context, cfg ports.BluetoothConfig) error {
 		return err
 	}
 	if err := availability(b.radio.State()); err != nil {
+		b.log.Debug("bluetooth session start failed",
+			"reason", corebt.CloseReasonOf(err).String())
 		return err
 	}
 	metadata := bytes.Clone(cfg.Metadata)
@@ -85,8 +103,12 @@ func (b *Backend) Start(ctx context.Context, cfg ports.BluetoothConfig) error {
 
 	session, err := b.radio.Open(ctx, platformConfig{Metadata: metadata, Advertise: cfg.Advertise})
 	if err != nil {
+		b.log.Debug("bluetooth session start failed",
+			"reason", corebt.CloseReasonOf(err).String(), "error", err)
 		return err
 	}
+	b.metrics.SessionStarted()
+	b.log.Debug("bluetooth session started", "advertise", cfg.Advertise, "metadata_bytes", len(metadata))
 
 	sessionCtx, cancel := context.WithCancel(ctx) //nolint:gosec // Stop calls the cancel function.
 	b.mu.Lock()
@@ -158,10 +180,13 @@ func (b *Backend) Scan(ctx context.Context) (<-chan ports.BluetoothCandidate, er
 	if len(b.scans) == 0 {
 		if err := session.StartScan(); err != nil {
 			b.mu.Unlock()
+			b.metrics.ScanBurstFailed()
+			b.log.Debug("bluetooth scan burst failed", "error", err)
 			return nil, err
 		}
 	}
 	b.scans[s] = struct{}{}
+	b.metrics.ScanBurstStarted()
 	pump := !b.pumping
 	b.pumping = true
 	if pump {
@@ -205,9 +230,12 @@ func (b *Backend) pump(session platformSession, gen uint64) {
 		case errors.Is(err, errTimeout):
 			continue
 		case err != nil:
+			b.metrics.ScanBurstFailed()
+			b.log.Debug("bluetooth scan burst ended with an error", "error", err)
 			b.endAllScans()
 			return
 		}
+		b.metrics.ScanCandidate()
 		for _, s := range targets {
 			s.offer(found)
 		}
@@ -230,6 +258,8 @@ func (b *Backend) endScan(s *scan) {
 	if last && session != nil {
 		_ = session.StopScan()
 	}
+	b.metrics.ScanBurstFinished()
+	b.log.Debug("bluetooth scan burst ended")
 	s.close()
 }
 
@@ -270,6 +300,7 @@ func (b *Backend) Connect(ctx context.Context, c ports.BluetoothCandidate) (port
 
 	bearer, err := session.Connect(ctx, c.ID)
 	if err != nil {
+		b.log.Debug("bluetooth connect failed", "reason", corebt.CloseReasonOf(err).String())
 		return nil, err
 	}
 	return b.adopt(session, bearer)
@@ -319,6 +350,7 @@ func (b *Backend) Stop() error {
 	session := b.session
 	b.mu.Unlock()
 	if session != nil {
+		b.log.Debug("bluetooth session stop requested")
 		b.stop(session)
 	}
 	return nil
@@ -356,11 +388,14 @@ func (b *Backend) stop(session platformSession) {
 	}
 	_ = session.Close()
 	for _, l := range links {
-		_ = l.Close()
+		l.closeWith(corebt.CloseSessionEnded)
 	}
 	for _, s := range scans {
 		s.close()
 	}
+	b.metrics.SessionStopped()
+	b.log.Debug("bluetooth session stopped", "links", len(links), "scans", len(scans))
+	b.log.Debug("bluetooth counters", b.metrics.Snapshot().LogAttrs()...)
 }
 
 // adopt wraps a platform link and registers it with the session.
@@ -398,6 +433,9 @@ func (b *Backend) adopt(session platformSession, bearer platformLink) (ports.Blu
 	}
 	b.links[l] = struct{}{}
 	b.mu.Unlock()
+	b.metrics.LinkOpened()
+	b.metrics.NegotiatedMTU(mtu)
+	b.log.Debug("bluetooth link opened", "mtu", corebt.MTUBucket(mtu))
 	return l, nil
 }
 
@@ -532,11 +570,21 @@ func (l *link) packetConn() (*corebt.Link, error) {
 
 // Close closes the link and both of its channels.
 func (l *link) Close() error {
+	l.closeWith(corebt.CloseLocal)
+	return nil
+}
+
+// closeWith closes the link and reports why it ended.
+func (l *link) closeWith(reason corebt.CloseReason) {
 	l.closeOnce.Do(func() {
 		l.mu.Lock()
 		l.closed = true
 		packet := l.packet
 		l.mu.Unlock()
+		var stats corebt.LinkStats
+		if packet != nil {
+			stats = packet.Stats()
+		}
 
 		l.cancel()
 		if packet != nil {
@@ -544,6 +592,15 @@ func (l *link) Close() error {
 		}
 		_ = l.bearer.Close()
 		l.backend.forget(l)
+		l.backend.metrics.LinkClosed(reason)
+		l.backend.metrics.FragmentsSent(stats.FragmentsSent)
+		l.backend.metrics.FragmentsReceived(stats.FragmentsReceived)
+		l.backend.metrics.FragmentsDropped(stats.DroppedFragments)
+		l.backend.metrics.DatagramsSent(stats.DatagramsSent)
+		l.backend.metrics.DatagramsReceived(stats.DatagramsReceived)
+		l.backend.metrics.DatagramsDropped(stats.DroppedDatagrams)
+		l.backend.metrics.DatagramsTimedOut(stats.TimedOutDatagrams)
+		stats.CloseReason = reason
+		l.backend.log.Debug("bluetooth link closed", stats.LogAttrs()...)
 	})
-	return nil
 }

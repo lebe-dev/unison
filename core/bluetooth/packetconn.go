@@ -139,6 +139,7 @@ func (c *Conn) WriteTo(p []byte, _ net.Addr) (int, error) {
 		c.link.fragmentsSent.Add(1)
 	}
 	c.datagramsSent.Add(1)
+	c.link.datagramsSent.Add(1)
 	return len(p), nil
 }
 

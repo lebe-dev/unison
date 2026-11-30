@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/discovery"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/ports"
@@ -63,6 +64,15 @@ type link struct {
 	// btRetry is when the next Bluetooth attempt is allowed, zero when the
 	// path is not backing off.
 	btRetry time.Time
+	// btSessions counts the Bluetooth sessions the link opened since it
+	// started, so the node can tell a first session from a reconnect.
+	btSessions int
+	// btStarted is when the current Bluetooth session opened, zero when the
+	// link is not on the Bluetooth path.
+	btStarted time.Time
+	// btTextBytes counts the text bytes the current Bluetooth session
+	// carried. It is a size, never the content.
+	btTextBytes uint64
 	// migrations counts the attempts to move a relay or Bluetooth connection
 	// to the local network since the session opened or the network changed.
 	migrations int
@@ -1072,7 +1082,7 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 			l.wake()
 		}
 		if current && wasOnline {
-			n.peerOffline(l, peer, err)
+			n.peerOffline(l, peer, err, path)
 		}
 		if errors.Is(err, session.ErrIncompatibleVersion) {
 			if current {
@@ -1128,9 +1138,29 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	l.offline = time.Time{}
 	l.unreachable = time.Time{}
 	l.unreachableDetail = ""
+	reconnect := false
+	if path == model.PathBluetooth {
+		reconnect = l.btSessions > 0
+		l.btSessions++
+		l.btStarted = n.clock.Now()
+		l.btTextBytes = 0
+	} else {
+		l.btStarted = time.Time{}
+		l.btTextBytes = 0
+	}
 	upgrade := shouldUpgrade(local, l.id, incoming)
 	l.upgrade = upgrade
 	l.mu.Unlock()
+
+	if path == model.PathBluetooth {
+		n.logBluetoothMetrics("bluetooth session attached", "incoming", incoming)
+		if reconnect {
+			n.btMetrics.Reconnect()
+		}
+	}
+	if wasOnline && previousPath != path {
+		n.btMetrics.Migration(bluetoothKind(l.trafficKind()))
+	}
 
 	// A session of any bearer settles the text need of the peer, so a running
 	// discovery burst must not keep scanning for it.
@@ -1186,22 +1216,51 @@ func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 	release := l.release
 	l.release = nil
 	peer := l.peer
+	path := l.path
+	btBytes := uint64(0)
+	btElapsed := time.Duration(0)
+	if path == model.PathBluetooth {
+		btBytes = l.btTextBytes
+		if !l.btStarted.IsZero() {
+			btElapsed = n.clock.Now().Sub(l.btStarted)
+		}
+		l.btStarted = time.Time{}
+		l.btTextBytes = 0
+	}
 	l.mu.Unlock()
 
 	if release != nil {
 		release()
 	}
 	n.bluetoothAttached(l.id)
-	n.peerOffline(l, peer, err)
+	if path == model.PathBluetooth {
+		n.bluetoothLinkClosed(err)
+		n.btMetrics.TextTraffic(btBytes, btElapsed)
+		if btBytes > 0 {
+			perSecond := 0.0
+			if btElapsed > 0 {
+				perSecond = float64(btBytes) / btElapsed.Seconds()
+			}
+			n.logBluetoothMetrics("bluetooth text throughput",
+				"bucket", bluetooth.ThroughputBucket(perSecond),
+				"bytes", btBytes,
+				"duration_ms", btElapsed.Milliseconds())
+		}
+	}
+	n.peerOffline(l, peer, err, path)
 	l.wake()
 	n.probeCandidates(n.ctx)
 }
 
 // peerOffline reports a peer that ended its session.
-func (n *Node) peerOffline(l *link, peer trust.Peer, err error) {
+func (n *Node) peerOffline(l *link, peer trust.Peer, err error, path model.Path) {
 	n.publish(Event{Kind: EventPeerOffline, Peer: l.id, Name: peer.Name, Role: peer.Role, Platform: peer.Platform, Err: err})
 	if err != nil {
-		n.log.Info("peer offline", "peer", l.id, "error", err)
+		n.log.Info("peer offline",
+			"peer", l.id,
+			"path", path.String(),
+			"reason", bluetooth.CloseReasonOf(err).String(),
+			"error", err)
 		return
 	}
 	n.log.Info("peer offline", "peer", l.id)

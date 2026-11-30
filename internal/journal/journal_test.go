@@ -29,6 +29,42 @@ func TestFormat(t *testing.T) {
 	}
 }
 
+// TestFormatRedactsIdentifiers checks that a record loses the hardware and
+// protocol identifiers of its message, its values and its error.
+func TestFormatRedactsIdentifiers(t *testing.T) {
+	record := slog.NewRecord(testTime, slog.LevelDebug, "peer a4:c1:38:9f:12:6b opened peer-17", 0)
+	record.AddAttrs(
+		slog.String("uuid", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"),
+		slog.String("tag", "9f3a1c0b2d4e5f60"),
+		slog.String("locator", "0123456789abcdef"),
+		slog.String("payload", "0x0102030405"),
+		slog.String("base64", "c2VjcmV0IHRleHQgYnl0ZXMgaGVyZSBhbmQgbW9yZQ=="),
+		slog.String("fingerprint", "9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8"),
+		slog.Any("error", errors.New("connect a4:c1:38:9f:12:6b failed")),
+	)
+
+	line := string(format(record, nil, nil))
+	for _, value := range []string{
+		"a4:c1:38:9f:12:6b",
+		"peer-17",
+		"6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+		"9f3a1c0b2d4e5f60",
+		"0123456789abcdef",
+		"0x0102030405",
+		"c2VjcmV0IHRleHQgYnl0ZXMgaGVyZSBhbmQgbW9yZQ==",
+		"9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+	} {
+		if strings.Contains(strings.ToLower(line), value) {
+			t.Errorf("the line carries %q: %q", value, line)
+		}
+	}
+	for _, placeholder := range []string{"[mac]", "[handle]", "[uuid]", "[bytes]"} {
+		if !strings.Contains(line, placeholder) {
+			t.Errorf("the line lost %q: %q", placeholder, line)
+		}
+	}
+}
+
 // TestFormatKeepsTheLine checks that a message with a newline does not break the
 // line of the record.
 func TestFormatKeepsTheLine(t *testing.T) {

@@ -129,8 +129,10 @@ class BluetoothGattClient(
                 }
             }
         scans[scanId] = callback
+        BluetoothMetrics.scanBurstStarted()
         if (!radio.startScan(callback)) {
             scans.remove(scanId)
+            BluetoothMetrics.scanBurstFailed()
             sink.failed("the Bluetooth scanner did not start")
         }
     }
@@ -173,10 +175,12 @@ class BluetoothGattClient(
 
     private fun stopScan(scanId: String) {
         val callback = scans.remove(scanId) ?: return
+        BluetoothMetrics.scanBurstFinished()
         radio.stopScan(callback)
     }
 
     private fun handleScanFailure(errorCode: Int) {
+        BluetoothMetrics.scanBurstFailed()
         Log.w(TAG, "the scan failed with $errorCode")
         for (scanId in scans.keys.toList()) {
             stopScan(scanId)
@@ -199,8 +203,10 @@ class BluetoothGattClient(
             return
         }
         if (!probeStarts.allow()) {
+            BluetoothMetrics.probeRateLimited()
             return
         }
+        BluetoothMetrics.probeStarted()
         probedAt[address] = System.currentTimeMillis()
         trimProbed()
         val probe = Probe(scanId, device)
@@ -260,6 +266,7 @@ class BluetoothGattClient(
             release()
             val value = metadata
             if (value != null && sessionActive) {
+                BluetoothMetrics.probeSucceeded()
                 val id = candidates.put(device.address, device)
                 sink.candidate(scanId, id, value)
             }

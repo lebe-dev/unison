@@ -14,6 +14,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/blob"
 	"github.com/lebe-dev/unison/core/blob/transfer"
+	"github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/gossip"
 	"github.com/lebe-dev/unison/core/history"
@@ -249,6 +250,8 @@ type Node struct {
 	// btLast is the Bluetooth state reported last, so a change is published
 	// once.
 	btLast *BluetoothStatus
+	// btMetrics collects the bounded counters of the Bluetooth path.
+	btMetrics *bluetooth.Metrics
 
 	// relayMu guards the relay client of the stored settings.
 	relayMu     sync.Mutex
@@ -323,6 +326,11 @@ func New(cfg Config) (*Node, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
+	// A radio backend that can write logs takes the node logger, so its state
+	// changes reach the application log without a second configuration.
+	if setter, ok := cfg.Bluetooth.(interface{ SetLogger(*slog.Logger) }); ok {
+		setter.SetLogger(log)
+	}
 	listen := cfg.ListenPacket
 	if listen == nil {
 		listen = listenUDP
@@ -350,6 +358,7 @@ func New(cfg Config) (*Node, error) {
 		friendsSig: make(chan struct{}, 1),
 		btSig:      make(chan struct{}, 1),
 		btSeen:     make(map[string]bluetoothCandidate),
+		btMetrics:  bluetooth.NewMetrics(),
 		// A device that has not reported its network is treated as online:
 		// the desktop daemon has no network monitor of its own.
 		network: model.NetworkState{Online: true},

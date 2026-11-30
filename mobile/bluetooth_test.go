@@ -1,9 +1,12 @@
 package mobile
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -148,7 +151,7 @@ func TestBluetoothBridgeSession(t *testing.T) {
 	if err := b.Stop(); err != nil {
 		t.Fatalf("stop: %v", err)
 	}
-	if reason := nextBridgeMessage(t, platform.stops).GetReason(); reason != "stopped" {
+	if reason := nextBridgeMessage(t, platform.stops).GetReason(); reason != "local" {
 		t.Fatalf("stop reason %q", reason)
 	}
 	if err := b.Stop(); err != nil {
@@ -739,4 +742,60 @@ func manualLink(t *testing.T, b *bluetoothBridge) *bridgeLink {
 
 	t.Cleanup(func() { l.teardown(net.ErrClosed, false) })
 	return l
+}
+
+// TestBluetoothBridgeCountersAndLogs checks the bounded counters and the
+// redaction of the bridge.
+func TestBluetoothBridgeCountersAndLogs(t *testing.T) {
+	platform := newBridgePlatform()
+	var out bytes.Buffer
+	log := slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	b := newBluetoothBridge(platform, ports.SystemClock, log)
+	b.applyState(usableRadio())
+
+	if err := b.Start(t.Context(), ports.BluetoothConfig{Metadata: []byte{1, 0, 0}, Advertise: true}); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	nextBridgeMessage(t, platform.starts)
+
+	id := b.incomingLink(&mobilev1.BluetoothIncomingLink{
+		Peer: "a4:c1:38:9f:12:6b",
+		Mtu:  244,
+	})
+	if id == "" {
+		t.Fatal("the incoming link was refused")
+	}
+	link := b.link(id)
+	if link == nil {
+		t.Fatal("the incoming link is not registered")
+	}
+	_ = link.Close()
+
+	if err := b.Stop(); err != nil {
+		t.Fatalf("stop: %v", err)
+	}
+	nextBridgeMessage(t, platform.stops)
+
+	counters := b.Counters()
+	if counters.SessionsStarted != 1 || counters.SessionsStopped != 1 {
+		t.Errorf("session counters are %+v", counters)
+	}
+	if counters.LinksOpened != 1 || counters.LinksClosedLocal != 1 {
+		t.Errorf("link counters are %+v", counters)
+	}
+	if counters.MTUBuckets[4] != 1 {
+		t.Errorf("the 183..244 MTU bucket is %d, want 1", counters.MTUBuckets[4])
+	}
+
+	text := strings.ToLower(out.String())
+	for _, value := range []string{"a4:c1:38:9f:12:6b", "6ba7b810-9dad-11d1-80b4-00c04fd430c8"} {
+		if strings.Contains(text, value) {
+			t.Errorf("the log carries %q: %s", value, text)
+		}
+	}
+	for _, want := range []string{"bluetooth session started", "bluetooth link opened", "mtu=183_244", "bluetooth link closed", "reason=local"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the log lost %q: %s", want, text)
+		}
+	}
 }
