@@ -780,6 +780,8 @@ export const en = {
   "daemon.connecting": "Connecting...",
   "daemon.offline": "Daemon offline",
   "daemon.devicesOnline": "{online} of {total} devices online",
+  "daemon.bluetoothReady": "Bluetooth: ready",
+  "daemon.bluetoothConnected": "Bluetooth: {count} connected",
   "daemon.pauseActive": "Clipboard active",
   "daemon.pausePaused": "Clipboard paused",
   "daemon.pauseUntil": "Clipboard paused until {time}",

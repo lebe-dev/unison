@@ -803,6 +803,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "daemon.connecting": "Подключение...",
   "daemon.offline": "Служба не запущена",
   "daemon.devicesOnline": "В сети: {online} из {total}",
+  "daemon.bluetoothReady": "Bluetooth: готов",
+  "daemon.bluetoothConnected": "Bluetooth: подключено {count}",
   "daemon.pauseActive": "Буфер обмена активен",
   "daemon.pausePaused": "Буфер обмена на паузе",
   "daemon.pauseUntil": "Буфер обмена на паузе до {time}",

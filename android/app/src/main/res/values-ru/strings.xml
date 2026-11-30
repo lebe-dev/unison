@@ -71,6 +71,9 @@
     <string name="devices_empty_personal">Личных устройств пока нет</string>
     <string name="devices_empty_friends">Друзей пока нет</string>
     <string name="device_summary">%1$s - %2$s</string>
+    <string name="device_bluetooth_ready">Bluetooth - готов</string>
+    <string name="device_bluetooth_connected">Bluetooth - подключено: %1$d</string>
+    <string name="device_bluetooth_blocked">Bluetooth - %1$s</string>
     <string name="device_detail">%1$s, %2$s</string>
     <string name="device_online">В сети</string>
     <string name="device_offline">Не в сети</string>

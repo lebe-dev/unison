@@ -69,6 +69,9 @@
     <string name="devices_empty_personal">No personal devices yet</string>
     <string name="devices_empty_friends">No friends yet</string>
     <string name="device_summary">%1$s - %2$s</string>
+    <string name="device_bluetooth_ready">Bluetooth - ready</string>
+    <string name="device_bluetooth_connected">Bluetooth - %1$d connected</string>
+    <string name="device_bluetooth_blocked">Bluetooth - %1$s</string>
     <string name="device_detail">%1$s, %2$s</string>
     <string name="device_online">Online</string>
     <string name="device_offline">Offline</string>

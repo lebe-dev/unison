@@ -5,7 +5,9 @@ import {
   BluetoothAdapter,
   BluetoothPermission,
   BluetoothStateSchema,
+  DeviceSchema,
   GetStatusResponseSchema,
+  Path,
 } from "./api/gen/unison/local/v1/local_pb";
 import DaemonStatus from "./DaemonStatus.svelte";
 import { daemon } from "./daemon.svelte";
@@ -86,7 +88,7 @@ describe("daemon status", () => {
     expect(screen.getByText("Bluetooth is off")).toBeTruthy();
   });
 
-  it("keeps quiet about a Bluetooth path that works", () => {
+  it("shows when the Bluetooth path is ready", () => {
     daemon.status = create(GetStatusResponseSchema, {
       running: true,
       version: "0.1.0",
@@ -100,7 +102,32 @@ describe("daemon status", () => {
 
     render(DaemonStatus);
 
-    expect(screen.queryByText(/^Bluetooth/)).toBeNull();
+    expect(screen.getByText("Bluetooth: ready")).toBeTruthy();
+  });
+
+  it("shows the count of peers connected over Bluetooth", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      version: "0.1.0",
+      bluetooth: create(BluetoothStateSchema, {
+        supported: true,
+        enabled: true,
+        permission: BluetoothPermission.GRANTED,
+        adapter: BluetoothAdapter.ON,
+      }),
+      devices: [
+        create(DeviceSchema, {
+          deviceId: "peer-1",
+          name: "Pixel",
+          online: true,
+          path: Path.BLUETOOTH,
+        }),
+      ],
+    });
+
+    render(DaemonStatus);
+
+    expect(screen.getByText("Bluetooth: 1 connected")).toBeTruthy();
   });
 
   it("keeps quiet about Bluetooth that the user turned off", () => {

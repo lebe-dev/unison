@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.unison.R
+import app.unison.bluetooth.BluetoothPathState
+import app.unison.bluetooth.BluetoothSettingsState
 import app.unison.clipboard.ClipboardDraft
 import app.unison.clipboard.PauseOption
 import app.unison.clipboard.PauseRequest
@@ -299,6 +301,42 @@ private fun DeviceList(
     }
 }
 
+/** Live Bluetooth status line shown under this device when the path is enabled. */
+@Composable
+private fun BluetoothStatusLine(status: Local.GetStatusResponse) {
+    val bt = BluetoothSettingsState.of(status.bluetooth)
+    val connected = status.devicesList.count { it.online && it.path == Local.Path.PATH_BLUETOOTH }
+    val label =
+        when (bt.path) {
+            BluetoothPathState.READY ->
+                if (connected > 0) {
+                    stringResource(R.string.device_bluetooth_connected, connected)
+                } else {
+                    stringResource(R.string.device_bluetooth_ready)
+                }
+            BluetoothPathState.PERMISSION ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_state_permission))
+            BluetoothPathState.ADAPTER_OFF ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_state_adapter_off))
+            BluetoothPathState.BACKEND ->
+                stringResource(R.string.device_bluetooth_blocked, bt.detail)
+            BluetoothPathState.UNSUPPORTED ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_unsupported))
+            BluetoothPathState.OFF -> return
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_bluetooth),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** Name, network and clipboard state of this device with its two quick actions. */
 @Composable
 private fun ThisDevice(
@@ -341,6 +379,9 @@ private fun ThisDevice(
                             ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (status.hasBluetooth() && status.bluetooth.enabled) {
+                        BluetoothStatusLine(status = status)
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
