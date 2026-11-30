@@ -3,6 +3,7 @@ package app.unison.share
 import android.content.ContentResolver
 import android.content.ContentUris
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -51,13 +52,15 @@ object ShareIntents {
     fun read(
         intent: Intent?,
         resolver: ContentResolver,
+        screenWidth: Int = 0,
+        screenHeight: Int = 0,
     ): ShareContent? {
         if (intent == null) {
             return null
         }
         val uris = streams(intent)
         if (uris.isNotEmpty()) {
-            return files(uris, intent.type, resolver)
+            return files(uris, intent.type, screenshotHints(intent), screenWidth, screenHeight, resolver)
         }
         val draft = text(intent) ?: return null
         if (draft.isEmpty) {
@@ -103,12 +106,15 @@ object ShareIntents {
     private fun files(
         uris: List<Uri>,
         type: String?,
+        hints: List<String>,
+        screenWidth: Int,
+        screenHeight: Int,
         resolver: ContentResolver,
     ): ShareContent? {
         val files =
             uris
                 .filter { acceptsScheme(it.scheme) }
-                .mapNotNull { descriptorOf(it, type, resolver) }
+                .mapNotNull { descriptorOf(it, type, hints, screenWidth, screenHeight, resolver) }
         if (files.isEmpty()) {
             return null
         }
@@ -126,35 +132,55 @@ object ShareIntents {
     private fun descriptorOf(
         uri: Uri,
         type: String?,
+        hints: List<String>,
+        screenWidth: Int,
+        screenHeight: Int,
         resolver: ContentResolver,
     ): SharedFile? =
         try {
-            var name = ""
-            var size = 0L
-            resolver.query(uri, COLUMNS, null, null, null)?.use { cursor ->
-                if (cursor.moveToFirst()) {
-                    val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
-                        name = cursor.getString(nameIndex)
-                    }
-                    val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
-                    if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
-                        size = cursor.getLong(sizeIndex)
-                    }
-                }
-            }
+            val (name, size) = openableMetadata(uri, resolver)
             val mime = mimeTypeOf(resolver.getType(uri), type)
             SharedFile(
                 uri = uri,
                 name = name.ifBlank { nameOf(uri) },
                 size = size.coerceAtLeast(0),
                 mimeType = mime,
-                screenshot = screenshotOf(uri, name.ifBlank { nameOf(uri) }, mime, resolver),
+                screenshot =
+                    screenshotOf(
+                        uri,
+                        name.ifBlank { nameOf(uri) },
+                        mime,
+                        hints,
+                        screenWidth,
+                        screenHeight,
+                        resolver,
+                    ),
             )
         } catch (e: Exception) {
             Log.w(TAG, "cannot read a shared file: ${e.message}")
             null
         }
+
+    private fun openableMetadata(
+        uri: Uri,
+        resolver: ContentResolver,
+    ): Pair<String, Long> {
+        var name = ""
+        var size = 0L
+        resolver.query(uri, COLUMNS, null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (nameIndex >= 0 && !cursor.isNull(nameIndex)) {
+                    name = cursor.getString(nameIndex)
+                }
+                val sizeIndex = cursor.getColumnIndex(OpenableColumns.SIZE)
+                if (sizeIndex >= 0 && !cursor.isNull(sizeIndex)) {
+                    size = cursor.getLong(sizeIndex)
+                }
+            }
+        }
+        return name to size
+    }
 
     /** Last path segment of a stream as a file name. */
     private fun nameOf(uri: Uri): String = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { null } ?: DEFAULT_NAME
@@ -164,16 +190,62 @@ object ShareIntents {
         uri: Uri,
         name: String,
         mimeType: String,
+        hints: List<String>,
+        screenWidth: Int,
+        screenHeight: Int,
         resolver: ContentResolver,
     ): Boolean {
         if (!mimeType.lowercase().startsWith(IMAGE_MIME_PREFIX)) {
             return false
         }
         val locations = mutableListOf(Uri.decode(uri.toString()), name)
+        locations += hints
         val metadataUris = listOfNotNull(uri, mediaStoreImageUri(uri)).distinct()
         locations += metadataUris.mapNotNull { screenshotLocation(it, resolver) }
-        return locations.any(::looksLikeScreenshot)
+        return locations.any(::looksLikeScreenshot) ||
+            looksLikeFullScreenCapture(uri, screenWidth, screenHeight, resolver)
     }
+
+    /** Intent metadata used by providers that hide the original file name. */
+    private fun screenshotHints(intent: Intent): List<String> =
+        listOfNotNull(
+            intent.getStringExtra(Intent.EXTRA_TITLE),
+            intent.getStringExtra(Intent.EXTRA_SUBJECT),
+            intent.clipData
+                ?.description
+                ?.label
+                ?.toString(),
+        )
+
+    /** A full-size image matching the current display is usually a native Android screenshot. */
+    private fun looksLikeFullScreenCapture(
+        uri: Uri,
+        screenWidth: Int,
+        screenHeight: Int,
+        resolver: ContentResolver,
+    ): Boolean {
+        if (screenWidth <= 0 || screenHeight <= 0) {
+            return false
+        }
+        return try {
+            resolver.openFileDescriptor(uri, READ_MODE)?.use { descriptor ->
+                val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFileDescriptor(descriptor.fileDescriptor, null, options)
+                sameDimensions(options.outWidth, options.outHeight, screenWidth, screenHeight)
+            } == true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    internal fun sameDimensions(
+        imageWidth: Int,
+        imageHeight: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+    ): Boolean =
+        (imageWidth == screenWidth && imageHeight == screenHeight) ||
+            (imageWidth == screenHeight && imageHeight == screenWidth)
 
     /** Screenshot album path exposed by MediaStore, when the provider supports it. */
     private fun screenshotLocation(
@@ -233,6 +305,7 @@ object ShareIntents {
     private const val MEDIA_DOCUMENTS_AUTHORITY = "com.android.providers.media.documents"
     private const val MEDIA_DOCUMENT_IMAGE = "image"
     private const val DEFAULT_NAME = "file"
+    private const val READ_MODE = "r"
     private val COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     private val SCREENSHOT_COLUMNS = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
     private val SCREENSHOT_PREFIXES =

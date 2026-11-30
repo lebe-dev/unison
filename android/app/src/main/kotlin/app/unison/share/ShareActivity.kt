@@ -79,7 +79,8 @@ class ShareActivity : ComponentActivity() {
 
     /** Reads the shared content and closes the screen when it carries nothing to send. */
     private fun takeContent(intent: Intent?) {
-        val shared = ShareIntents.read(intent, contentResolver)
+        val metrics = resources.displayMetrics
+        val shared = ShareIntents.read(intent, contentResolver, metrics.widthPixels, metrics.heightPixels)
         if (shared == null) {
             Toast.makeText(this, R.string.share_empty, Toast.LENGTH_SHORT).show()
             finish()

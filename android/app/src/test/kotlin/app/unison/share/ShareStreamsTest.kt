@@ -38,6 +38,13 @@ class ShareStreamsTest {
     }
 
     @Test
+    fun fullScreenImageDimensionsAreDetectedInEitherOrientation() {
+        assertTrue(ShareIntents.sameDimensions(1080, 2410, 1080, 2410))
+        assertTrue(ShareIntents.sameDimensions(2410, 1080, 1080, 2410))
+        assertFalse(ShareIntents.sameDimensions(1080, 2400, 1080, 2410))
+    }
+
+    @Test
     fun mediaDocumentImageIdsAreResolved() {
         val authority = "com.android.providers.media.documents"
         assertEquals(42L, ShareIntents.mediaStoreImageId(authority, "image:42"))
