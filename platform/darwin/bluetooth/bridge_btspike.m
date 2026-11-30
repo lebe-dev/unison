@@ -569,6 +569,45 @@ static NSLock *gLinksLock;
 
 - (int)writeSide:(int)side data:(NSData *)data timeout:(int)timeoutMS {
   NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:timeoutMS / 1000.0];
+  if (side == UNBT_SIDE_CENTRAL) {
+    // Pipeline the writes: the readiness callback is an event-level signal, so
+    // it is only awaited when the controller is full.
+    for (;;) {
+      __block BOOL wrote = NO;
+      __block BOOL closed = NO;
+      dispatch_sync(_queue, ^{
+        if (_closed || _peripheral == nil || _remoteUplink == nil) {
+          closed = YES;
+          return;
+        }
+        if (!_peripheral.canSendWriteWithoutResponse) {
+          return;
+        }
+        [_peripheral writeValue:data forCharacteristic:_remoteUplink type:CBCharacteristicWriteWithoutResponse];
+        wrote = YES;
+      });
+      if (wrote) {
+        return UNBT_OK;
+      }
+      if (closed) {
+        return UNBT_ERR_CLOSED;
+      }
+      [_cond lock];
+      while (!_closed && !_canSend[UNBT_SIDE_CENTRAL]) {
+        if (![_cond waitUntilDate:deadline]) {
+          [_cond unlock];
+          return UNBT_ERR_TIMEOUT;
+        }
+      }
+      BOOL stopped = _closed;
+      _canSend[UNBT_SIDE_CENTRAL] = 0;
+      [_cond unlock];
+      if (stopped) {
+        return UNBT_ERR_CLOSED;
+      }
+    }
+  }
+
   for (;;) {
     [_cond lock];
     while (!_closed && !_canSend[side]) {
