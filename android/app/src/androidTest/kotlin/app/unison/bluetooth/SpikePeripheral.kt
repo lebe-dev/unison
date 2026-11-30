@@ -131,6 +131,12 @@ class SpikePeripheral(
     private val receivedDatagrams = ArrayDeque<ByteArray>()
     private var droppedDatagrams = 0
 
+    private val notificationsIssued = AtomicLong()
+    private val notificationCallbacks = AtomicLong()
+    private val maxOutstanding = AtomicInteger()
+    private val callbackSpacings = java.util.concurrent.ConcurrentLinkedQueue<Long>()
+    private val lastCallbackNanos = AtomicLong(0)
+
     private val uplinkDigest = MessageDigest.getInstance("SHA-256")
     private val uplinkDigestLock = Any()
     private val uplinkPayloadBytes = AtomicLong()
@@ -391,6 +397,28 @@ class SpikePeripheral(
 
     /** Reports the datagrams the central delivered. */
     fun uplinkDatagramsReceived(): Long = uplinkDatagrams.get()
+
+    /** Reports the notification callbacks and their spacing. */
+    fun notificationTiming(): org.json.JSONObject {
+        val spacings = callbackSpacings.toList().sorted()
+
+        fun percentile(percent: Int): Double {
+            if (spacings.isEmpty()) {
+                return 0.0
+            }
+            val rank = ((percent * spacings.size + 99) / 100).coerceIn(1, spacings.size)
+            return spacings[rank - 1].toDouble()
+        }
+
+        return org.json.JSONObject()
+            .put("issued", notificationsIssued.get())
+            .put("callbacks", notificationCallbacks.get())
+            .put("max_outstanding", maxOutstanding.get())
+            .put("spacing_median_ms", percentile(50))
+            .put("spacing_p95_ms", percentile(95))
+            .put("spacing_max_ms", spacings.lastOrNull()?.toDouble() ?: 0.0)
+            .put("spacings", spacings.size)
+    }
 
     private fun aborted(
         length: Int,
@@ -702,6 +730,8 @@ class SpikePeripheral(
                     result
                 }
             if (sent) {
+                notificationsIssued.incrementAndGet()
+                maxOutstanding.set(maxOf(maxOutstanding.get(), outstandingNotifications.get()))
                 return true
             }
             SpikeReport.note("peripheral: notification refused, retry ${attempt + 1}")

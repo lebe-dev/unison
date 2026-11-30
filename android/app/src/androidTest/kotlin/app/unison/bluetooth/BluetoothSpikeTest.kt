@@ -203,7 +203,7 @@ class BluetoothSpikeTest {
             )
             val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(serveMs)
             var bulkSeen = false
-            val bulkDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(300)
+            val bulkDeadline = deadline
             while (System.nanoTime() < bulkDeadline && System.nanoTime() < deadline) {
                 if (peripheral.downlinkOutcomes.isNotEmpty() || peripheral.uplinkReports.isNotEmpty()) {
                     bulkSeen = true
@@ -218,6 +218,34 @@ class BluetoothSpikeTest {
                 }
             }
 
+            val phasesEnabled = arguments.getString("btspikePhases") != "false"
+            if (!phasesEnabled) {
+                while (System.nanoTime() < deadline) {
+                    Thread.sleep(30_000)
+                }
+                SpikeReport.addPhase(
+                    "notification_timing",
+                    true,
+                    "notification callbacks during the bulk window",
+                    peripheral.notificationTiming(),
+                )
+                val snapshot = PeerSnapshot(peripheral)
+                recordPeripheralScenario(
+                    snapshot = snapshot,
+                    finalPeripheral = peripheral,
+                    bulkSeen = bulkSeen,
+                    lock = JSONObject(),
+                    background = JSONObject(),
+                    firstConnectMs = firstConnectMs,
+                )
+                return
+            }
+            SpikeReport.addPhase(
+                "notification_timing",
+                true,
+                "notification callbacks during the bulk window",
+                peripheral.notificationTiming(),
+            )
             val lock = runProbePhase(peripheral, "screen_lock", 25_000, lock = true)
             val background = runProbePhase(peripheral, "background", 25_000, lock = false)
 
