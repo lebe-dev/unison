@@ -69,7 +69,7 @@ static NSLock *gLinksLock;
   BOOL _ready;
   BOOL _closed;
   int _canSend[2];
-  NSMutableArray<NSData *> *_inbound[2];
+  NSMutableArray<NSData *> *_inbound[3];
   int _maxWrite;
   int _peerPayload;
   int _linkID;
@@ -315,7 +315,9 @@ static NSLock *gLinksLock;
   UNBTLog([NSString stringWithFormat:@"central state %ld", (long)central.state]);
   switch (central.state) {
     case CBManagerStatePoweredOn:
-      [central scanForPeripheralsWithServices:@[ [CBUUID UUIDWithString:UNBTServiceUUID] ] options:nil];
+      // The service UUID may travel in the scan response, which the filtered
+      // scan does not match, so every advertisement is inspected instead.
+      [central scanForPeripheralsWithServices:nil options:nil];
       break;
     case CBManagerStateUnsupported:
       [self fail:@"bluetooth central mode is unsupported"];
@@ -333,6 +335,10 @@ static NSLock *gLinksLock;
         advertisementData:(NSDictionary<NSString *, id> *)advertisementData
                      RSSI:(NSNumber *)RSSI {
   if (_peripheral != nil) {
+    return;
+  }
+  NSArray<CBUUID *> *services = advertisementData[CBAdvertisementDataServiceUUIDsKey];
+  if (![services containsObject:[CBUUID UUIDWithString:UNBTServiceUUID]]) {
     return;
   }
   UNBTLog([NSString stringWithFormat:@"discovered %@ rssi %@", peripheral.identifier, RSSI]);

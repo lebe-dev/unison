@@ -28,8 +28,9 @@ import (
 
 // Control opcodes of the shared contract.
 const (
-	controlHello    = 0x01
-	controlHelloAck = 0x81
+	controlHello     = 0x01
+	controlHelloAck  = 0x81
+	controlMTUReport = 0x04
 )
 
 // Timeouts of the bridge.
@@ -137,12 +138,17 @@ func OpenCentral(ctx context.Context) (*Link, error) {
 		closed:   make(chan struct{}),
 	}
 	link.central = &side{link: link, end: C.UNBT_SIDE_CENTRAL}
+	// The handshake only confirms the payload of the peripheral. The link still
+	// works when the peer does not answer, so the central keeps the payload it
+	// reported.
 	peer, err := link.handshake(ctx)
 	if err != nil {
-		_ = link.Close()
-		return nil, err
+		peer = 0
 	}
 	link.peerPayload = peer
+	if peer <= 0 {
+		peer = min(link.maxWrite, corebt.MaxMTU)
+	}
 	mtu := min(link.maxWrite, peer)
 	if mtu > corebt.MaxMTU {
 		mtu = corebt.MaxMTU
@@ -155,14 +161,28 @@ func OpenCentral(ctx context.Context) (*Link, error) {
 	return link, nil
 }
 
-// handshake probes the peripheral and returns the ATT payload it reports.
+// handshake reports the ATT payload the central negotiated, then probes the
+// peripheral and returns the payload it reports. The peripheral may still be
+// registering the control subscription when the first message arrives, so the
+// probe is repeated.
 func (l *Link) handshake(ctx context.Context) (int, error) {
-	if err := l.WriteControl(ctx, []byte{controlHello}); err != nil {
-		return 0, fmt.Errorf("handshake: %w", err)
+	local := min(l.maxWrite, corebt.MaxMTU)
+	mtuReport := []byte{controlMTUReport, byte(local >> 8), byte(local & 0xff)}
+	if err := l.WriteControl(ctx, mtuReport); err != nil {
+		return 0, fmt.Errorf("mtu report: %w", err)
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	time.Sleep(200 * time.Millisecond)
+
+	deadline := time.Now().Add(8 * time.Second)
+	nextHello := time.Now()
 	for time.Now().Before(deadline) {
-		value, err := l.ReadControl(ctx, 500*time.Millisecond)
+		if !time.Now().Before(nextHello) {
+			if err := l.WriteControl(ctx, []byte{controlHello}); err != nil {
+				return 0, fmt.Errorf("hello: %w", err)
+			}
+			nextHello = time.Now().Add(700 * time.Millisecond)
+		}
+		value, err := l.ReadControl(ctx, 200*time.Millisecond)
 		if err != nil {
 			continue
 		}

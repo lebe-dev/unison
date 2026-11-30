@@ -116,7 +116,11 @@ func RunCentral(ctx context.Context, opts CentralOptions, logf func(string, ...a
 		return report, err
 	}
 	report.MTU = first.MTU()
-	logf("peer found: att payload %d, central write length %d, setup %s", first.MTU(), first.MaxWrite(), first.Setup())
+	if first.PeerPayload() == 0 {
+		report.Notes = append(report.Notes, "the peripheral did not answer the handshake; the ATT payload is the write length the central negotiated")
+	}
+	logf("peer found: att payload %d, central write length %d, peer payload %d, setup %s",
+		first.MTU(), first.MaxWrite(), first.PeerPayload(), first.Setup())
 	_ = first.Close()
 
 	// Connect cycles.
@@ -323,7 +327,7 @@ func measureDownlink(ctx context.Context, link *darwinbt.Link, size int, logf fu
 
 	select {
 	case <-controlDone:
-	case <-time.After(30 * time.Second):
+	case <-time.After(3 * time.Second):
 	}
 	if value, ok := bulk.Load().([]byte); ok {
 		result.PeerReportedSHA256 = fmt.Sprintf("%x", value[13:45])
