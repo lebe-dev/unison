@@ -183,48 +183,104 @@ class BluetoothSpikeTest {
     @Test
     fun e_peripheralServesThePeer() {
         assumeTrue("no peer was announced with btspikePeer", peerExpected)
-        val peripheral = SpikePeripheral(context)
+        val budgetMs = arguments.getString("btspikePeerTimeout")?.toLongOrNull() ?: 900_000L
+        val serveMs = arguments.getString("btspikeServeMs")?.toLongOrNull() ?: 420_000L
+        var peripheral = SpikePeripheral(context)
         peripheral.start()
         try {
-            assumeTrue("no central connected within $peerTimeoutMs ms", peripheral.awaitCentral(peerTimeoutMs) != null)
-            val mtu = peripheral.awaitAttPayload(SpikeProtocol.MIN_ATT_PAYLOAD, 10_000)
-            peripheral.awaitNotifications(10_000)
-            val firstFragment = peripheral.awaitFirstUplink(30_000)
-            val connectMs =
-                if (firstFragment) {
-                    (peripheral.firstUplinkNanos.get() - peripheral.advertisingStartedNanos.get()) / 1_000_000.0
-                } else {
-                    (peripheral.connectedNanos.get() - peripheral.advertisingStartedNanos.get()) / 1_000_000.0
-                }
-            waitForCountersToSettle(peripheral)
-            val stats = peripheral.reassemblyStats()
-            val counters = peripheral.counters()
-            SpikeReport.addScenario(
-                JSONObject()
-                    .put("name", "peripheral@${SpikeProtocol.attPayload(mtu)}")
-                    .put("role", "peripheral")
-                    .put("att_mtu", SpikeProtocol.attPayload(mtu))
-                    .put("connect", connectResult(listOf(connectMs)))
-                    .put(
-                        "transfer",
-                        JSONObject()
-                            .put("payload_bytes", counters["bytes_sent"])
-                            .put("fragments", counters["fragments_sent"])
-                            .put("simulated_ms", JSONObject.NULL)
-                            .put("throughput_kib_s", JSONObject.NULL),
-                    ).put("peak_queued_bytes", JSONObject.NULL)
-                    .put("peak_reassembly_bytes", stats.peakBytes)
-                    .put("disconnect_ms", JSONObject.NULL)
-                    .put("payload_sha256", JSONObject.NULL)
-                    .put("corrupted", JSONObject.NULL),
-            )
+            val central = peripheral.awaitCentral(budgetMs)
+            if (central == null) {
+                SpikeReport.addPhase("peer_serve", false, "no central connected within $budgetMs ms")
+                assumeTrue("no central connected within $budgetMs ms", false)
+            }
+            val firstConnectMs = (peripheral.connectedNanos.get() - peripheral.advertisingStartedNanos.get()) / 1_000_000.0
+            peripheral.awaitNotifications(30_000)
             SpikeReport.addPhase(
-                "peripheral_link",
+                "peer_serve",
                 true,
-                "central connected at ${SpikeProtocol.attPayload(mtu)} byte ATT payload",
-                JSONObject().put("att_payload", SpikeProtocol.attPayload(mtu)).put("connect_ms", SpikeSupport.round(connectMs)),
+                "central connected ${SpikeSupport.round(firstConnectMs)} ms after advertising started",
+                JSONObject().put("first_connect_ms", SpikeSupport.round(firstConnectMs)),
             )
+            val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(serveMs)
+            var bulkSeen = false
+            val bulkDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(180)
+            while (System.nanoTime() < bulkDeadline && System.nanoTime() < deadline) {
+                if (peripheral.downlinkOutcomes.isNotEmpty() || peripheral.uplinkReports.isNotEmpty()) {
+                    bulkSeen = true
+                    break
+                }
+                Thread.sleep(250)
+            }
+            if (bulkSeen) {
+                val upDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(30)
+                while (!peripheral.linkUp && System.nanoTime() < upDeadline) {
+                    Thread.sleep(100)
+                }
+            }
+
+            val lock = runProbePhase(peripheral, "screen_lock", 25_000, lock = true)
+            val background = runProbePhase(peripheral, "background", 25_000, lock = false)
+
+            val old = peripheral
+            val snapshot = PeerSnapshot(old)
+            val offAt = System.nanoTime()
+            old.stop()
+            SpikeSupport.shell("svc bluetooth disable")
+            val wentOff = waitForAdapter(false, 20_000)
+            val offMs = SpikeSupport.elapsedMs(offAt)
+            val onAt = System.nanoTime()
+            SpikeSupport.shell("svc bluetooth enable")
+            val cameBack = waitForAdapter(true, 40_000)
+            val onMs = SpikeSupport.elapsedMs(onAt)
+            var advRestartMs: Double? = null
+            var reconnectMs: Double? = null
+            var reconnectFromOnMs: Double? = null
+            if (cameBack) {
+                peripheral = SpikePeripheral(context)
+                var started = false
+                repeat(5) {
+                    if (!started) {
+                        val attempt = System.nanoTime()
+                        started =
+                            runCatching { peripheral.start() }.isSuccess
+                        if (started) {
+                            advRestartMs = SpikeSupport.elapsedMs(attempt)
+                        } else {
+                            Thread.sleep(1_000)
+                        }
+                    }
+                }
+                if (started) {
+                    val reconnectAt = System.nanoTime()
+                    reconnectMs = null
+                    if (peripheral.awaitCentral(30_000) != null) {
+                        reconnectMs = SpikeSupport.elapsedMs(reconnectAt)
+                        reconnectFromOnMs = SpikeSupport.elapsedMs(onAt)
+                    }
+                }
+            }
+            SpikeReport.addPhase(
+                "adapter_recovery",
+                wentOff && cameBack,
+                "adapter off in ${SpikeSupport.round(offMs)} ms, on in ${SpikeSupport.round(onMs)} ms",
+                JSONObject()
+                    .put("adapter_off_ms", SpikeSupport.round(offMs))
+                    .put("adapter_on_ms", SpikeSupport.round(onMs))
+                    .put("advertising_restart_ms", advRestartMs?.let { SpikeSupport.round(it) } ?: JSONObject.NULL)
+                    .put("peer_reconnect_ms", reconnectMs?.let { SpikeSupport.round(it) } ?: JSONObject.NULL)
+                    .put(
+                        "peer_reconnect_from_adapter_on_ms",
+                        reconnectFromOnMs?.let { SpikeSupport.round(it) } ?: JSONObject.NULL,
+                    ),
+            )
+
+            val remaining = deadline - System.nanoTime()
+            if (remaining > 0) {
+                Thread.sleep(minOf(remaining / 1_000_000, 60_000))
+            }
+            recordPeripheralScenario(snapshot, peripheral, bulkSeen, lock, background, firstConnectMs)
         } finally {
+            SpikeSupport.wakeAndUnlock()
             peripheral.stop()
         }
     }
@@ -290,52 +346,6 @@ class BluetoothSpikeTest {
             JSONObject().put("rows", rows),
         )
         assumeTrue("no peripheral was reachable", reachedAnyPeer)
-    }
-
-    @Test
-    fun g_screenLockKeepsTheLink() {
-        assumeTrue("no peer was announced with btspikePeer", peerExpected)
-        val peripheral = SpikePeripheral(context)
-        peripheral.start()
-        try {
-            assumeTrue("no central connected", peripheral.awaitCentral(peerTimeoutMs) != null)
-            val before = peripheral.counters()
-            SpikeSupport.lockScreen()
-            Thread.sleep(10_000)
-            val during = peripheral.counters()
-            SpikeReport.addPhase(
-                "screen_lock",
-                true,
-                "the link survived 10 s with the screen off",
-                JSONObject()
-                    .put("fragments_before", before["fragments_received"])
-                    .put("fragments_after", during["fragments_received"]),
-            )
-        } finally {
-            SpikeSupport.wakeAndUnlock()
-            peripheral.stop()
-        }
-    }
-
-    @Test
-    fun h_backgroundKeepsTheLink() {
-        assumeTrue("no peer was announced with btspikePeer", peerExpected)
-        val peripheral = SpikePeripheral(context)
-        peripheral.start()
-        try {
-            assumeTrue("no central connected", peripheral.awaitCentral(peerTimeoutMs) != null)
-            SpikeSupport.shell("input keyevent KEYCODE_HOME")
-            Thread.sleep(10_000)
-            val during = peripheral.counters()
-            SpikeReport.addPhase(
-                "background",
-                true,
-                "the link survived 10 s in the background",
-                JSONObject().put("fragments_received", during["fragments_received"]),
-            )
-        } finally {
-            peripheral.stop()
-        }
     }
 
     @Test
@@ -470,25 +480,152 @@ class BluetoothSpikeTest {
         }
     }
 
+    private fun runProbePhase(
+        peripheral: SpikePeripheral,
+        name: String,
+        durationMs: Long,
+        lock: Boolean,
+    ): JSONObject {
+        val before = peripheral.counters()
+        val probes = AtomicInteger()
+        val confirmed = AtomicInteger()
+        if (lock) {
+            SpikeSupport.lockScreen()
+        } else {
+            SpikeSupport.shell("input keyevent KEYCODE_HOME")
+        }
+        val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(durationMs)
+        while (System.nanoTime() < until) {
+            probes.incrementAndGet()
+            if (peripheral.probeLink(2_000)) {
+                confirmed.incrementAndGet()
+            }
+            Thread.sleep(1_000)
+        }
+        val after = peripheral.counters()
+        if (lock) {
+            SpikeSupport.wakeAndUnlock()
+        }
+        val metrics =
+            JSONObject()
+                .put("duration_ms", durationMs)
+                .put("probes", probes.get())
+                .put("confirmed", confirmed.get())
+                .put("link_up_after", peripheral.linkUp)
+                .put("fragments_before", before["fragments_received"] ?: 0)
+                .put("fragments_after", after["fragments_received"] ?: 0)
+                .put("bytes_before", before["bytes_received"] ?: 0)
+                .put("bytes_after", after["bytes_received"] ?: 0)
+        SpikeReport.addPhase(
+            name,
+            true,
+            "$name: ${confirmed.get()}/${probes.get()} probes confirmed",
+            metrics,
+        )
+        return metrics
+    }
+
+    private class PeerSnapshot(
+        peripheral: SpikePeripheral,
+    ) {
+        val connectAt = peripheral.connectEvents.toList()
+        val disconnectAt = peripheral.disconnectEvents.toList()
+        val advertisingStart = peripheral.advertisingStartedNanos.get()
+        val mtuPayload = peripheral.attPayloadBytes()
+        val mtuRaw = peripheral.attMtu()
+        val downlink = peripheral.downlinkOutcomes.toList()
+        val uplink = peripheral.uplinkReports.toList()
+        val peakReassembly = peripheral.reassemblyStats().peakBytes
+    }
+
+    private fun recordPeripheralScenario(
+        snapshot: PeerSnapshot,
+        finalPeripheral: SpikePeripheral,
+        bulkSeen: Boolean,
+        lock: JSONObject,
+        background: JSONObject,
+        firstConnectMs: Double,
+    ) {
+        val expected = SpikeSupport.sha256Hex(SpikeSupport.fixedPayload(payloadBytes))
+        val downlink = snapshot.downlink.lastOrNull { it.aborted == null }
+        val uplink = snapshot.uplink.lastOrNull { it.length == payloadBytes }
+        val peakReassembly = maxOf(snapshot.peakReassembly, finalPeripheral.reassemblyStats().peakBytes)
+        val connectSamples = mutableListOf<Double>()
+        snapshot.connectAt.forEachIndexed { index, at ->
+            if (index == 0) {
+                connectSamples.add((at - snapshot.advertisingStart) / 1_000_000.0)
+            } else {
+                val previous = snapshot.disconnectAt.getOrNull(index - 1) ?: return@forEachIndexed
+                connectSamples.add((at - previous) / 1_000_000.0)
+            }
+        }
+        val uplinkHex = uplink?.sha256?.joinToString("") { "%02x".format(it) }
+        val downlinkHex = downlink?.sha256Hex
+        val downlinkIntact = downlinkHex == expected
+        val uplinkIntact = uplinkHex == expected
+        val row =
+            JSONObject()
+                .put("name", "peripheral@${snapshot.mtuPayload}")
+                .put("role", "peripheral")
+                .put("att_mtu", snapshot.mtuPayload)
+                .put("att_mtu_raw", snapshot.mtuRaw)
+                .put(
+                    "connect",
+                    JSONObject()
+                        .put("samples", connectSamples.size)
+                        .put("p50_ms", SpikeSupport.percentile(connectSamples, 50))
+                        .put("p95_ms", SpikeSupport.percentile(connectSamples, 95))
+                        .put("max_ms", SpikeSupport.round(connectSamples.maxOrNull() ?: 0.0))
+                        .put("source", "advertising start to connection"),
+                ).put(
+                    "transfer",
+                    JSONObject()
+                        .put("payload_bytes", downlink?.length ?: JSONObject.NULL)
+                        .put("fragments", downlink?.fragments ?: JSONObject.NULL)
+                        .put("simulated_ms", JSONObject.NULL)
+                        .put("measured_ms", downlink?.elapsedMs ?: JSONObject.NULL)
+                        .put("throughput_kib_s", downlink?.throughputKiBS ?: JSONObject.NULL),
+                ).put("peak_queued_bytes", downlink?.peakQueuedBytes ?: JSONObject.NULL)
+                .put("peak_reassembly_bytes", peakReassembly)
+                .put("disconnect_ms", JSONObject.NULL)
+                .put("payload_sha256", downlinkHex ?: JSONObject.NULL)
+                .put("corrupted", if (downlink == null) JSONObject.NULL else !downlinkIntact)
+                .put("uplink_bytes", uplink?.length ?: JSONObject.NULL)
+                .put("uplink_fragments", JSONObject.NULL)
+                .put("uplink_packets", uplink?.packets ?: JSONObject.NULL)
+                .put("uplink_measured_ms", uplink?.elapsedMs ?: JSONObject.NULL)
+                .put(
+                    "uplink_throughput_kib_s",
+                    uplink?.let { SpikeSupport.throughputKiBS(it.length, it.elapsedMs.toDouble()) } ?: JSONObject.NULL,
+                ).put("uplink_sha256", uplinkHex ?: JSONObject.NULL)
+                .put("uplink_corrupted", if (uplink == null) JSONObject.NULL else !uplinkIntact)
+                .put("connect_count", snapshot.connectAt.size)
+                .put("disconnect_count", snapshot.disconnectAt.size)
+                .put("expected_sha256", expected)
+        SpikeReport.addScenario(row)
+        SpikeReport.addPhase(
+            "bulk_transfer",
+            bulkSeen,
+            if (bulkSeen) {
+                "downlink ${downlink?.throughputKiBS ?: "n/a"} KiB/s, uplink ${uplink?.length ?: 0} bytes"
+            } else {
+                "the peer sent no bulk request within the window"
+            },
+            JSONObject()
+                .put("downlink_ok", downlinkIntact)
+                .put("uplink_ok", uplinkIntact)
+                .put("mtu", snapshot.mtuRaw)
+                .put("screen_lock_confirmed", lock.optInt("confirmed", 0))
+                .put("background_confirmed", background.optInt("confirmed", 0)),
+        )
+    }
+
     private fun connectResult(samples: List<Double>): JSONObject =
         JSONObject()
             .put("samples", samples.size)
             .put("p50_ms", SpikeSupport.percentile(samples, 50))
             .put("p95_ms", SpikeSupport.percentile(samples, 95))
             .put("max_ms", SpikeSupport.round(samples.maxOrNull() ?: 0.0))
-
-    private fun waitForCountersToSettle(peripheral: SpikePeripheral) {
-        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60)
-        var last = peripheral.counters()
-        while (System.nanoTime() < deadline) {
-            Thread.sleep(500)
-            val current = peripheral.counters()
-            if (current == last) {
-                return
-            }
-            last = current
-        }
-    }
 
     private fun countAdvertisements(windowMs: Long): Int {
         val adapter = requireNotNull(adapter) { "no bluetooth adapter" }

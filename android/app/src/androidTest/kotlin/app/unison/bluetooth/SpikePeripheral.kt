@@ -14,6 +14,7 @@ import android.bluetooth.le.AdvertiseSettings
 import android.bluetooth.le.BluetoothLeAdvertiser
 import android.content.Context
 import android.os.ParcelUuid
+import android.util.Log
 import java.util.ArrayDeque
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Semaphore
@@ -98,6 +99,27 @@ class SpikePeripheral(
 
     private val notificationLock = Any()
     private var indicationLatch: CountDownLatch? = null
+    private var probeLatch: CountDownLatch? = null
+    private val probeSequence = AtomicInteger()
+
+    /** Monotonic time of every central connection. */
+    val connectEvents = java.util.concurrent.CopyOnWriteArrayList<Long>()
+
+    /** Monotonic time of every central disconnection. */
+    val disconnectEvents = java.util.concurrent.CopyOnWriteArrayList<Long>()
+
+    /** ATT MTU reported by every negotiation. */
+    val mtuEvents = java.util.concurrent.CopyOnWriteArrayList<Int>()
+
+    /** Downlink transfers this peripheral completed. */
+    val downlinkOutcomes = java.util.concurrent.CopyOnWriteArrayList<SpikeBulkOutcome>()
+
+    /** Uplink reports the central sent. */
+    val uplinkReports = java.util.concurrent.CopyOnWriteArrayList<SpikeBulkReport>()
+
+    /** Whether a central is connected now. */
+    @Volatile var linkUp: Boolean = false
+        private set
 
     private val receiveLock = Any()
     private val receivedDatagrams = ArrayDeque<ByteArray>()
@@ -261,15 +283,39 @@ class SpikePeripheral(
         drainNotifications()
         val elapsed = SpikeSupport.elapsedMs(started)
         peakQueuedBytes.set(maxOf(peakQueuedBytes.get(), largestBatch))
-        return SpikeBulkOutcome(
-            length = length,
-            packets = packets,
-            fragments = fragments,
-            elapsedMs = elapsed,
-            sha256Hex = hash,
-            peakQueuedBytes = largestBatch,
-            flowTimeouts = flowTimeouts.get(),
-        )
+        val outcome =
+            SpikeBulkOutcome(
+                length = length,
+                packets = packets,
+                fragments = fragments,
+                elapsedMs = elapsed,
+                sha256Hex = hash,
+                peakQueuedBytes = largestBatch,
+                flowTimeouts = flowTimeouts.get(),
+            )
+        downlinkOutcomes.add(outcome)
+        return outcome
+    }
+
+    /** Sends a pairing-channel probe and reports whether the controller confirmed it. */
+    fun probeLink(timeoutMs: Long = 3_000): Boolean {
+        val device = central ?: return false
+        if (!linkUp) {
+            return false
+        }
+        val datagram = byteArrayOf(0x50, 0x52, 0x4f, 0x42, 0x45)
+        val packetId = 0x70000000 + probeSequence.incrementAndGet()
+        val fragment = SpikeProtocol.split(datagram, SpikeChannel.PAIRING, packetId, attPayloadBytes()).first()
+        val latch = CountDownLatch(1)
+        synchronized(notificationLock) { probeLatch = latch }
+        val sent = sendNotification(device, downlink, fragment, confirm = false)
+        if (!sent) {
+            synchronized(notificationLock) { probeLatch = null }
+            return false
+        }
+        val confirmed = latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+        synchronized(notificationLock) { probeLatch = null }
+        return confirmed
     }
 
     /** Sends the hello answer over the control characteristic. */
@@ -381,12 +427,17 @@ class SpikePeripheral(
                 status: Int,
                 newState: Int,
             ) {
+                Log.i("BtSpike", "central state status=$status newState=$newState")
                 if (newState == BluetoothGatt.STATE_CONNECTED) {
                     central = device
+                    linkUp = true
                     connectedNanos.set(System.nanoTime())
+                    connectEvents.add(System.nanoTime())
                     connected.countDown()
                 } else if (newState == BluetoothGatt.STATE_DISCONNECTED) {
                     central = null
+                    linkUp = false
+                    disconnectEvents.add(System.nanoTime())
                 }
             }
 
@@ -394,7 +445,9 @@ class SpikePeripheral(
                 device: BluetoothDevice,
                 mtu: Int,
             ) {
+                Log.i("BtSpike", "mtu $mtu")
                 mtuBytes = mtu
+                mtuEvents.add(mtu)
                 reassembler = SpikeReassembler(attPayloadBytes())
             }
 
@@ -488,6 +541,9 @@ class SpikePeripheral(
                 val length = if (value.size >= 5) request.int.coerceIn(1, SpikeProtocol.BENCHMARK_BYTES) else SpikeProtocol.BENCHMARK_BYTES
                 thread(name = "btspike-peripheral-bulk") {
                     val outcome = sendBulk(length)
+                    if (outcome.aborted != null) {
+                        SpikeReport.note("peripheral: downlink stopped: ${outcome.aborted}")
+                    }
                     sendBulkReport(
                         SpikeControlOp.BULK_DONE,
                         outcome,
@@ -497,7 +553,11 @@ class SpikePeripheral(
             }
             SpikeControlOp.BULK_DONE_UP -> {
                 if (value.size == SpikeControl.BULK_REPORT_BYTES) {
-                    checkUplink(SpikeProtocol.bulkReport(value))
+                    val report = SpikeProtocol.bulkReport(value)
+                    uplinkReports.add(report)
+                    checkUplink(report)
+                } else {
+                    SpikeReport.note("peripheral: uplink report of ${value.size} bytes")
                 }
             }
         }
