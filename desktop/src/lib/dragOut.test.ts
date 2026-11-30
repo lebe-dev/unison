@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 vi.mock("./api/client", () => ({ client: { fetchHistoryItem: mocks.fetchHistoryItem } }));
 
-import { canDragOut, crossedDragThreshold, dragItem, stageItem } from "./dragOut";
+import { canDragItem, canDragOut, crossedDragThreshold, dragItem, stageItem } from "./dragOut";
 
 const MAC_UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML)";
 const originalUserAgent = navigator.userAgent;
@@ -44,6 +44,13 @@ describe("drag threshold", () => {
 });
 
 describe("drag out", () => {
+  it("drags images and files but not text", () => {
+    expect(canDragItem(imageHistory("image-1"))).toBe(true);
+    expect(canDragItem(textHistory("text-1"))).toBe(false);
+    expect(canDragItem(create(HistoryItemSchema, {}))).toBe(false);
+    expect(canDragItem(null)).toBe(false);
+  });
+
   it("starts on every desktop platform", () => {
     setUserAgent(MAC_UA);
     expect(canDragOut()).toBe(true);
@@ -97,6 +104,18 @@ function imageHistory(id: string) {
       id,
       kind: Kind.IMAGE,
       representations: [{ mimeType: "image/png", size: 128n }],
+    }),
+  });
+}
+
+/** textHistory returns a complete text item. */
+function textHistory(id: string) {
+  return create(HistoryItemSchema, {
+    complete: true,
+    item: create(ClipItemSchema, {
+      id,
+      kind: Kind.TEXT,
+      representations: [{ mimeType: "text/plain", size: 5n }],
     }),
   });
 }

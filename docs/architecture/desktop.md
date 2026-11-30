@@ -171,8 +171,9 @@ files, and can be put away with `Later`.
 
 ### Dragging items out
 
-On macOS, Windows and Linux an image or a file item of the Dashboard can be dragged out of the
-window. When the press becomes a drag, the frontend asks `drag_staging_dir` for a new directory
+On macOS, Windows and Linux an image or a file item of the Dashboard or the History feed can be
+dragged out of the window, and so can the content of an open preview. When the press becomes a drag,
+the frontend asks `drag_staging_dir` for a new directory
 under the app cache (`drag/`), then fetches the payloads into it with `FetchHistoryItem`. Once the
 copies are written, `start_file_drag` receives their paths and the backend in `dragout/` starts a
 native drag with `DragItem::Files` and `DragMode::Copy`. A plain click stages nothing and opens the

@@ -6,6 +6,7 @@ import {
   ClipItemSchema,
   CopyHistoryItemResponseSchema,
   DeleteHistoryItemResponseSchema,
+  FetchHistoryItemResponseSchema,
   GetSettingsResponseSchema,
   HistoryItemSchema,
   Kind,
@@ -24,8 +25,7 @@ const mocks = vi.hoisted(() => {
     copyHistoryItem: vi.fn(),
     fetchHistoryItem: vi.fn(),
     deleteHistoryItem: vi.fn(),
-    stageItem: vi.fn(),
-    startStagedDrag: vi.fn(),
+    invoke: vi.fn(),
     transfersSend: vi.fn(),
     transfersNotice,
     daemon: {
@@ -63,13 +63,13 @@ vi.mock("../thumbnails", () => ({
   loadThumbnail: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("../dragOut", () => ({
-  canDragOut: () => true,
-  crossedDragThreshold: (start: { x: number; y: number }, current: { x: number; y: number }) =>
-    Math.hypot(current.x - start.x, current.y - start.y) >= 4,
-  stageItem: mocks.stageItem,
-  startStagedDrag: mocks.startStagedDrag,
+vi.mock("../platform", () => ({
+  isMac: () => true,
+  isWindows: () => false,
+  isLinux: () => false,
 }));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 
 import { dashboard, DEFAULT_DASHBOARD_LIMIT } from "../dashboard.svelte";
 import { updater } from "../updater.svelte";
@@ -94,6 +94,9 @@ beforeEach(() => {
   updater.dialogOpen = false;
   mocks.getSettings.mockResolvedValue(create(GetSettingsResponseSchema, {}));
   mocks.copyHistoryItem.mockResolvedValue(create(CopyHistoryItemResponseSchema, {}));
+  mocks.invoke.mockImplementation((command: string) =>
+    Promise.resolve(command === "drag_staging_dir" ? "/staging/image-1" : undefined),
+  );
   mocks.listHistory.mockImplementation(
     (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
       switch (request.kind) {
@@ -275,15 +278,18 @@ describe("dashboard preview", () => {
   });
 
   it("does not open the preview when the press became a drag", async () => {
-    mocks.stageItem.mockResolvedValue(["/staging/clip.png"]);
-    mocks.startStagedDrag.mockResolvedValue(undefined);
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/staging/clip.png"] }),
+    );
     render(Dashboard);
     const tile = await screen.findByRole("button", { name: "Image - 128 B" });
 
     await fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
     await fireEvent.pointerMove(tile, { clientX: 30, clientY: 10, pointerId: 1 });
     await vi.waitFor(() =>
-      expect(mocks.startStagedDrag).toHaveBeenCalledWith(["/staging/clip.png"]),
+      expect(mocks.invoke).toHaveBeenCalledWith("start_file_drag", {
+        paths: ["/staging/clip.png"],
+      }),
     );
     await fireEvent.pointerUp(tile, { pointerId: 1 });
     await fireEvent.click(tile, { detail: 1 });
@@ -298,7 +304,7 @@ describe("dashboard preview", () => {
     await fireEvent.click(await screen.findByRole("button", { name: "Image - 128 B" }));
 
     expect(screen.getByRole("dialog", { name: "Item preview" })).toBeTruthy();
-    expect(mocks.stageItem).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
   });
 });
 
@@ -327,7 +333,9 @@ describe("dashboard menu", () => {
 
   it("sends the item to the device the user picks", async () => {
     mocks.daemon.devices = [{ deviceId: "device-1", name: "Laptop", online: true, revoked: false }];
-    mocks.stageItem.mockResolvedValue(["/staging/clip.png"]);
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/staging/clip.png"] }),
+    );
     mocks.transfersSend.mockResolvedValue(true);
     render(Dashboard);
 
@@ -335,7 +343,7 @@ describe("dashboard menu", () => {
     await fireEvent.click(screen.getByRole("menuitem", { name: "Send" }));
     await fireEvent.click(await screen.findByRole("menuitem", { name: "Laptop" }));
 
-    expect(mocks.stageItem).toHaveBeenCalled();
+    expect(mocks.invoke).toHaveBeenCalledWith("drag_staging_dir", { itemId: "image-1" });
     expect(mocks.transfersSend).toHaveBeenCalledWith(["/staging/clip.png"], ["device-1"], true);
     expect(await screen.findByText("Sent to Laptop.")).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
@@ -374,7 +382,7 @@ describe("dashboard menu", () => {
     await fireEvent.click(screen.getByRole("menuitem", { name: "Copy" }));
 
     expect(mocks.copyHistoryItem).toHaveBeenCalledWith({ id: "text-1" });
-    expect(mocks.stageItem).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
   });
 
   it("asks before it deletes the item", async () => {

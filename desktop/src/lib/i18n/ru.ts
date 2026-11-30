@@ -323,6 +323,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "history.previewAria": "Просмотр изображения",
   "history.closePreviewAria": "Закрыть просмотр",
   "history.showImageAria": "Показать изображение",
+  "history.dragFailed": "Не удалось перетащить элемент.",
+  "history.dragHint": "Перетащите элемент из окна, чтобы передать его другому приложению.",
   "history.loadFailed": "Не удалось загрузить историю.",
   "history.onClipboard": "Элемент в буфере обмена.",
   "history.copyFailed": "Не удалось скопировать элемент.",

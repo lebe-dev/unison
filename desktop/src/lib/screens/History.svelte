@@ -3,6 +3,8 @@
   import { Kind, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
+  import { canDragOut, dragOut } from "../dragOut";
+  import { errorText } from "../errors";
   import {
     fileNames,
     formatBytes,
@@ -46,9 +48,14 @@
   let deleting = $state<string | null>(null);
   let clearing = $state(false);
   let confirmingClear = $state(false);
-  let preview = $state<{ title: string; id: string } | null>(null);
+  let preview = $state<HistoryItem | null>(null);
   let startedAt = $state<Record<string, number>>({});
   let now = $state(Date.now());
+
+  /** dragError reports a failed staging in the notice of the screen. */
+  function dragError(error: unknown): void {
+    history.notice = { kind: "error", text: errorText(error, t("history.dragFailed")) };
+  }
 
   const origins = $derived([
     { value: "", label: t("history.allDevices") },
@@ -131,7 +138,7 @@
     if (!info || !hasThumbnail(item)) {
       return;
     }
-    preview = { title: t("history.imageFrom", { name: originName(info.origin) }), id: info.id };
+    preview = item;
   }
 
   async function download(item: HistoryItem): Promise<void> {
@@ -214,6 +221,10 @@
       </button>
     </div>
 
+    {#if canDragOut()}
+      <p class="hint muted">{t("history.dragHint")}</p>
+    {/if}
+
     {#if confirmingClear}
       <div class="notice info clear-confirm">
         <span>{t("history.clearBody")}</span>
@@ -259,46 +270,48 @@
         {#each visible as item (item.item?.id)}
           {@const info = item.item}
           <article class="row" class:pending={!item.complete}>
-            <div class="preview">
-              {#snippet kindBadge()}
-                <span class="kind" title={kindLabel(info?.kind ?? Kind.UNSPECIFIED)}>
-                  {kindLabel(info?.kind ?? Kind.UNSPECIFIED).slice(0, 1)}
-                </span>
-              {/snippet}
-              {#if info && hasThumbnail(item)}
-                <button
-                  type="button"
-                  class="thumb"
-                  aria-label={t("history.showImageAria")}
-                  onclick={() => openPreview(item)}
-                >
-                  <ImageCanvas id={info.id} maxSide={THUMB_SIDE} fallback={kindBadge} />
-                </button>
-              {:else}
-                {@render kindBadge()}
-              {/if}
-            </div>
-
-            <div class="body">
-              <div class="line">
-                <span class="title">{description(item) || t("common.item")}</span>
-                {#if info && history.held.includes(info.id)}
-                  <span class="badge confirm">{t("history.waitsForYou")}</span>
-                {:else if info && !item.complete}
-                  <span class="badge confirm">{t("history.notDownloaded")}</span>
+            <div class="drag-region" use:dragOut={{ item, onError: dragError }}>
+              <div class="preview">
+                {#snippet kindBadge()}
+                  <span class="kind" title={kindLabel(info?.kind ?? Kind.UNSPECIFIED)}>
+                    {kindLabel(info?.kind ?? Kind.UNSPECIFIED).slice(0, 1)}
+                  </span>
+                {/snippet}
+                {#if info && hasThumbnail(item)}
+                  <button
+                    type="button"
+                    class="thumb"
+                    aria-label={t("history.showImageAria")}
+                    onclick={() => openPreview(item)}
+                  >
+                    <ImageCanvas id={info.id} maxSide={THUMB_SIDE} fallback={kindBadge} />
+                  </button>
+                {:else}
+                  {@render kindBadge()}
                 {/if}
               </div>
-              <div class="line meta">
-                <span>{originName(info?.origin ?? "")}</span>
-                <span>{formatDateTime(info?.createdAtUnixMs ?? 0)}</span>
-                {#if itemSize(info) > 0}
-                  <span>{formatBytes(itemSize(info))}</span>
-                {/if}
-                {#if history.downloading.includes(info?.id ?? "")}
-                  <span class="downloading">
-                    {t("history.downloading", { time: elapsed(info?.id ?? "") })}
-                  </span>
-                {/if}
+
+              <div class="body">
+                <div class="line">
+                  <span class="title">{description(item) || t("common.item")}</span>
+                  {#if info && history.held.includes(info.id)}
+                    <span class="badge confirm">{t("history.waitsForYou")}</span>
+                  {:else if info && !item.complete}
+                    <span class="badge confirm">{t("history.notDownloaded")}</span>
+                  {/if}
+                </div>
+                <div class="line meta">
+                  <span>{originName(info?.origin ?? "")}</span>
+                  <span>{formatDateTime(info?.createdAtUnixMs ?? 0)}</span>
+                  {#if itemSize(info) > 0}
+                    <span>{formatBytes(itemSize(info))}</span>
+                  {/if}
+                  {#if history.downloading.includes(info?.id ?? "")}
+                    <span class="downloading">
+                      {t("history.downloading", { time: elapsed(info?.id ?? "") })}
+                    </span>
+                  {/if}
+                </div>
               </div>
             </div>
 
@@ -365,14 +378,23 @@
 {/if}
 
 {#if preview}
-  <PreviewDialog
-    ariaLabel={t("history.previewAria")}
-    closeAriaLabel={t("history.closePreviewAria")}
-    title={preview.title}
-    onClose={() => (preview = null)}
-  >
-    <ImageCanvas id={preview.id} maxSide={PREVIEW_SIDE} label={preview.title} />
-  </PreviewDialog>
+  {@const info = preview.item}
+  {#if info}
+    <PreviewDialog
+      ariaLabel={t("history.previewAria")}
+      closeAriaLabel={t("history.closePreviewAria")}
+      title={t("history.imageFrom", { name: originName(info.origin) })}
+      onClose={() => (preview = null)}
+      dragItem={preview}
+      onDragError={dragError}
+    >
+      <ImageCanvas
+        id={info.id}
+        maxSide={PREVIEW_SIDE}
+        label={t("history.imageFrom", { name: originName(info.origin) })}
+      />
+    </PreviewDialog>
+  {/if}
 {/if}
 
 <style>
@@ -435,6 +457,18 @@
 
   .row.pending .title {
     color: var(--muted);
+  }
+
+  .drag-region {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hint {
+    flex: none;
   }
 
   .preview {

@@ -328,6 +328,8 @@ export const en = {
   "history.previewAria": "Image preview",
   "history.closePreviewAria": "Close the preview",
   "history.showImageAria": "Show the image",
+  "history.dragFailed": "The item could not be dragged out.",
+  "history.dragHint": "Drag an item out of the window to hand it to another app.",
   "history.loadFailed": "The history could not be loaded.",
   "history.onClipboard": "The item is on the clipboard.",
   "history.copyFailed": "The item could not be copied.",

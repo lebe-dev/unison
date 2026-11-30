@@ -4,7 +4,7 @@
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { DASHBOARD_KINDS, dashboard, type DashboardKind } from "../dashboard.svelte";
-  import { canDragOut, crossedDragThreshold, stageItem, startStagedDrag } from "../dragOut";
+  import { canDragOut, dragOut } from "../dragOut";
   import { errorText } from "../errors";
   import FileBadge from "../FileBadge.svelte";
   import {
@@ -52,14 +52,6 @@
     text: "dashboard.emptyText",
   };
 
-  /** Press that may become a drag. */
-  interface PendingDrag {
-    start: { x: number; y: number };
-    item: HistoryItem;
-    started: boolean;
-    released: boolean;
-  }
-
   /** Context menu of one item, at the point of the right click. */
   interface ItemMenu {
     item: HistoryItem;
@@ -69,9 +61,12 @@
 
   let active = $state<DashboardKind>("screenshots");
   let previewId = $state<string | null>(null);
-  let pending: PendingDrag | null = null;
-  let suppressClick = false;
   let menu = $state<ItemMenu | null>(null);
+
+  /** dragError reports a failed staging in the notice of the screen. */
+  function dragError(error: unknown): void {
+    dashboard.notice = { kind: "error", text: errorText(error, t("dashboard.dragFailed")) };
+  }
 
   const tabItems = $derived(
     tabs.map((tab) => ({
@@ -113,82 +108,7 @@
     void dashboard.load(kind, true);
   }
 
-  /** isDraggable reports the kinds that leave the window as files. */
-  function isDraggable(kind: DashboardKind): boolean {
-    return kind !== "text";
-  }
-
-  /** handlePointerDown remembers the press. The copies are staged only when the
-   * press becomes a drag, so a click does not download the content. */
-  function handlePointerDown(event: PointerEvent, item: HistoryItem, kind: DashboardKind): void {
-    suppressClick = false;
-    pending = null;
-    if (!canDragOut() || !isDraggable(kind) || event.button !== 0 || !item.item) {
-      return;
-    }
-    const tile = event.currentTarget as HTMLElement;
-    if (typeof tile.setPointerCapture === "function") {
-      tile.setPointerCapture(event.pointerId);
-    }
-    pending = {
-      start: { x: event.clientX, y: event.clientY },
-      item,
-      started: false,
-      released: false,
-    };
-  }
-
-  /** handlePointerMove starts staging once the pointer left the press position,
-   * then hands the copies to the native drag. */
-  function handlePointerMove(event: PointerEvent): void {
-    const drag = pending;
-    if (!drag || drag.started || drag.released) {
-      return;
-    }
-    if (!crossedDragThreshold(drag.start, { x: event.clientX, y: event.clientY })) {
-      return;
-    }
-    drag.started = true;
-    suppressClick = true;
-    void stageItem(drag.item).then(
-      (paths) => {
-        // A release before the copies are ready cancels the drag.
-        if (drag.released || pending !== drag) {
-          return;
-        }
-        pending = null;
-        void startStagedDrag(paths).catch((error: unknown) => {
-          dashboard.notice = {
-            kind: "error",
-            text: errorText(error, t("dashboard.dragFailed")),
-          };
-        });
-      },
-      (error: unknown) => {
-        pending = null;
-        dashboard.notice = {
-          kind: "error",
-          text: errorText(error, t("dashboard.dragFailed")),
-        };
-      },
-    );
-  }
-
-  function handlePointerEnd(): void {
-    if (!pending) {
-      return;
-    }
-    pending.released = true;
-    pending = null;
-  }
-
-  function handleClick(event: MouseEvent, item: HistoryItem): void {
-    // A click with detail 0 comes from the keyboard, which never drags.
-    if (suppressClick && event.detail !== 0) {
-      suppressClick = false;
-      return;
-    }
-    suppressClick = false;
+  function handleClick(item: HistoryItem): void {
     openPreview(item);
   }
 
@@ -324,12 +244,9 @@
                 class="tile"
                 type="button"
                 aria-label={historyTitle(info)}
-                onclick={(event) => handleClick(event, item)}
+                onclick={() => handleClick(item)}
                 oncontextmenu={(event) => openMenu(event, item)}
-                onpointerdown={(event) => handlePointerDown(event, item, active)}
-                onpointermove={handlePointerMove}
-                onpointerup={handlePointerEnd}
-                onpointercancel={handlePointerEnd}
+                use:dragOut={{ item, onError: dragError }}
               >
                 {#if item.complete}
                   {#snippet tileFallback()}
@@ -370,11 +287,8 @@
                 <button
                   class="file-main"
                   type="button"
-                  onclick={(event) => handleClick(event, item)}
-                  onpointerdown={(event) => handlePointerDown(event, item, "files")}
-                  onpointermove={handlePointerMove}
-                  onpointerup={handlePointerEnd}
-                  onpointercancel={handlePointerEnd}
+                  onclick={() => handleClick(item)}
+                  use:dragOut={{ item, onError: dragError }}
                 >
                   <FileBadge
                     fileName={firstRep?.fileName ?? ""}
@@ -441,7 +355,7 @@
                 <button
                   class="card"
                   type="button"
-                  onclick={(event) => handleClick(event, item)}
+                  onclick={() => handleClick(item)}
                   oncontextmenu={(event) => openMenu(event, item)}
                 >
                   <span class="snippet">{textCardSnippet(info)}</span>
@@ -498,6 +412,8 @@
       title={historyTitle(info, privacy.maskSensitive ? maskSensitive : undefined)}
       onClose={closePreview}
       actions={previewActions}
+      dragItem={preview}
+      onDragError={dragError}
     >
       {#if info.kind === Kind.IMAGE}
         {#snippet imageLoading()}
