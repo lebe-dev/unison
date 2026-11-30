@@ -69,16 +69,31 @@ func MatchAnyTag(keys [][]byte, tag string, t time.Time) bool {
 	return false
 }
 
-// tagForEpoch returns the tag of key for epoch. The epoch is encoded as a
-// big-endian integer.
-func tagForEpoch(key []byte, epoch int64) string {
+// TagBytes returns the raw bytes of the tag of key for the epoch of t, without
+// the announcement encoding. An empty key produces no bytes. The Bluetooth
+// metadata carries the raw tag, so both bearers share one derivation.
+func TagBytes(key []byte, t time.Time) []byte {
+	if len(key) == 0 {
+		return nil
+	}
+	return tagBytesForEpoch(key, Epoch(t))
+}
+
+// tagBytesForEpoch returns the raw tag of key for epoch. The epoch is encoded as
+// a big-endian integer.
+func tagBytesForEpoch(key []byte, epoch int64) []byte {
 	var msg [8]byte
 	binary.BigEndian.PutUint64(msg[:], uint64(epoch))
 
 	mac := hmac.New(sha256.New, key)
 	mac.Write(msg[:])
-	sum := mac.Sum(nil)
-	return encodeLabel(sum[:tagBytes])
+	return mac.Sum(nil)[:tagBytes]
+}
+
+// tagForEpoch returns the tag of key for epoch. The epoch is encoded as a
+// big-endian integer.
+func tagForEpoch(key []byte, epoch int64) string {
+	return encodeLabel(tagBytesForEpoch(key, epoch))
 }
 
 // encodeLabel returns the unpadded lowercase base32 of b.

@@ -97,6 +97,12 @@ func (s *Service) Send(ctx context.Context, files []File, peers []model.DeviceID
 		failures []error
 	)
 	for _, peer := range peers {
+		if s.guard != nil {
+			if err := s.guard(ctx, peer); err != nil {
+				failures = append(failures, fmt.Errorf("%s: %w", peer, err))
+				continue
+			}
+		}
 		id, err := s.offer(ctx, peer, files)
 		if err != nil {
 			failures = append(failures, fmt.Errorf("%s: %w", peer, err))

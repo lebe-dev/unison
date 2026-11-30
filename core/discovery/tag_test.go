@@ -104,6 +104,20 @@ func TestMatchAnyTag(t *testing.T) {
 	}
 }
 
+func TestTagBytesMatchEncodedTag(t *testing.T) {
+	now := epochTime(1000)
+	raw := TagBytes(testKey, now)
+	if len(raw) != tagBytes {
+		t.Fatalf("TagBytes has %d bytes, want %d", len(raw), tagBytes)
+	}
+	if got, want := encodeLabel(raw), Tag(testKey, now); got != want {
+		t.Fatalf("encoded TagBytes = %q, want %q", got, want)
+	}
+	if TagBytes(nil, now) != nil {
+		t.Fatal("TagBytes without a key returned bytes")
+	}
+}
+
 func TestMatchTagInvalid(t *testing.T) {
 	now := epochTime(1000)
 	tag := Tag(testKey, now)

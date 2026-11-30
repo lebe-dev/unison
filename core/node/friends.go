@@ -100,11 +100,14 @@ func (n *Node) friendsOn() bool {
 	return n.clock.Now().Before(n.friendsUntil)
 }
 
-// setFriendsUntil stores the end of the search in memory.
-func (n *Node) setFriendsUntil(until time.Time) {
+// setFriendsUntil stores the end of the search in memory and returns the
+// previous value.
+func (n *Node) setFriendsUntil(until time.Time) time.Time {
 	n.friendsMu.Lock()
+	previous := n.friendsUntil
 	n.friendsUntil = until
 	n.friendsMu.Unlock()
+	return previous
 }
 
 // wakeFriends tells the friends loop and the links to look at the mode again.
@@ -137,7 +140,10 @@ func (n *Node) friendsLoop(ctx context.Context) {
 			}
 			until = time.Time{}
 		}
-		n.setFriendsUntil(until)
+		previous := n.setFriendsUntil(until)
+		if !previous.Equal(until) {
+			n.updateBluetoothMetadata(ctx)
+		}
 
 		if until.IsZero() {
 			n.stopFriends()
@@ -226,10 +232,10 @@ func (n *Node) stopFriends() {
 // announceFriends announces the main listener on the friends service. The
 // announcement carries only the addresses and the tags of the pairs.
 func (n *Node) announceFriends(ctx context.Context) {
-	if n.listener == nil {
+	if n.udp == nil || n.udp.listener == nil {
 		return
 	}
-	port := portOf(n.listener.Addr())
+	port := portOf(n.udp.listener.Addr())
 	if port == 0 {
 		n.log.Warn("main listener has no port to announce")
 		return

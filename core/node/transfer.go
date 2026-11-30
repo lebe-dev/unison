@@ -149,12 +149,14 @@ func (n *Node) Policy() *policy.Decider {
 	return n.policy
 }
 
-// BlobPeers returns the online peers that may serve a blob.
+// BlobPeers returns the online peers that may serve a blob. A Bluetooth
+// connection is left out: that bearer carries clipboard text only, so an image,
+// a file or a history blob never travels over it.
 func (n *Node) BlobPeers() []transfer.Peer {
 	var peers []transfer.Peer
 	for _, l := range n.linkList() {
 		sess, peer, ok := l.onlineSession()
-		if !ok || !peer.Allowed(trust.ActionFetchBlob) {
+		if !ok || !peer.Allowed(trust.ActionFetchBlob) || l.pathIs(model.PathBluetooth) {
 			continue
 		}
 		peers = append(peers, sess)
