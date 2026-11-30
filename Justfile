@@ -117,6 +117,8 @@ fuzz time="10m":
     just fuzz-target ./core/identity FuzzPublicIdentity {{time}}
     just fuzz-target ./core/pairing FuzzPairingFrame {{time}}
     just fuzz-target ./core/pairing FuzzParseQR {{time}}
+    just fuzz-target ./core/bluetooth FuzzDecodeMetadata {{time}}
+    just fuzz-target ./core/bluetooth FuzzParseFragment {{time}}
     just fuzz-target ./core/relay FuzzRelayFrame {{time}}
     just fuzz-target ./internal/relay FuzzServerDatagram {{time}}
     just fuzz-target ./internal/relay FuzzServerRegister {{time}}
