@@ -271,6 +271,38 @@ class CoreClient(
         return response.settings
     }
 
+    /** Turns the Bluetooth path on or off. */
+    override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setBluetoothEnabled(enabled)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setBluetoothPreferText(preferText)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
     /** Relay access of the group and the state of its client. */
     override suspend fun relay(): Local.Relay {
         val response =

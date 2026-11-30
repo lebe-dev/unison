@@ -57,6 +57,29 @@ class HistoryScreenTest {
     }
 
     @Test
+    fun entriesShowThePathOfTheirOriginDevice() {
+        setContent(
+            history =
+                HistoryState(
+                    loaded = true,
+                    items = listOf(entry(id = "1", kind = Local.Kind.KIND_TEXT, origin = ORIGIN, size = 11)),
+                ),
+            path = Local.Path.PATH_BLUETOOTH,
+        )
+
+        val units = SizeUnits.of(testContext)
+        compose
+            .onNodeWithText(
+                testString(
+                    R.string.history_item_detail_path,
+                    "Mac",
+                    testString(R.string.device_path_bluetooth),
+                    HistoryText.formatSize(11, units),
+                ),
+            ).assertIsDisplayed()
+    }
+
+    @Test
     fun fileEntriesCannotBeCopied() {
         setContent(
             history =
@@ -234,6 +257,7 @@ class HistoryScreenTest {
     private fun setContent(
         history: HistoryState,
         held: Set<String> = emptySet(),
+        path: Local.Path = Local.Path.PATH_UNSPECIFIED,
         onRefresh: () -> Unit = {},
         onKindChange: (Local.Kind) -> Unit = {},
         onDeviceChange: (String) -> Unit = {},
@@ -247,7 +271,7 @@ class HistoryScreenTest {
             UnisonTheme(dynamicColor = false) {
                 HistoryScreen(
                     history = history,
-                    status = status(),
+                    status = status(path = path),
                     held = held,
                     onRefresh = onRefresh,
                     onKindChange = onKindChange,
@@ -306,7 +330,7 @@ class HistoryScreenTest {
             .build()
     }
 
-    private fun status(): Local.GetStatusResponse =
+    private fun status(path: Local.Path = Local.Path.PATH_UNSPECIFIED): Local.GetStatusResponse =
         Local.GetStatusResponse
             .newBuilder()
             .setDeviceId("pixel-id")
@@ -317,6 +341,7 @@ class HistoryScreenTest {
                     .setDeviceId(ORIGIN)
                     .setName("Mac")
                     .setRole(Local.Role.ROLE_PERSONAL)
+                    .setPath(path)
                     .build(),
             ).build()
 

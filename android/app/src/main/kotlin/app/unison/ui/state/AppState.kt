@@ -838,6 +838,33 @@ class AppState(
         }
     }
 
+    /** Turns the Bluetooth path on or off; the stored value drives the switch. */
+    fun setBluetoothEnabled(enabled: Boolean) {
+        storeBluetoothSetting { core.setBluetoothEnabled(enabled) }
+    }
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    fun setBluetoothPreferText(preferText: Boolean) {
+        storeBluetoothSetting { core.setBluetoothPreferText(preferText) }
+    }
+
+    /**
+     * Stores one Bluetooth preference and reads the state of the path again. The
+     * screen shows what the core reports after the write, never a local guess.
+     */
+    private fun storeBluetoothSetting(write: suspend () -> Local.Settings) {
+        scope.launch {
+            try {
+                write()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.settings_bluetooth_failed)
+            }
+            refresh()
+        }
+    }
+
     /** Stops the state updates. */
     fun close() {
         scope.cancel()
@@ -1376,7 +1403,8 @@ class AppState(
                     (
                         event.kind == Local.EventKind.EVENT_KIND_DEVICE_UPDATED ||
                             event.kind == Local.EventKind.EVENT_KIND_PEER_UNREACHABLE ||
-                            event.kind == Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE
+                            event.kind == Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE ||
+                            event.kind == Local.EventKind.EVENT_KIND_BLUETOOTH
                     )
         }
 

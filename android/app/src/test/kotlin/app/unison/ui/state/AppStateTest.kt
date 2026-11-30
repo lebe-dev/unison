@@ -164,6 +164,24 @@ class AppStateTest {
             return settings
         }
 
+        val bluetoothEnabledSettings = mutableListOf<Boolean>()
+        val bluetoothPreferTextSettings = mutableListOf<Boolean>()
+        var bluetoothFailure: Exception? = null
+
+        override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+            bluetoothFailure?.let { throw it }
+            bluetoothEnabledSettings += enabled
+            settings = settings.toBuilder().setBluetoothEnabled(enabled).build()
+            return settings
+        }
+
+        override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+            bluetoothFailure?.let { throw it }
+            bluetoothPreferTextSettings += preferText
+            settings = settings.toBuilder().setBluetoothPreferText(preferText).build()
+            return settings
+        }
+
         var relay: Local.Relay = Local.Relay.getDefaultInstance()
         var relayFailure: Exception? = null
         val relaySaved = mutableListOf<Triple<String, String?, Boolean?>>()
@@ -527,6 +545,89 @@ class AppStateTest {
                 state.state.value.status
                     ?.deviceName,
             )
+        }
+
+    @Test
+    fun bluetoothSettingIsStoredAndTheStatusIsReadAgain() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                sampleStatus()
+                    .toBuilder()
+                    .setBluetooth(
+                        Local.BluetoothState
+                            .newBuilder()
+                            .setSupported(true)
+                            .setEnabled(true)
+                            .build(),
+                    ).build()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val before = core.statusCalls
+
+            state.setBluetoothEnabled(true)
+            advanceUntilIdle()
+
+            assertEquals(listOf(true), core.bluetoothEnabledSettings)
+            assertTrue("the status was not read again", core.statusCalls > before)
+            val loaded = state.state.value.status
+            assertEquals(true, loaded?.bluetooth?.enabled)
+        }
+
+    @Test
+    fun bluetoothPreferenceIsStored() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+
+            state.setBluetoothPreferText(false)
+            advanceUntilIdle()
+
+            assertEquals(listOf(false), core.bluetoothPreferTextSettings)
+        }
+
+    @Test
+    fun failedBluetoothWriteIsReported() =
+        runTest {
+            val core = FakeCore()
+            core.bluetoothFailure = CoreException(CoreException.CODE_UNAVAILABLE, "busy")
+            val state = appState(core)
+            val notices = mutableListOf<Int>()
+            val job = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setBluetoothEnabled(true)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(listOf(R.string.settings_bluetooth_failed), notices)
+            val loaded = state.state.value.status
+            assertFalse(loaded?.bluetooth?.enabled ?: false)
+        }
+
+    @Test
+    fun bluetoothEventReloadsTheStatus() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val before = core.statusCalls
+
+            events.emit(
+                Mobile.Event
+                    .newBuilder()
+                    .setEvent(
+                        Local.Event
+                            .newBuilder()
+                            .setKind(Local.EventKind.EVENT_KIND_BLUETOOTH)
+                            .build(),
+                    ).build(),
+            )
+            advanceUntilIdle()
+
+            assertTrue("the status was not read again", core.statusCalls > before)
         }
 
     @Test

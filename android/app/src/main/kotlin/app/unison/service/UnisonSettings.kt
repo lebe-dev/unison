@@ -75,6 +75,9 @@ object UnisonSettings {
     /** Hide the secrets that the screens find in the clipboard texts. */
     const val KEY_MASK_SENSITIVE = "privacy.mask_sensitive"
 
+    /** Set once the nearby devices permission was requested, so a denial past the prompt is known. */
+    const val KEY_BLUETOOTH_PERMISSION_ASKED = "bluetooth.permission_asked"
+
     /** True when the app looks for a new release in the background. */
     const val KEY_UPDATES_ENABLED = "updates.enabled"
 
@@ -229,5 +232,20 @@ object UnisonSettings {
         context
             .getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit { putBoolean(KEY_MASK_SENSITIVE, value) }
+    }
+
+    /** True when the app asked for the nearby devices permission at least once. */
+    fun bluetoothPermissionAsked(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_BLUETOOTH_PERMISSION_ASKED, false)
+    }
+
+    fun setBluetoothPermissionAsked(
+        context: Context,
+        value: Boolean,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putBoolean(KEY_BLUETOOTH_PERMISSION_ASKED, value) }
     }
 }

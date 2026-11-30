@@ -100,6 +100,7 @@
     <string name="devices_rename_failed">Cannot rename the device</string>
     <string name="device_path_lan">LAN</string>
     <string name="device_path_relay">Relay</string>
+    <string name="device_path_bluetooth">Bluetooth</string>
     <string name="platform_macos">macOS</string>
     <string name="platform_windows">Windows</string>
     <string name="platform_android">Android</string>
@@ -229,9 +230,13 @@
     <string name="settings_page_history">History</string>
     <string name="settings_page_notifications">Notifications</string>
     <string name="settings_page_network">Network and relay</string>
+    <string name="settings_page_bluetooth">Bluetooth</string>
     <string name="settings_page_history_summary">How long copied items are kept</string>
     <string name="settings_page_notifications_summary">What to show in the notification shade</string>
     <string name="settings_page_network_summary">What arrives on each network, relay server</string>
+    <string name="settings_page_bluetooth_summary_on">On, text can travel directly</string>
+    <string name="settings_page_bluetooth_summary_off">Not used</string>
+    <string name="settings_page_bluetooth_summary_unsupported">Not supported by this device</string>
     <string name="settings_page_about_summary">Version and diagnostics</string>
     <string name="settings_page_journal">Application log</string>
     <string name="settings_page_journal_summary">Records for support</string>
@@ -353,6 +358,8 @@
     <string name="history_all_devices">All devices</string>
     <string name="history_item_detail">%1$s - %2$s</string>
     <string name="history_item_detail_incomplete">%1$s - %2$s - not downloaded yet</string>
+    <string name="history_item_detail_path">%1$s - %2$s - %3$s</string>
+    <string name="history_item_detail_path_incomplete">%1$s - %2$s - %3$s - not downloaded yet</string>
     <string name="history_copied">Copied to the clipboard</string>
     <string name="history_copy_failed">Cannot copy this item</string>
     <string name="history_downloaded">Saved to Downloads/Unison</string>
@@ -573,7 +580,27 @@
     <string name="onboarding_bullet_network">Devices have to be on the same network to find each other.</string>
     <string name="onboarding_bullet_background">Unison runs in the background and starts again after a restart.</string>
     <string name="onboarding_bullet_notifications">Allow notifications so Unison can stay on.</string>
+    <string name="onboarding_bluetooth">Use Bluetooth for nearby devices</string>
+    <string name="onboarding_bluetooth_hint">Text can travel directly over Bluetooth when the devices share no network. Images and files keep using the local network or the relay.</string>
     <string name="onboarding_action">Turn on</string>
+
+    <string name="settings_section_bluetooth">Bluetooth</string>
+    <string name="settings_bluetooth_enabled">Use Bluetooth</string>
+    <string name="settings_bluetooth_hint_on">Text can travel directly to nearby devices without a shared network.</string>
+    <string name="settings_bluetooth_hint_off">Off, text stays on the local network or the relay.</string>
+    <string name="settings_bluetooth_hint_unsupported">This device cannot carry the Bluetooth path.</string>
+    <string name="settings_bluetooth_state_on">On, the nearby devices are reachable over Bluetooth.</string>
+    <string name="settings_bluetooth_state_off">Off, the Bluetooth path is not used.</string>
+    <string name="settings_bluetooth_state_permission">Bluetooth waits for the permission it needs.</string>
+    <string name="settings_bluetooth_state_adapter_off">Bluetooth is turned off in the system settings of this device.</string>
+    <string name="settings_bluetooth_unsupported">This device has no Bluetooth Low Energy support, so the Bluetooth path stays off. The clipboard keeps working over the local network and the relay.</string>
+    <string name="settings_bluetooth_permission_action">Allow access</string>
+    <string name="settings_bluetooth_permission_settings">Open app settings</string>
+    <string name="settings_bluetooth_adapter_action">Open Bluetooth settings</string>
+    <string name="settings_bluetooth_prefer_text">Prefer Bluetooth for text</string>
+    <string name="settings_bluetooth_prefer_text_hint">Text goes over Bluetooth when no local network is available. Off keeps text on the relay.</string>
+    <string name="settings_bluetooth_text_only">Bluetooth carries text only. Images and files keep using the local network or the relay.</string>
+    <string name="settings_bluetooth_failed">Cannot change the Bluetooth setting</string>
 
     <string name="settings_section_friends">Friend discovery</string>
     <string name="settings_friends_discovery">Look for friends nearby</string>
