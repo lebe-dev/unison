@@ -70,6 +70,14 @@ type link struct {
 	// need is the content kind of the last item the link had to carry. It
 	// decides whether the Bluetooth or the relay path is preferred.
 	need model.Kind
+	// published is the path of the last online state reported to the
+	// subscribers. A handshake that is replaced before it opens leaves path at
+	// the attempted bearer, so the event decision reads this field instead.
+	published model.Path
+	// pending releases the connection the last attempt replaced. It runs once
+	// the new session is open, so the peer never sees the old session close
+	// before the replacement is ready.
+	pending func()
 	// release frees the bearer of the live connection. It is nil for the
 	// local network, whose bearer lives while the node runs.
 	release func()
@@ -207,6 +215,7 @@ func (l *link) close() {
 	if release != nil {
 		release()
 	}
+	l.takePending()()
 }
 
 // stop ends the session or the connection of the link and tells its loop to
@@ -222,6 +231,7 @@ func (l *link) stop() {
 	l.release = nil
 	l.online = false
 	l.incoming = false
+	l.published = model.PathUnknown
 	l.mu.Unlock()
 
 	l.wake()
@@ -233,6 +243,20 @@ func (l *link) stop() {
 	if release != nil {
 		release()
 	}
+	l.takePending()()
+}
+
+// takePending removes and returns the release of the replaced connection. The
+// caller runs it outside the link lock.
+func (l *link) takePending() func() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	pending := l.pending
+	l.pending = nil
+	if pending == nil {
+		return func() {}
+	}
+	return pending
 }
 
 // isStopped reports whether the link stopped.
@@ -423,10 +447,11 @@ func (l *link) bluetoothConnected() {
 	l.mu.Unlock()
 }
 
-// takeConnection installs conn as the connection of the link and closes the
-// previous one. It reports the generation and the path of the new connection,
-// whether the link was online before and the path of the previous connection. A
-// connection that does not win over the current one is refused.
+// takeConnection installs conn as the connection of the link and keeps the
+// previous one until the new session is open. It reports the generation and the
+// path of the new connection, whether the link was online before and the path of
+// the previous connection. A connection that does not win over the current one is
+// refused.
 func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incoming bool, path model.Path, release func()) (gen uint64, wasOnline bool, previous model.Path, err error) {
 	l.mu.Lock()
 	if l.conn != nil && !takesOver(local, l.id, incoming, l.incoming, l.path, path, l.trafficKindLocked()) {
@@ -438,6 +463,19 @@ func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incomi
 	previousRelease := l.release
 	wasOnline = l.online
 	previous = l.path
+	// A connection that is replaced while an earlier replacement waits for its
+	// session is gone for good, so its release runs now.
+	replaced := l.pending
+	l.pending = func() {
+		if previousSession != nil {
+			previousSession.Close()
+		} else if previousConn != nil {
+			_ = previousConn.Close()
+		}
+		if previousRelease != nil {
+			previousRelease()
+		}
+	}
 
 	l.gen++
 	gen = l.gen
@@ -448,13 +486,8 @@ func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incomi
 	l.release = release
 	l.mu.Unlock()
 
-	if previousSession != nil {
-		previousSession.Close()
-	} else if previousConn != nil {
-		_ = previousConn.Close()
-	}
-	if previousRelease != nil {
-		previousRelease()
+	if replaced != nil {
+		replaced()
 	}
 	return gen, wasOnline, previous, nil
 }
@@ -472,6 +505,7 @@ func (l *link) drop(gen uint64) bool {
 	l.release = nil
 	l.online = false
 	l.incoming = false
+	l.published = model.PathUnknown
 	return true
 }
 
@@ -1049,7 +1083,7 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	local := n.identity.DeviceID()
 	path := pathOf(conn.RemoteAddr())
 	l := n.startLink(peer)
-	gen, wasOnline, previousPath, err := l.takeConnection(local, conn, incoming, path, release)
+	gen, wasOnline, _, err := l.takeConnection(local, conn, incoming, path, release)
 	if err != nil {
 		_ = conn.Close()
 		if release != nil {
@@ -1069,6 +1103,7 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 			// The link loop may wait for a wake-up only, as it does while the
 			// peer is online, so it has to learn that the peer is gone.
 			l.markOffline(n.clock.Now())
+			l.takePending()()
 			l.wake()
 		}
 		if current && wasOnline {
@@ -1120,6 +1155,8 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	l.protocolKnown = true
 	l.online = true
 	l.path = path
+	announce := l.published != path
+	l.published = path
 	l.attempts = 0
 	l.btAttempts = 0
 	l.btRetry = time.Time{}
@@ -1131,6 +1168,10 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	upgrade := shouldUpgrade(local, l.id, incoming)
 	l.upgrade = upgrade
 	l.mu.Unlock()
+
+	// The new session is open, so the connection it replaced can go without
+	// the peer seeing a gap.
+	l.takePending()()
 
 	// A session of any bearer settles the text need of the peer, so a running
 	// discovery burst must not keep scanning for it.
@@ -1146,7 +1187,7 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	}
 	n.startHistorySync(sess)
 	n.spawn(func() { n.announcePolicy(n.ctx, sess) })
-	if !wasOnline || previousPath != path {
+	if announce {
 		n.publish(Event{Kind: EventPeerOnline, Peer: l.id, Name: peer.Name, Role: peer.Role, Platform: peer.Platform, Path: path})
 		state := conn.ConnectionState().TLS
 		n.log.Info("peer online",
@@ -1182,6 +1223,7 @@ func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 	l.conn = nil
 	l.online = false
 	l.incoming = false
+	l.published = model.PathUnknown
 	l.offline = n.clock.Now()
 	release := l.release
 	l.release = nil
