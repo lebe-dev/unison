@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unison.R
 import app.unison.history.HistoryThumbnailLoader
@@ -96,20 +97,17 @@ fun DashboardScreen(
         )
     }
 
-    Column(
-        modifier =
-            modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-    ) {
-        ScreenTitle(title = stringResource(R.string.nav_dashboard)) {
-            TextButton(onClick = panel.onRefresh) {
-                Text(text = stringResource(R.string.action_refresh))
+    Column(modifier = modifier.fillMaxSize()) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp)) {
+            ScreenTitle(title = stringResource(R.string.nav_dashboard)) {
+                TextButton(onClick = panel.onRefresh) {
+                    Text(text = stringResource(R.string.action_refresh))
+                }
             }
-        }
-        panel.updates?.let { updates ->
-            Spacer(modifier = Modifier.height(12.dp))
-            UpdateBanner(panel = updates)
+            panel.updates?.let { updates ->
+                Spacer(modifier = Modifier.height(12.dp))
+                UpdateBanner(panel = updates)
+            }
         }
         Spacer(modifier = Modifier.height(8.dp))
         DashboardTabs(
@@ -118,26 +116,30 @@ fun DashboardScreen(
         )
         Spacer(modifier = Modifier.height(12.dp))
 
-        dashboard.failure?.let { failure ->
-            ErrorCard(message = stringResource(failure.message), onRetry = panel.onRefresh)
-            Spacer(modifier = Modifier.height(16.dp))
-        }
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+        ) {
+            dashboard.failure?.let { failure ->
+                ErrorCard(message = stringResource(failure.message), onRetry = panel.onRefresh)
+                Spacer(modifier = Modifier.height(16.dp))
+            }
 
-        if (!dashboard.loaded) {
-            if (dashboard.failure == null) {
+            if (dashboard.loaded) {
+                DashboardTabContent(
+                    tab = selected,
+                    entries = selected.itemsOf(dashboard),
+                    panel = panel,
+                    onOpenViewer = { viewerId = it.item.id },
+                    onOpenPreview = { previewId = it.item.id },
+                    onRequestDelete = { deletingId = it.item.id },
+                )
+            } else if (dashboard.failure == null) {
                 Loading()
             }
-            return@Column
         }
-
-        DashboardTabContent(
-            tab = selected,
-            entries = selected.itemsOf(dashboard),
-            panel = panel,
-            onOpenViewer = { viewerId = it.item.id },
-            onOpenPreview = { previewId = it.item.id },
-            onRequestDelete = { deletingId = it.item.id },
-        )
     }
 }
 
@@ -212,19 +214,31 @@ data class DashboardPanel(
     val updates: UpdatePanel? = null,
 )
 
-/** The dashboard tabs. */
+/**
+ * The dashboard tabs. Each label stays on one line and the row scrolls sideways
+ * when the labels of the longest language do not fit the width of the screen.
+ */
 @Composable
 private fun DashboardTabs(
     selected: DashboardTab,
     onSelect: (DashboardTab) -> Unit,
 ) {
-    PrimaryTabRow(selectedTabIndex = selected.ordinal) {
+    PrimaryScrollableTabRow(
+        selectedTabIndex = selected.ordinal,
+        edgePadding = 0.dp,
+    ) {
         DashboardTab.entries.forEach { tab ->
             Tab(
                 selected = selected == tab,
                 onClick = { onSelect(tab) },
                 modifier = Modifier.testTag(tabTag(tab)),
-                text = { Text(text = stringResource(tab.label)) },
+                text = {
+                    Text(
+                        text = stringResource(tab.label),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
             )
         }
     }

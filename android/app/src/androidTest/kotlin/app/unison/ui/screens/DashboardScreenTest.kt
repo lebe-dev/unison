@@ -10,6 +10,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -41,7 +42,7 @@ class DashboardScreenTest {
         setContent(dashboard = DashboardState(loaded = true))
 
         DashboardTab.entries.forEach { tab ->
-            compose.onNodeWithTag(tabTag(tab)).assertIsDisplayed()
+            compose.onNodeWithTag(tabTag(tab)).performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -92,7 +93,7 @@ class DashboardScreenTest {
                 ),
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
 
         compose.onNodeWithText("notes.txt").assertIsDisplayed()
         compose
@@ -110,7 +111,7 @@ class DashboardScreenTest {
                 ),
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithText("hello world").assertIsDisplayed()
     }
@@ -125,7 +126,7 @@ class DashboardScreenTest {
                 ),
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithText("password=••••••").assertIsDisplayed()
         compose.onNodeWithText("hunter2", substring = true).assertDoesNotExist()
@@ -137,13 +138,13 @@ class DashboardScreenTest {
 
         compose.onNodeWithText(testString(R.string.dashboard_empty_screenshots)).assertIsDisplayed()
 
-        compose.onNodeWithTag(tabTag(DashboardTab.IMAGES)).performClick()
+        selectTab(DashboardTab.IMAGES)
         compose.onNodeWithText(testString(R.string.dashboard_empty_images)).assertIsDisplayed()
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
         compose.onNodeWithText(testString(R.string.dashboard_empty_files)).assertIsDisplayed()
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithText(testString(R.string.dashboard_empty_text)).assertIsDisplayed()
     }
 
@@ -159,7 +160,7 @@ class DashboardScreenTest {
             onCopy = { copied = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
 
         compose.onNodeWithTag(PREVIEW_TAG).assertIsDisplayed()
@@ -257,7 +258,7 @@ class DashboardScreenTest {
                 ),
             devices = listOf(device(id = "mac", name = "Mac")),
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
 
@@ -278,7 +279,7 @@ class DashboardScreenTest {
                 ),
             onCopy = { copied = it },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_COPY_TAG).performClick()
@@ -298,7 +299,7 @@ class DashboardScreenTest {
             devices = listOf(device(id = "mac", name = "Mac")),
             onSend = { item, deviceId -> sent = item.item.id to deviceId },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_SEND_TAG).performClick()
@@ -317,7 +318,7 @@ class DashboardScreenTest {
                     text = listOf(entry(id = "1", kind = Local.Kind.KIND_TEXT)),
                 ),
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_SEND_TAG).performClick()
@@ -336,7 +337,7 @@ class DashboardScreenTest {
                 ),
             onDelete = { deleted = it },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_DELETE_TAG).performClick()
@@ -361,7 +362,7 @@ class DashboardScreenTest {
             onDownload = { downloaded = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
         compose.onNodeWithTag(itemTag(file(id = "1"))).performClick()
         compose.onNodeWithTag(PREVIEW_DOWNLOAD_TAG).performClick()
 
@@ -381,7 +382,7 @@ class DashboardScreenTest {
             onApply = { applied = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
         compose.onNodeWithTag(PREVIEW_APPLY_TAG).performClick()
 
@@ -400,7 +401,7 @@ class DashboardScreenTest {
             onDelete = { deleted = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
         compose.onNodeWithText(testString(R.string.action_delete)).performClick()
 
@@ -466,6 +467,11 @@ class DashboardScreenTest {
                 )
             }
         }
+    }
+
+    /** Opens a tab, scrolling the row sideways when the label is out of view. */
+    private fun selectTab(tab: DashboardTab) {
+        compose.onNodeWithTag(tabTag(tab)).performScrollTo().performClick()
     }
 
     private fun entry(
