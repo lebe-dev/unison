@@ -54,13 +54,14 @@ object ShareIntents {
         resolver: ContentResolver,
         screenWidth: Int = 0,
         screenHeight: Int = 0,
+        sourcePackage: String? = null,
     ): ShareContent? {
         if (intent == null) {
             return null
         }
         val uris = streams(intent)
         if (uris.isNotEmpty()) {
-            return files(uris, intent.type, screenshotHints(intent), screenWidth, screenHeight, resolver)
+            return files(uris, intent.type, screenshotHints(intent), sourcePackage, screenWidth, screenHeight, resolver)
         }
         val draft = text(intent) ?: return null
         if (draft.isEmpty) {
@@ -107,6 +108,7 @@ object ShareIntents {
         uris: List<Uri>,
         type: String?,
         hints: List<String>,
+        sourcePackage: String?,
         screenWidth: Int,
         screenHeight: Int,
         resolver: ContentResolver,
@@ -114,7 +116,7 @@ object ShareIntents {
         val files =
             uris
                 .filter { acceptsScheme(it.scheme) }
-                .mapNotNull { descriptorOf(it, type, hints, screenWidth, screenHeight, resolver) }
+                .mapNotNull { descriptorOf(it, type, hints, sourcePackage, screenWidth, screenHeight, resolver) }
         if (files.isEmpty()) {
             return null
         }
@@ -133,6 +135,7 @@ object ShareIntents {
         uri: Uri,
         type: String?,
         hints: List<String>,
+        sourcePackage: String?,
         screenWidth: Int,
         screenHeight: Int,
         resolver: ContentResolver,
@@ -151,6 +154,7 @@ object ShareIntents {
                         name.ifBlank { nameOf(uri) },
                         mime,
                         hints,
+                        sourcePackage,
                         screenWidth,
                         screenHeight,
                         resolver,
@@ -191,6 +195,7 @@ object ShareIntents {
         name: String,
         mimeType: String,
         hints: List<String>,
+        sourcePackage: String?,
         screenWidth: Int,
         screenHeight: Int,
         resolver: ContentResolver,
@@ -203,6 +208,7 @@ object ShareIntents {
         val metadataUris = listOfNotNull(uri, mediaStoreImageUri(uri)).distinct()
         locations += metadataUris.mapNotNull { screenshotLocation(it, resolver) }
         return locations.any(::looksLikeScreenshot) ||
+            looksLikeEditedScreenshot(sourcePackage, name) ||
             looksLikeFullScreenCapture(uri, screenWidth, screenHeight, resolver)
     }
 
@@ -300,12 +306,21 @@ object ShareIntents {
         return SCREENSHOT_PREFIXES.any(name::startsWith)
     }
 
+    internal fun looksLikeEditedScreenshot(
+        sourcePackage: String?,
+        name: String,
+    ): Boolean =
+        sourcePackage in SCREENSHOT_EDITOR_PACKAGES &&
+            name.substringAfterLast('/').lowercase().startsWith(EDITED_FILE_PREFIX)
+
     private const val ANY_MIME = "*/*"
     private const val IMAGE_MIME_PREFIX = "image/"
     private const val MEDIA_DOCUMENTS_AUTHORITY = "com.android.providers.media.documents"
     private const val MEDIA_DOCUMENT_IMAGE = "image"
     private const val DEFAULT_NAME = "file"
     private const val READ_MODE = "r"
+    private const val EDITED_FILE_PREFIX = "edited_"
+    private val SCREENSHOT_EDITOR_PACKAGES = setOf("com.google.android.apps.pixel.creativeassistant")
     private val COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
     private val SCREENSHOT_COLUMNS = arrayOf(MediaStore.MediaColumns.RELATIVE_PATH)
     private val SCREENSHOT_PREFIXES =

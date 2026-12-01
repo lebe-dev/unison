@@ -31,6 +31,14 @@ class ShareStreamsTest {
     }
 
     @Test
+    fun croppedPixelScreenshotEditsAreDetectedWithoutTheirOriginalName() {
+        val editor = "com.google.android.apps.pixel.creativeassistant"
+        assertTrue(ShareIntents.looksLikeEditedScreenshot(editor, "edited_3dc9a533.jpg"))
+        assertFalse(ShareIntents.looksLikeEditedScreenshot(editor, "photo.jpg"))
+        assertFalse(ShareIntents.looksLikeEditedScreenshot("com.example.editor", "edited_photo.jpg"))
+    }
+
+    @Test
     fun declaredImageTypeReplacesOpaqueProviderType() {
         assertEquals("image/png", ShareIntents.mimeTypeOf("application/octet-stream", "image/png"))
         assertEquals("image/jpeg", ShareIntents.mimeTypeOf("image/jpeg", "image/*"))
