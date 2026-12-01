@@ -36,10 +36,19 @@ const usage = `btspike - Windows Bluetooth spike of T43
 usage: btspike <item>
        btspike all
        btspike diag
+       btspike diagstep <step>
+
+steps of diagstep, each runs alone:
+  apartment         start the apartment and report RoInitialize
+  factory           activation and QueryInterface matrix of the adapter
+  async             start GetDefaultAsync and watch its status
+  probe             activation, operation and the completion handler probe
+  eventprobe        register and remove a watcher event handler
+  radio             the radios of the host
 
 diagnostic:
-  diag              ABI steps of the adapter activation, one line per step
-                    no peer, no radio, nothing changed
+  diag              the whole diagnostic, one line per step, nothing changed
+  diagstep <step>   one step of it, for a run that has to be localized
 
   environment       OS build, adapter role flags, package identity
   advertise         start the GATT server and watch the advertisement
@@ -87,7 +96,7 @@ func main() {
 
 // run dispatches one subcommand and returns its exit code.
 func run(args []string, stdout, stderr *os.File) int {
-	if len(args) != 1 {
+	if len(args) == 0 {
 		_, _ = fmt.Fprintln(stderr, usage)
 		return exitUsage
 	}
@@ -102,7 +111,17 @@ func run(args []string, stdout, stderr *os.File) int {
 	case "all":
 		return runAll(stdout, stderr)
 	case "diag":
-		return runDiag(stdout, stderr)
+		return runDiag(stdout, stderr, "")
+	case "diagstep":
+		if len(args) != 2 {
+			_, _ = fmt.Fprintf(stderr, "btspike: diagstep needs one word: %s\n", strings.Join(winbluetooth.DiagWords(), ", "))
+			return exitUsage
+		}
+		return runDiag(stdout, stderr, strings.ToLower(strings.TrimSpace(args[1])))
+	}
+	if len(args) != 1 {
+		_, _ = fmt.Fprintln(stderr, usage)
+		return exitUsage
 	}
 	item, ok := winbluetooth.LookupItem(name)
 	if !ok {
@@ -119,21 +138,34 @@ func run(args []string, stdout, stderr *os.File) int {
 	return execute(stdout, stderr, item.Name)
 }
 
-// runDiag prints the ABI steps of the adapter activation. It changes nothing
-// and reads no device data, so it needs no peer and no radio.
-func runDiag(stdout, stderr *os.File) int {
+// runDiag prints the ABI steps of the adapter activation, or one of them when
+// word is not empty. It changes nothing and reads no device data, so it needs
+// no peer and no radio.
+func runDiag(stdout, stderr *os.File, word string) int {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	logf(stdout, "running diag")
-	err := winbluetooth.RunDiag(ctx, func(format string, args ...any) {
-		logf(stdout, format, args...)
-	})
-	if err != nil {
-		_, _ = fmt.Fprintf(stderr, "btspike: diag failed: %v\n", err)
-		return exitItem
+	name := "diag"
+	if word != "" {
+		name = "diagstep " + word
 	}
-	logf(stdout, "diag done")
-	return exitOK
+	logf(stdout, "running %s", name)
+	report := func(format string, args ...any) { logf(stdout, format, args...) }
+	var err error
+	if word == "" {
+		err = winbluetooth.RunDiag(ctx, report)
+	} else {
+		err = winbluetooth.RunDiagStep(ctx, word, report)
+	}
+	code := exitOK
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "btspike: %s failed: %v\n", name, err)
+		code = exitItem
+	}
+	// The file keeps the exit code too, so a run that dies leaves a complete
+	// record even when nobody sees the console.
+	logf(stdout, "exit code: %d", code)
+	winbluetooth.AppendDiagLine(fmt.Sprintf("exit code: %d", code))
+	return code
 }
 
 // runAll runs the items that need no peer.

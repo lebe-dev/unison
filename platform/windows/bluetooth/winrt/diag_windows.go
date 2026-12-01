@@ -96,11 +96,8 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 		in.emit = func(string) {}
 	}
 
-	apartment, initCode := r.Apartment()
-	in.add("apartment %s, RoInitialize hr=0x%08x", apartment, uint32(initCode))
-	in.add("abi goos=%s goarch=%s", runtime.GOOS, runtime.GOARCH)
-
-	_ = r.Do(func() error {
+	in.add("activation class=%q statics=%s", req.Class, req.Statics.String())
+	if err := r.Do(func() error {
 		units, err := encodeText(req.Class)
 		if err != nil {
 			in.add("WindowsCreateString class error=%v", err)
@@ -157,7 +154,14 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 		in.add("adapter vtable %s", vtableText(adapter, 16))
 		in.queryAll("adapter", adapter, req.ResultProbes)
 		return nil
-	})
+	}); err != nil {
+		// A panic inside the runtime call is recovered there and must still
+		// leave a reason in the report.
+		in.add("inspection aborted: %s", err.Error())
+		if in.first == "none" {
+			in.first = "inspection: " + err.Error()
+		}
+	}
 
 	if in.first == "" {
 		return "none"
