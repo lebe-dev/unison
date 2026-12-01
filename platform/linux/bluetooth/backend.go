@@ -253,7 +253,18 @@ func (s *linuxSession) StartScan() error {
 
 // StopScan stops the discovery session.
 func (s *linuxSession) StopScan() error {
+	s.endScan(nil)
+	return nil
+}
+
+// endScan clears the discovery session. A closed channel clears only its own
+// session, so a burst that starts meanwhile keeps its state.
+func (s *linuxSession) endScan(events <-chan ports.BluetoothCandidate) {
 	s.mu.Lock()
+	if events != nil && s.scanEvents != events {
+		s.mu.Unlock()
+		return
+	}
 	cancel := s.scanCancel
 	s.scanCancel = nil
 	s.scanEvents = nil
@@ -261,7 +272,6 @@ func (s *linuxSession) StopScan() error {
 	if cancel != nil {
 		cancel()
 	}
-	return nil
 }
 
 // NextCandidate returns one candidate of the running discovery session.
@@ -282,7 +292,8 @@ func (s *linuxSession) NextCandidate(wait time.Duration) (platformbluetooth.Cand
 	select {
 	case candidate, ok := <-events:
 		if !ok {
-			return platformbluetooth.Candidate{}, platformbluetooth.ErrTimeout
+			s.endScan(events)
+			return platformbluetooth.Candidate{}, corebt.ErrClosed
 		}
 		return platformbluetooth.Candidate{ID: candidate.ID, Metadata: candidate.Metadata}, nil
 	case <-timer.C:

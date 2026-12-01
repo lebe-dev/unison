@@ -260,6 +260,58 @@ func TestBackendCloseReleasesTheRadio(t *testing.T) {
 	}
 }
 
+// TestSessionScanEndsWhenDiscoveryStops covers a discovery session that BlueZ
+// ends on its own: the wait reports the end and a later burst starts again.
+func TestSessionScanEndsWhenDiscoveryStops(t *testing.T) {
+	bus := newFakeBridge()
+	bus.addAdapter("hci0", true)
+	session := linkSession(t, bus, centralMetadata(t))
+
+	closed := make(chan ports.BluetoothCandidate)
+	close(closed)
+	session.mu.Lock()
+	session.scanEvents = closed
+	session.scanCancel = func() {}
+	session.mu.Unlock()
+
+	if _, err := session.NextCandidate(time.Second); !errors.Is(err, corebt.ErrClosed) {
+		t.Fatalf("candidate wait = %v", err)
+	}
+	if err := session.StartScan(); err != nil {
+		t.Fatalf("restart the scan: %v", err)
+	}
+	session.mu.Lock()
+	restarted := session.scanEvents != nil
+	session.mu.Unlock()
+	if !restarted {
+		t.Fatal("the restarted scan has no session")
+	}
+}
+
+// TestSessionScanKeepsANewerSession checks that the end of an old candidate
+// channel does not clear a session that started meanwhile.
+func TestSessionScanKeepsANewerSession(t *testing.T) {
+	bus := newFakeBridge()
+	bus.addAdapter("hci0", true)
+	session := linkSession(t, bus, centralMetadata(t))
+
+	old := make(chan ports.BluetoothCandidate)
+	newer := make(chan ports.BluetoothCandidate)
+	session.mu.Lock()
+	session.scanEvents = newer
+	session.scanCancel = func() {}
+	session.mu.Unlock()
+
+	session.endScan(old)
+
+	session.mu.Lock()
+	kept := session.scanEvents == newer
+	session.mu.Unlock()
+	if !kept {
+		t.Fatal("the end of an old scan cleared the running session")
+	}
+}
+
 func TestBackendScanDeliversTheAdvertisedPeer(t *testing.T) {
 	bus := newLinkBus(t, true)
 	metadata := centralMetadata(t)

@@ -233,6 +233,12 @@ func (b *Backend) pump(session Session, gen uint64) {
 		switch {
 		case errors.Is(err, ErrTimeout):
 			continue
+		case errors.Is(err, corebt.ErrClosed):
+			// The platform ended discovery on its own. The bursts cannot see
+			// new peers, so end them without reporting a failure.
+			b.log.Debug("bluetooth scan ended by the platform")
+			b.endAllScans()
+			return
 		case err != nil:
 			b.metrics.ScanBurstFailed()
 			b.log.Debug("bluetooth scan burst ended with an error", "error", err)
@@ -279,8 +285,17 @@ func (b *Backend) endAllScans() {
 	b.pumpGen++
 	b.mu.Unlock()
 
+	b.closeScans(scans)
+}
+
+// closeScans closes bursts that were already removed from the session and
+// counts their end.
+func (b *Backend) closeScans(scans []*scan) {
 	for _, s := range scans {
 		s.close()
+	}
+	for range scans {
+		b.metrics.ScanBurstFinished()
 	}
 }
 
@@ -402,9 +417,7 @@ func (b *Backend) stop(session Session) {
 	for _, l := range links {
 		l.closeWith(corebt.CloseSessionEnded)
 	}
-	for _, s := range scans {
-		s.close()
-	}
+	b.closeScans(scans)
 	b.metrics.SessionStopped()
 	b.log.Debug("bluetooth session stopped", "links", len(links), "scans", len(scans))
 	b.log.Debug("bluetooth counters", b.metrics.Snapshot().LogAttrs()...)

@@ -92,6 +92,7 @@ type fakeSession struct {
 
 	connectFn func(context.Context, string) (Link, error)
 	stopErr   error
+	nextErr   error
 
 	mu        sync.Mutex
 	scanning  int
@@ -140,6 +141,12 @@ func (s *fakeSession) scanCounts() (started, stopped int) {
 }
 
 func (s *fakeSession) NextCandidate(wait time.Duration) (Candidate, error) {
+	s.mu.Lock()
+	err := s.nextErr
+	s.mu.Unlock()
+	if err != nil {
+		return Candidate{}, err
+	}
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
@@ -512,6 +519,29 @@ func TestScanSharesOneBurstBetweenReaders(t *testing.T) {
 	waitClosed(t, second)
 	if started, stopped := session.scanCounts(); started != 1 || stopped != 1 {
 		t.Fatalf("scan calls: started %d, stopped %d", started, stopped)
+	}
+}
+
+// TestScanEndedByThePlatformClosesBursts checks that discovery ended by the
+// platform closes the bursts without counting a failure.
+func TestScanEndedByThePlatformClosesBursts(t *testing.T) {
+	backend, session := startedBackend(t)
+	session.mu.Lock()
+	session.nextErr = corebt.ErrClosed
+	session.mu.Unlock()
+
+	events, err := backend.Scan(context.Background())
+	if err != nil {
+		t.Fatalf("Scan: %v", err)
+	}
+	waitClosed(t, events)
+
+	counters := backend.Counters()
+	if counters.ScanBurstsStarted != 1 || counters.ScanBurstsFinished != 1 {
+		t.Fatalf("scan burst counters are %+v", counters)
+	}
+	if counters.ScanBurstsFailed != 0 {
+		t.Fatalf("a platform end counted as a failure: %+v", counters)
 	}
 }
 

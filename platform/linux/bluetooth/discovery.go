@@ -132,7 +132,14 @@ func (g *discoveryGroup) attach(ctx context.Context) *scanBurst {
 
 // enumerate offers the devices that are already known when a burst starts.
 func (g *discoveryGroup) enumerate(burst *scanBurst) {
+	g.mu.Lock()
+	if g.closed {
+		g.mu.Unlock()
+		return
+	}
 	g.wg.Add(1)
+	g.mu.Unlock()
+
 	go func() {
 		defer g.wg.Done()
 		ctx, cancel := context.WithTimeout(g.ctx, callTimeout)
@@ -370,9 +377,11 @@ func (g *discoveryGroup) startProbe(path dbus.ObjectPath) {
 	}
 	g.probing[path] = struct{}{}
 	bus := g.bus
+	// The counter is raised under the lock: cleanup sets closed and then waits
+	// for the group, so a worker never outlives it.
+	g.wg.Add(1)
 	g.mu.Unlock()
 
-	g.wg.Add(1)
 	go func() {
 		defer g.wg.Done()
 		select {
