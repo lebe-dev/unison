@@ -14,12 +14,12 @@ or a backend that cannot start never stops the local network or the relay.
 | Android | `app.unison.bluetooth` over the gomobile bridge | available |
 | macOS | `platform/darwin/bluetooth` over CoreBluetooth | available |
 | Windows | none in this release | not available |
-| Linux | none in this release | not available |
+| Linux | `platform/linux/bluetooth` over BlueZ | available |
 
-On Windows and Linux the daemon supplies no radio, so `BluetoothState.supported` is false, the
-desktop app shows "Not available" and `unison status` prints `bluetooth not supported`. The three
-settings keys still travel in the settings file, so a document from a device with Bluetooth applies
-on one without it.
+On Windows the daemon supplies no radio, so `BluetoothState.supported` is false, the desktop app
+shows "Not available" and `unison status` prints `bluetooth not supported`. The three settings keys
+still travel in the settings file, so a document from a device with Bluetooth applies on one
+without it.
 
 Android runs the core in the app process, so the backend lives in the app and follows the foreground
 service. The three Nearby devices permissions `BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE` and
@@ -43,7 +43,7 @@ net.PacketConn
     |
 core/bluetooth            datagrams and fragments, main and pairing channels
     |
-platform bearer           Android gomobile bridge or CoreBluetooth
+platform bearer           Android gomobile bridge, CoreBluetooth or BlueZ
 ```
 
 One physical GATT link carries two logical packet channels. The `main` channel serves the trusted
@@ -286,12 +286,34 @@ macOS has no API for a peripheral to disconnect a central. Closing a peripheral 
 the session state and drops the queued fragments, but the physical connection stays until the central
 disconnects or goes idle.
 
-### Windows and Linux
+### Linux
 
-There is no Bluetooth backend on Windows or Linux in this release. The daemon passes no radio, so
-the path stays off, no advertisement and no scan run, and the local network and the relay are
-unchanged. The desktop app shows "Not available" in Settings > Network, and `unison status` prints
-`bluetooth not supported`.
+`platform/linux/bluetooth` implements the port over BlueZ on the system D-Bus. The radio needs
+`bluetoothd` and an adapter that provides `Adapter1`, `GattManager1` and `LEAdvertisingManager1`. The
+layer never powers the adapter and never asks BlueZ to pair or bond, so an adapter that is off stays
+off and the state reports `adapter = OFF`. Denied system bus access is reported as
+`permission = DENIED` and never stops the daemon.
+
+The state layer subscribes to the owner, object manager and property signals of `org.bluez`, so a
+started service, a plugged adapter or a power change reaches the daemon without polling. While the
+path is off, the state and the capability read the bus without a subscription and change nothing.
+
+A session registers the local GATT application and, when the setting enables it, the advertisement.
+Discovery runs only inside a burst: it filters on the service UUID and the LE transport, probes a
+peer with a short connection to read its metadata, and closes the probe connection again. Candidate
+identities are process local labels such as `peer-1`; bus paths, adapter addresses and device aliases
+never reach the log or the port. When BlueZ provides `AcquireWrite` or `AcquireNotify`, the bearer
+uses the acquired descriptor, otherwise it falls back to `WriteValue` and `StartNotify`.
+
+The physical connection belongs to BlueZ: closing a peripheral link releases the session state but
+does not force the connection to close.
+
+### Windows
+
+There is no Bluetooth backend on Windows in this release. The daemon passes no radio, so the path
+stays off, no advertisement and no scan run, and the local network and the relay are unchanged. The
+desktop app shows "Not available" in Settings > Network, and `unison status` prints `bluetooth not
+supported`.
 
 ## Interface
 

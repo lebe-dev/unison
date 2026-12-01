@@ -99,7 +99,7 @@ without reloading the form.
 | `enabled = false` | Off | text uses the local network or the relay |
 
 The permission and adapter states win over the detail, so the actionable text is shown. The macOS
-daemon provides the backend; the Windows and Linux daemons do not, so the section shows "Not
+and Linux daemons provide the backend; the Windows daemon does not, so the section shows "Not
 available" there and both switches are disabled.
 
 The devices screen shows the Bluetooth path next to the local network and the relay, the detail

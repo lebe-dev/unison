@@ -76,7 +76,7 @@ still run their own QUIC connection end to end; the relay sees no keys and no pl
 are scoped to the access token, so one relay serves several groups and their traffic never meets.
 The local network always wins: the relay path is opened only when a peer stays unreachable directly.
 
-Bluetooth is a third path, available on Android and macOS. It carries clipboard text only, after the
+Bluetooth is a third path, available on Android, macOS and Linux. It carries clipboard text only, after the
 local network and before the relay, and never replaces a live local network connection. Images,
 history blobs and files stay on the local network or the relay. The radio is off by default, and a
 platform without a backend reports the path as unsupported; see [Bluetooth](bluetooth.md).
