@@ -18,13 +18,14 @@ import (
 
 	corebt "github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/internal/platformbluetooth"
 )
 
 // darwinPlatform is the CoreBluetooth radio of the build.
 type darwinPlatform struct{}
 
 // newPlatform returns the CoreBluetooth radio of the process.
-func newPlatform() platform { return darwinPlatform{} }
+func newPlatform() platformbluetooth.Platform { return darwinPlatform{} }
 
 // State returns the state of the central and the peripheral manager.
 func (darwinPlatform) State() ports.BluetoothState {
@@ -41,7 +42,7 @@ func (darwinPlatform) Capability() ports.BluetoothState {
 }
 
 // Open starts a radio session and waits until both managers are ready.
-func (darwinPlatform) Open(ctx context.Context, cfg platformConfig) (platformSession, error) {
+func (darwinPlatform) Open(ctx context.Context, cfg platformbluetooth.Config) (platformbluetooth.Session, error) {
 	timeout := boundedDeadline(ctx, openTimeout)
 	if timeout <= 0 {
 		return nil, context.DeadlineExceeded
@@ -70,8 +71,8 @@ func (s *darwinSession) StartScan() error { return statusError(int(C.unbtp_scan_
 // StopScan stops the discovery of the service.
 func (s *darwinSession) StopScan() error { return statusError(int(C.unbtp_scan_stop())) }
 
-// NextCandidate returns one candidate or errTimeout.
-func (s *darwinSession) NextCandidate(wait time.Duration) (candidate, error) {
+// NextCandidate returns one candidate or platformbluetooth.ErrTimeout.
+func (s *darwinSession) NextCandidate(wait time.Duration) (platformbluetooth.Candidate, error) {
 	id := make([]byte, 32)
 	metadata := make([]byte, corebt.MaxMetadataSize)
 	var length C.int
@@ -81,16 +82,16 @@ func (s *darwinSession) NextCandidate(wait time.Duration) (candidate, error) {
 		C.int(sliceMillis(wait)),
 	)
 	if err := statusError(int(status)); err != nil {
-		return candidate{}, err
+		return platformbluetooth.Candidate{}, err
 	}
-	return candidate{
-		id:       C.GoString((*C.char)(unsafe.Pointer(&id[0]))),
-		metadata: C.GoBytes(unsafe.Pointer(&metadata[0]), length),
+	return platformbluetooth.Candidate{
+		ID:       C.GoString((*C.char)(unsafe.Pointer(&id[0]))),
+		Metadata: C.GoBytes(unsafe.Pointer(&metadata[0]), length),
 	}, nil
 }
 
 // Connect opens a link to a candidate.
-func (s *darwinSession) Connect(ctx context.Context, id string) (platformLink, error) {
+func (s *darwinSession) Connect(ctx context.Context, id string) (platformbluetooth.Link, error) {
 	timeout := boundedDeadline(ctx, connectTimeout)
 	if timeout <= 0 {
 		return nil, context.DeadlineExceeded
@@ -106,8 +107,8 @@ func (s *darwinSession) Connect(ctx context.Context, id string) (platformLink, e
 	return &darwinLink{handle: int(handle), id: id, mtu: int(mtu)}, nil
 }
 
-// Accept returns one link a peer opened or errTimeout.
-func (s *darwinSession) Accept(wait time.Duration) (platformLink, error) {
+// Accept returns one link a peer opened or platformbluetooth.ErrTimeout.
+func (s *darwinSession) Accept(wait time.Duration) (platformbluetooth.Link, error) {
 	id := make([]byte, 32)
 	var handle, mtu C.int
 	status := C.unbtp_accept(C.int(sliceMillis(wait)), (*C.char)(unsafe.Pointer(&id[0])), C.int(len(id)), &handle, &mtu)
@@ -135,7 +136,7 @@ type darwinLink struct {
 }
 
 // darwinLink implements the platform link.
-var _ platformLink = (*darwinLink)(nil)
+var _ platformbluetooth.Link = (*darwinLink)(nil)
 
 // ID returns the stable in-process identity of the peer.
 func (l *darwinLink) ID() string { return l.id }

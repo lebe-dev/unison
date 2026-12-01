@@ -3,6 +3,9 @@
 // Package bluetooth implements the macOS CoreBluetooth backend of the
 // Bluetooth bearer.
 //
+// The port lifecycle is provided by the shared platform backend; this package
+// maps the CoreBluetooth bridge objects to it.
+//
 // One process owns one central manager and one peripheral manager on a single
 // serial dispatch queue. The managers publish and scan the project GATT service,
 // and every open link carries the main and the pairing logical channels of the

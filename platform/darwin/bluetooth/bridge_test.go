@@ -54,8 +54,10 @@ func TestBridgeUUIDsMatchTheContract(t *testing.T) {
 // TestNewUsesTheCoreBluetoothRadio checks the build wiring without touching
 // the framework.
 func TestNewUsesTheCoreBluetoothRadio(t *testing.T) {
-	backend := New()
-	if _, ok := backend.radio.(darwinPlatform); !ok {
-		t.Fatalf("radio: %T", backend.radio)
+	if _, ok := newPlatform().(darwinPlatform); !ok {
+		t.Fatalf("platform: %T", newPlatform())
+	}
+	if backend := New(); backend == nil {
+		t.Fatal("New returned no backend")
 	}
 }

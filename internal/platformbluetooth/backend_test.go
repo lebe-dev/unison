@@ -1,6 +1,4 @@
-//go:build !btspike
-
-package bluetooth
+package platformbluetooth
 
 import (
 	"bytes"
@@ -51,7 +49,7 @@ func (p *fakePlatform) setState(state ports.BluetoothState) {
 	p.mu.Unlock()
 }
 
-func (p *fakePlatform) Open(_ context.Context, cfg platformConfig) (platformSession, error) {
+func (p *fakePlatform) Open(_ context.Context, cfg Config) (Session, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if p.openErr != nil {
@@ -59,8 +57,8 @@ func (p *fakePlatform) Open(_ context.Context, cfg platformConfig) (platformSess
 	}
 	session := &fakeSession{
 		cfg:        cfg,
-		candidates: make(chan candidate, 8),
-		accepted:   make(chan platformLink, 8),
+		candidates: make(chan Candidate, 8),
+		accepted:   make(chan Link, 8),
 		scans:      make(chan bool, 16),
 		closed:     make(chan struct{}),
 	}
@@ -85,14 +83,14 @@ func (p *fakePlatform) count() int {
 
 // fakeSession is an emulated radio session.
 type fakeSession struct {
-	cfg        platformConfig
-	candidates chan candidate
-	accepted   chan platformLink
+	cfg        Config
+	candidates chan Candidate
+	accepted   chan Link
 	scans      chan bool
 	closed     chan struct{}
 	closeOnce  sync.Once
 
-	connectFn func(context.Context, string) (platformLink, error)
+	connectFn func(context.Context, string) (Link, error)
 	stopErr   error
 
 	mu        sync.Mutex
@@ -141,34 +139,34 @@ func (s *fakeSession) scanCounts() (started, stopped int) {
 	return s.started, s.stopped
 }
 
-func (s *fakeSession) NextCandidate(wait time.Duration) (candidate, error) {
+func (s *fakeSession) NextCandidate(wait time.Duration) (Candidate, error) {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case c := <-s.candidates:
 		return c, nil
 	case <-timer.C:
-		return candidate{}, errTimeout
+		return Candidate{}, ErrTimeout
 	case <-s.closed:
-		return candidate{}, corebt.ErrClosed
+		return Candidate{}, corebt.ErrClosed
 	}
 }
 
-func (s *fakeSession) Connect(ctx context.Context, id string) (platformLink, error) {
+func (s *fakeSession) Connect(ctx context.Context, id string) (Link, error) {
 	if s.connectFn != nil {
 		return s.connectFn(ctx, id)
 	}
-	return nil, errCandidate
+	return nil, ErrCandidate
 }
 
-func (s *fakeSession) Accept(wait time.Duration) (platformLink, error) {
+func (s *fakeSession) Accept(wait time.Duration) (Link, error) {
 	timer := time.NewTimer(wait)
 	defer timer.Stop()
 	select {
 	case link := <-s.accepted:
 		return link, nil
 	case <-timer.C:
-		return nil, errTimeout
+		return nil, ErrTimeout
 	case <-s.closed:
 		return nil, corebt.ErrClosed
 	}
@@ -283,7 +281,7 @@ func (l *fakeLink) Close() error {
 func startedBackend(t *testing.T) (*Backend, *fakeSession) {
 	t.Helper()
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	if err := backend.Start(context.Background(), ports.BluetoothConfig{
 		Metadata:  []byte{1, 0, 0},
 		Advertise: true,
@@ -296,98 +294,6 @@ func startedBackend(t *testing.T) (*Backend, *fakeSession) {
 		t.Fatal("no session opened")
 	}
 	return backend, session
-}
-
-func TestStatusErrorMapsBridgeCodes(t *testing.T) {
-	tests := []struct {
-		status int
-		want   error
-	}{
-		{statusOK, nil},
-		{statusClosed, corebt.ErrClosed},
-		{statusTimeout, errTimeout},
-		{statusBusy, ports.ErrBluetoothBusy},
-		{statusOff, ports.ErrBluetoothOff},
-		{statusPermission, ports.ErrBluetoothPermission},
-		{statusUnsupported, ports.ErrBluetoothUnsupported},
-		{statusLink, corebt.ErrLinkLost},
-	}
-	for _, test := range tests {
-		err := statusError(test.status)
-		if test.want == nil {
-			if err != nil {
-				t.Fatalf("status %d: %v", test.status, err)
-			}
-			continue
-		}
-		if !errors.Is(err, test.want) {
-			t.Fatalf("status %d: got %v, want %v", test.status, err, test.want)
-		}
-	}
-	if err := statusError(99); err == nil {
-		t.Fatal("an unknown status must be an error")
-	}
-}
-
-func TestStateFromBridge(t *testing.T) {
-	tests := []struct {
-		name       string
-		central    int
-		peripheral int
-		want       ports.BluetoothState
-	}{
-		{
-			name:       "both on",
-			central:    bridgeOn,
-			peripheral: bridgeOn,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionGranted, Adapter: ports.AdapterOn},
-		},
-		{
-			name:       "adapter off",
-			central:    bridgeOff,
-			peripheral: bridgeOff,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionGranted, Adapter: ports.AdapterOff, Detail: "bluetooth is off"},
-		},
-		{
-			name:       "one role off",
-			central:    bridgeOn,
-			peripheral: bridgeOff,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionGranted, Adapter: ports.AdapterOff, Detail: "bluetooth is off"},
-		},
-		{
-			name:       "unsupported",
-			central:    bridgeUnsupported,
-			peripheral: bridgeUnsupported,
-			want:       ports.BluetoothState{Detail: "bluetooth is not supported"},
-		},
-		{
-			name:       "permission denied",
-			central:    bridgeUnauthorized,
-			peripheral: bridgeUnauthorized,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionDenied, Detail: "bluetooth permission is denied"},
-		},
-		{
-			name:       "unknown",
-			central:    bridgeUnknown,
-			peripheral: bridgeUnknown,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionGranted},
-		},
-		{
-			name:       "resetting",
-			central:    bridgeResetting,
-			peripheral: bridgeOn,
-			want:       ports.BluetoothState{Supported: true, Permission: ports.PermissionGranted},
-		},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			got := stateFromBridge(test.central, test.peripheral)
-			if got.Supported != test.want.Supported || got.Permission != test.want.Permission ||
-				got.Adapter != test.want.Adapter || got.Detail != test.want.Detail {
-				t.Fatalf("got %+v, want %+v", got, test.want)
-			}
-		})
-	}
 }
 
 func TestClampMTU(t *testing.T) {
@@ -411,7 +317,7 @@ func TestClampMTU(t *testing.T) {
 func TestNewReportsTheRadioState(t *testing.T) {
 	platform := newFakePlatform()
 	platform.setState(ports.BluetoothState{Detail: "bluetooth is not supported"})
-	backend := newBackend(platform)
+	backend := New(platform)
 	if got := backend.State(); got.Supported {
 		t.Fatalf("State: %+v", got)
 	}
@@ -427,7 +333,7 @@ func TestStartRejectsUnusableRadio(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			platform := newFakePlatform()
 			platform.setState(state)
-			backend := newBackend(platform)
+			backend := New(platform)
 			err := backend.Start(context.Background(), ports.BluetoothConfig{})
 			if err == nil {
 				t.Fatal("Start succeeded on an unusable radio")
@@ -441,10 +347,10 @@ func TestStartRejectsUnusableRadio(t *testing.T) {
 
 func TestStartAndStopAreIdempotent(t *testing.T) {
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	ctx := context.Background()
 
-	if err := backend.UpdateMetadata([]byte{1}); !errors.Is(err, errSession) {
+	if err := backend.UpdateMetadata([]byte{1}); !errors.Is(err, ErrSession) {
 		t.Fatalf("UpdateMetadata before Start: %v", err)
 	}
 	if err := backend.Start(ctx, ports.BluetoothConfig{Metadata: []byte{1, 0, 0}, Advertise: true}); err != nil {
@@ -462,21 +368,21 @@ func TestStartAndStopAreIdempotent(t *testing.T) {
 	if got := platform.last().closedCount(); got != 1 {
 		t.Fatalf("session closed %d times", got)
 	}
-	if _, err := backend.Scan(ctx); !errors.Is(err, errSession) {
+	if _, err := backend.Scan(ctx); !errors.Is(err, ErrSession) {
 		t.Fatalf("Scan after Stop: %v", err)
 	}
-	if _, err := backend.Accept(ctx); !errors.Is(err, errSession) {
+	if _, err := backend.Accept(ctx); !errors.Is(err, ErrSession) {
 		t.Fatalf("Accept after Stop: %v", err)
 	}
 }
 
 func TestStartValidatesMetadata(t *testing.T) {
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	err := backend.Start(context.Background(), ports.BluetoothConfig{
 		Metadata: make([]byte, corebt.MaxMetadataSize+1),
 	})
-	if !errors.Is(err, errConfig) {
+	if !errors.Is(err, ErrConfig) {
 		t.Fatalf("Start: %v", err)
 	}
 	if platform.count() != 0 {
@@ -493,14 +399,14 @@ func TestUpdateMetadataReachesTheSession(t *testing.T) {
 	if len(calls) != 1 || !bytes.Equal(calls[0], []byte{1, 1, 2}) {
 		t.Fatalf("metadata calls: %v", calls)
 	}
-	if err := backend.UpdateMetadata(make([]byte, corebt.MaxMetadataSize+1)); !errors.Is(err, errConfig) {
+	if err := backend.UpdateMetadata(make([]byte, corebt.MaxMetadataSize+1)); !errors.Is(err, ErrConfig) {
 		t.Fatalf("over-limit UpdateMetadata: %v", err)
 	}
 }
 
 func TestStartContextStopsTheSession(t *testing.T) {
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	ctx, cancel := context.WithCancel(context.Background())
 	if err := backend.Start(ctx, ports.BluetoothConfig{}); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -514,7 +420,7 @@ func TestStartContextStopsTheSession(t *testing.T) {
 	if session.closedCount() != 1 {
 		t.Fatal("the session was not closed with its context")
 	}
-	if err := backend.UpdateMetadata(nil); !errors.Is(err, errSession) {
+	if err := backend.UpdateMetadata(nil); !errors.Is(err, ErrSession) {
 		t.Fatalf("UpdateMetadata after ctx cancel: %v", err)
 	}
 }
@@ -534,7 +440,7 @@ func TestAdapterOffStopsTheSession(t *testing.T) {
 	if session.closedCount() != 1 {
 		t.Fatal("the session survived an adapter loss")
 	}
-	if _, err := backend.Accept(context.Background()); !errors.Is(err, errSession) {
+	if _, err := backend.Accept(context.Background()); !errors.Is(err, ErrSession) {
 		t.Fatalf("Accept after the adapter went off: %v", err)
 	}
 }
@@ -548,10 +454,10 @@ func TestScanDeliversDeduplicatedCandidates(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
-	first := candidate{id: "peer-1", metadata: []byte{1, 0, 1}}
+	first := Candidate{ID: "peer-1", Metadata: []byte{1, 0, 1}}
 	session.candidates <- first
-	session.candidates <- candidate{id: "peer-1", metadata: []byte{1, 0, 1}}
-	session.candidates <- candidate{id: "peer-2", metadata: []byte{1, 0, 2}}
+	session.candidates <- Candidate{ID: "peer-1", Metadata: []byte{1, 0, 1}}
+	session.candidates <- Candidate{ID: "peer-2", Metadata: []byte{1, 0, 2}}
 
 	got := receiveCandidates(t, events, 2)
 	if got[0].ID != "peer-1" || got[1].ID != "peer-2" {
@@ -562,7 +468,7 @@ func TestScanDeliversDeduplicatedCandidates(t *testing.T) {
 	}
 
 	// A changed metadata record is delivered again, an unchanged one is not.
-	session.candidates <- candidate{id: "peer-1", metadata: []byte{1, 0, 9}}
+	session.candidates <- Candidate{ID: "peer-1", Metadata: []byte{1, 0, 9}}
 	again := receiveCandidates(t, events, 1)
 	if !bytes.Equal(again[0].Metadata, []byte{1, 0, 9}) {
 		t.Fatalf("metadata: %v", again[0].Metadata)
@@ -592,7 +498,7 @@ func TestScanSharesOneBurstBetweenReaders(t *testing.T) {
 	if err != nil {
 		t.Fatalf("second Scan: %v", err)
 	}
-	session.candidates <- candidate{id: "peer-1", metadata: []byte{1}}
+	session.candidates <- Candidate{ID: "peer-1", Metadata: []byte{1}}
 
 	for i, events := range []<-chan ports.BluetoothCandidate{first, second} {
 		got := receiveCandidates(t, events, 1)
@@ -611,8 +517,8 @@ func TestScanSharesOneBurstBetweenReaders(t *testing.T) {
 
 func TestScanRefusesWithoutSession(t *testing.T) {
 	platform := newFakePlatform()
-	backend := newBackend(platform)
-	if _, err := backend.Scan(context.Background()); !errors.Is(err, errSession) {
+	backend := New(platform)
+	if _, err := backend.Scan(context.Background()); !errors.Is(err, ErrSession) {
 		t.Fatalf("Scan: %v", err)
 	}
 }
@@ -625,7 +531,7 @@ func TestCandidateAddressRedactsHardwareIdentifiers(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
-	session.candidates <- candidate{id: "AA:BB:CC:DD:EE:FF", metadata: []byte{1}}
+	session.candidates <- Candidate{ID: "AA:BB:CC:DD:EE:FF", Metadata: []byte{1}}
 	got := receiveCandidates(t, events, 1)
 	if got[0].Addr.String() == "AA:BB:CC:DD:EE:FF" {
 		t.Fatal("the candidate address leaked a hardware identifier")
@@ -635,9 +541,9 @@ func TestCandidateAddressRedactsHardwareIdentifiers(t *testing.T) {
 func TestConnectWrapsTheBearer(t *testing.T) {
 	backend, session := startedBackend(t)
 	link := newFakeLink("peer-7", 4096)
-	session.connectFn = func(_ context.Context, id string) (platformLink, error) {
+	session.connectFn = func(_ context.Context, id string) (Link, error) {
 		if id != "peer-7" {
-			return nil, errCandidate
+			return nil, ErrCandidate
 		}
 		return link, nil
 	}
@@ -691,10 +597,10 @@ func TestConnectWrapsTheBearer(t *testing.T) {
 
 func TestConnectValidatesTheCandidate(t *testing.T) {
 	backend, _ := startedBackend(t)
-	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{}); !errors.Is(err, errCandidate) {
+	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{}); !errors.Is(err, ErrCandidate) {
 		t.Fatalf("empty candidate: %v", err)
 	}
-	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer\x00other"}); !errors.Is(err, errCandidate) {
+	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer\x00other"}); !errors.Is(err, ErrCandidate) {
 		t.Fatalf("candidate with NUL: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -706,7 +612,7 @@ func TestConnectValidatesTheCandidate(t *testing.T) {
 
 func TestConnectReportsAGoneCandidate(t *testing.T) {
 	backend, session := startedBackend(t)
-	session.connectFn = func(context.Context, string) (platformLink, error) {
+	session.connectFn = func(context.Context, string) (Link, error) {
 		return nil, corebt.ErrLinkLost
 	}
 	if _, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"}); !errors.Is(err, corebt.ErrLinkLost) {
@@ -718,7 +624,7 @@ func TestWriteBlocksWhenTheBearerIsFull(t *testing.T) {
 	backend, session := startedBackend(t)
 	link := newFakeLink("peer-1", corebt.MaxMTU)
 	link.gate = make(chan struct{})
-	session.connectFn = func(context.Context, string) (platformLink, error) { return link, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return link, nil }
 
 	got, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
@@ -757,7 +663,7 @@ func TestReadReportsALostLink(t *testing.T) {
 	link := newFakeLink("peer-1", corebt.MaxMTU)
 	link.readErr = corebt.ErrLinkLost
 	link.readDelay = 20 * time.Millisecond
-	session.connectFn = func(context.Context, string) (platformLink, error) { return link, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return link, nil }
 
 	got, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
@@ -818,7 +724,7 @@ func TestAcceptClosesOnStop(t *testing.T) {
 func TestStopClosesEveryLink(t *testing.T) {
 	backend, session := startedBackend(t)
 	link := newFakeLink("peer-1", corebt.MaxMTU)
-	session.connectFn = func(context.Context, string) (platformLink, error) { return link, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return link, nil }
 	got, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -846,7 +752,7 @@ func TestReconnectAfterALinkLoss(t *testing.T) {
 	lost := newFakeLink("peer-1", corebt.MaxMTU)
 	lost.readErr = corebt.ErrLinkLost
 	lost.readDelay = 20 * time.Millisecond
-	session.connectFn = func(context.Context, string) (platformLink, error) { return lost, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return lost, nil }
 
 	first, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
@@ -864,7 +770,7 @@ func TestReconnectAfterALinkLoss(t *testing.T) {
 	}
 
 	fresh := newFakeLink("peer-1", corebt.MaxMTU)
-	session.connectFn = func(context.Context, string) (platformLink, error) { return fresh, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return fresh, nil }
 	second, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
 		t.Fatalf("second Connect: %v", err)
@@ -890,7 +796,7 @@ func TestStopClosesARunningBurst(t *testing.T) {
 func TestChannelsAreIndependent(t *testing.T) {
 	backend, session := startedBackend(t)
 	link := newFakeLink("peer-1", corebt.MaxMTU)
-	session.connectFn = func(context.Context, string) (platformLink, error) { return link, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return link, nil }
 	got, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -937,7 +843,7 @@ func TestChannelsAreIndependent(t *testing.T) {
 func TestLinkCloseIsIndependentOfTheSession(t *testing.T) {
 	backend, session := startedBackend(t)
 	link := newFakeLink("peer-1", corebt.MaxMTU)
-	session.connectFn = func(context.Context, string) (platformLink, error) { return link, nil }
+	session.connectFn = func(context.Context, string) (Link, error) { return link, nil }
 	got, err := backend.Connect(context.Background(), ports.BluetoothCandidate{ID: "peer-1"})
 	if err != nil {
 		t.Fatalf("Connect: %v", err)
@@ -959,7 +865,7 @@ func TestLinkCloseIsIndependentOfTheSession(t *testing.T) {
 func startFastPoll(t *testing.T) (*Backend, *fakePlatform, *fakeSession) {
 	t.Helper()
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	backend.poll = 5 * time.Millisecond
 	if err := backend.Start(context.Background(), ports.BluetoothConfig{}); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -1007,7 +913,7 @@ func waitClosed(t *testing.T, events <-chan ports.BluetoothCandidate) {
 // journal lines of the backend.
 func TestCountersAndLogsStayBounded(t *testing.T) {
 	platform := newFakePlatform()
-	backend := newBackend(platform)
+	backend := New(platform)
 	var out bytes.Buffer
 	backend.SetLogger(slog.New(slog.NewTextHandler(&out, &slog.HandlerOptions{Level: slog.LevelDebug})))
 
@@ -1028,7 +934,7 @@ func TestCountersAndLogsStayBounded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Scan: %v", err)
 	}
-	session.candidates <- candidate{id: "a4:c1:38:9f:12:6b", metadata: []byte{1, 0, 0}}
+	session.candidates <- Candidate{ID: "a4:c1:38:9f:12:6b", Metadata: []byte{1, 0, 0}}
 	select {
 	case <-events:
 	case <-time.After(2 * time.Second):
@@ -1041,7 +947,7 @@ func TestCountersAndLogsStayBounded(t *testing.T) {
 	}
 
 	session.mu.Lock()
-	session.connectFn = func(context.Context, string) (platformLink, error) {
+	session.connectFn = func(context.Context, string) (Link, error) {
 		return newFakeLink("6ba7b810-9dad-11d1-80b4-00c04fd430c8", 244), nil
 	}
 	session.mu.Unlock()
