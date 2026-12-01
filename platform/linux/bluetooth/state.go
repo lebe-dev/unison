@@ -492,7 +492,7 @@ func queryState(ctx context.Context, bus Bus, preferred string) (ports.Bluetooth
 		return ports.BluetoothState{Detail: detailNoOwner}, Adapter{}
 	}
 
-	objects, err := objectManager{bus: bus}.ManagedObjects(ctx)
+	objects, err := managedObjects(ctx, bus)
 	if err != nil {
 		switch {
 		case permissionError(err):

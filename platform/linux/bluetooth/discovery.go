@@ -13,15 +13,6 @@ import (
 	"github.com/lebe-dev/unison/internal/platformbluetooth"
 )
 
-// centralMatchRules are the extra subscriptions of a discovery session. The
-// radio keeps its own subscriptions for the adapter state.
-var centralMatchRules = []string{
-	"type='signal',sender='org.bluez',interface='org.freedesktop.DBus.ObjectManager',member='InterfacesAdded'",
-	"type='signal',sender='org.bluez',interface='org.freedesktop.DBus.ObjectManager',member='InterfacesRemoved'",
-	"type='signal',sender='org.bluez',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged'",
-	"type='signal',sender='org.freedesktop.DBus',interface='org.freedesktop.DBus',member='NameOwnerChanged',path='/org/freedesktop/DBus',arg0='org.bluez'",
-}
-
 // discoveryFilter restricts discovery to LE peers that advertise the Unison
 // service.
 func discoveryFilter() map[string]dbus.Variant {
@@ -59,7 +50,7 @@ type discoveryGroup struct {
 // openGroup subscribes, sets the discovery filter and starts discovery.
 func (c *Central) openGroup(bus Bus, adapter Adapter) (*discoveryGroup, error) {
 	queue := newSignalQueue(bus, nil)
-	for _, rule := range centralMatchRules {
+	for _, rule := range matchRules {
 		if err := queue.addMatch(rule); err != nil {
 			queue.close()
 			return nil, discoveryFailure(centralFailure(err))

@@ -26,19 +26,6 @@ type Object interface {
 	CallWithContext(ctx context.Context, method string, flags dbus.Flags, args ...any) *dbus.Call
 }
 
-// ObjectManager reads the object graph of BlueZ.
-type ObjectManager interface {
-	ManagedObjects(ctx context.Context) (map[dbus.ObjectPath]map[string]map[string]dbus.Variant, error)
-}
-
-// objectManager reads the object graph over a bus.
-type objectManager struct{ bus Bus }
-
-// ManagedObjects returns the object graph of BlueZ.
-func (m objectManager) ManagedObjects(ctx context.Context) (map[dbus.ObjectPath]map[string]map[string]dbus.Variant, error) {
-	return managedObjects(ctx, m.bus)
-}
-
 // Bus is the part of the system bus the layer uses. Tests replace it with a
 // fake BlueZ object graph.
 type Bus interface {
