@@ -1,16 +1,20 @@
 //go:build windows
 
-//nolint:gosec // The diagnostic reads vtable entries and passes out-pointers to syscall-free COM calls.
+//nolint:gosec // The diagnostic reads vtable entries and passes out-pointers to COM calls.
 package winrt
 
 import (
-	"errors"
 	"fmt"
 	"runtime"
 	"strings"
 	"time"
 	"unsafe"
 )
+
+// Emit receives one diagnostic line as soon as the step that produced it
+// finished. A fault in a later step therefore leaves the record of every
+// earlier step, which is the whole point of this file.
+type Emit func(line string)
 
 // InspectProbe is one interface that a diagnostic queries from a factory or
 // from the interface that a method returned.
@@ -19,6 +23,17 @@ type InspectProbe struct {
 	Name string
 	// IID is the interface identifier to query.
 	IID GUID
+}
+
+// InspectMethod is one method that a diagnostic calls without in-arguments.
+type InspectMethod struct {
+	// Name labels the call in the report.
+	Name string
+	// Slot is the vtable slot of the interface.
+	Slot uint16
+	// Text reports a method that returns a WinRT string. The report prints the
+	// length only, because a selector can carry device data.
+	Text bool
 }
 
 // InspectRequest describes one activation diagnostic: the class to activate,
@@ -42,16 +57,10 @@ type InspectRequest struct {
 	Control *InspectMethod
 }
 
-// InspectMethod is one method that a diagnostic calls without arguments.
-type InspectMethod struct {
-	// Name labels the call in the report.
-	Name string
-	// Slot is the vtable slot of the interface.
-	Slot uint16
-	// Text reports a method that returns a WinRT string. The report prints its
-	// length only, because a selector can carry device data.
-	Text bool
-}
+// iidIAsyncInfo is IAsyncInfo. The diagnostic queries it before it calls the
+// slots of an operation, because the query is the only safe way to know that
+// the pointer is an asynchronous operation.
+var iidIAsyncInfo = GUID{0x00000036, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
 
 // Apartment returns the apartment the runtime entered and the result code of
 // its RoInitialize call.
@@ -59,122 +68,251 @@ func (r *Runtime) Apartment() (string, HResult) {
 	return "multithreaded", r.initCode
 }
 
-// Inspect walks the ABI steps of one activation and returns one line per step.
-// The last line names the first step that returned a failing HRESULT, so a
-// paste of the block shows where a binding call breaks.
+// Inspect walks the ABI steps of one activation, emitting one line per step and
+// returning the first step that returned a failing HRESULT, or "none".
 //
-// The lines carry interface pointers and vtable entries, which are addresses of
-// this process and not identifiers of a device. No device data is read.
-func (r *Runtime) Inspect(req InspectRequest) []string {
-	lines := make([]string, 0, 40)
-	add := func(format string, args ...any) {
-		lines = append(lines, fmt.Sprintf(format, args...))
-	}
-	firstFailure := ""
-	fail := func(step string, code HResult) bool {
-		if code.Failed() {
-			if firstFailure == "" {
-				firstFailure = fmt.Sprintf("%s hr=0x%08x", step, uint32(code))
-			}
-			return true
-		}
-		return false
+// Every call is checked first: a pointer that is zero or misaligned, a vtable
+// that is not readable, or a slot entry that is zero or -1 stops that branch
+// with a SKIP line instead of jumping into unknown code.
+func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
+	in := &inspector{emit: emit}
+	if in.emit == nil {
+		in.emit = func(string) {}
 	}
 
 	apartment, initCode := r.Apartment()
-	add("apartment %s, RoInitialize hr=0x%08x", apartment, uint32(initCode))
-	add("abi goos=%s goarch=%s", runtime.GOOS, runtime.GOARCH)
+	in.add("apartment %s, RoInitialize hr=0x%08x", apartment, uint32(initCode))
+	in.add("abi goos=%s goarch=%s", runtime.GOOS, runtime.GOARCH)
 
 	_ = r.Do(func() error {
 		units, err := encodeText(req.Class)
 		if err != nil {
-			add("WindowsCreateString class error=%v", err)
+			in.add("WindowsCreateString class error=%v", err)
 			return nil
 		}
 		handle, code := createStringHandle(units)
-		add("WindowsCreateString class=%q units=%d hr=0x%08x handle=%s",
+		in.add("WindowsCreateString class=%q units=%d hr=0x%08x handle=%s",
 			req.Class, len(units), uint32(code), address(handle))
-		if fail("WindowsCreateString", code) || handle == 0 {
+		if in.fail("WindowsCreateString", code) || handle == 0 {
 			return nil
 		}
 		defer func() { _, _, _ = procWindowsDeleteString.Call(handle) }()
 
 		factory, code := activationFactoryHandle(HString{handle: handle}, req.Statics)
-		add("RoGetActivationFactory statics=%s hr=0x%08x factory=%s",
+		in.add("RoGetActivationFactory statics=%s hr=0x%08x factory=%s",
 			req.Statics.String(), uint32(code), address(factory))
-		if fail("RoGetActivationFactory", code) || factory == 0 {
+		if in.fail("RoGetActivationFactory", code) || factory == 0 {
 			return nil
 		}
-		defer releaseInterface(factory)
-		add("factory vtable %s", vtableText(factory, 16))
-		queryProbes(factory, "factory", req.Probes, add, fail)
+		defer in.release("factory", factory)
+
+		in.add("factory vtable %s", vtableText(factory, 16))
+		in.queryAll("factory", factory, req.Probes)
 
 		if req.Method == 0 {
 			return nil
 		}
 		var operation uintptr
-		code = interfaceCall(factory, req.Method, []uintptr{uintptr(unsafe.Pointer(&operation))})
-		add("%s slot=%d hr=0x%08x operation=%s",
+		code, ok := in.call("factory", factory, req.Method, unsafe.Pointer(&operation))
+		in.add("%s slot=%d hr=0x%08x operation=%s",
 			req.MethodName, req.Method, uint32(code), address(operation))
-		if fail(req.MethodName, code) || operation == 0 {
-			inspectControl(factory, req.Control, add, fail)
+		if !ok {
 			return nil
 		}
-		defer releaseInterface(operation)
-		add("operation vtable %s", vtableText(operation, 16))
+		if in.fail(req.MethodName, code) || operation == 0 {
+			in.control(factory, req.Control)
+			return nil
+		}
+		defer in.release("operation", operation)
+		in.add("operation vtable %s", vtableText(operation, 16))
+		if !in.isAsyncInfo(operation) {
+			in.add("SKIP async calls on operation: the pointer does not implement IAsyncInfo")
+			return nil
+		}
 
-		result, ok := inspectAsync(operation, add, fail)
-		if !ok || result == 0 {
+		adapter, ok := in.inspectAsync(operation)
+		if !ok || adapter == 0 {
 			return nil
 		}
-		defer releaseInterface(result)
-		add("adapter vtable %s", vtableText(result, 16))
-		queryProbes(result, "adapter", req.ResultProbes, add, fail)
+		defer in.release("adapter", adapter)
+		in.add("adapter vtable %s", vtableText(adapter, 16))
+		in.queryAll("adapter", adapter, req.ResultProbes)
 		return nil
 	})
 
-	verdict := "none"
-	if firstFailure != "" {
-		verdict = firstFailure
+	if in.first == "" {
+		return "none"
 	}
-	return append(lines, "verdict first failure: "+verdict)
+	return in.first
 }
 
-// inspectControl calls one further method of the factory, which separates a
-// broken slot from a failing service.
-func inspectControl(factory uintptr, method *InspectMethod, add func(string, ...any), fail func(string, HResult) bool) {
+// inspector emits the lines of one diagnostic and remembers the first failure.
+type inspector struct {
+	emit  Emit
+	first string
+}
+
+// add emits one line.
+func (in *inspector) add(format string, args ...any) {
+	in.emit(fmt.Sprintf(format, args...))
+}
+
+// fail remembers the first failing step and reports whether the code failed.
+func (in *inspector) fail(step string, code HResult) bool {
+	if !code.Failed() {
+		return false
+	}
+	if in.first == "" {
+		in.first = fmt.Sprintf("%s hr=0x%08x", step, uint32(code))
+	}
+	return true
+}
+
+// callable checks that one vtable slot of a pointer can be called.
+func (in *inspector) callable(label string, ptr uintptr, slot uint16) bool {
+	// maxSlot bounds a slot to a plausible interface width, so a wrong pointer
+	// cannot walk far past a vtable.
+	const maxSlot = 64
+	switch {
+	case ptr == 0:
+		in.add("SKIP slot %d on %s: pointer is zero", slot, label)
+		return false
+	case ptr%unsafe.Alignof(uintptr(0)) != 0:
+		in.add("SKIP slot %d on %s: pointer %s is not 8-byte aligned", slot, label, address(ptr))
+		return false
+	case slot > maxSlot:
+		in.add("SKIP slot %d on %s: slot is above %d", slot, label, maxSlot)
+		return false
+	}
+	vtable := *(*uintptr)(pointerOf(ptr))
+	if vtable == 0 || vtable%unsafe.Alignof(uintptr(0)) != 0 {
+		in.add("SKIP slot %d on %s: vtable %s is not callable", slot, label, address(vtable))
+		return false
+	}
+	entry := *(*uintptr)(pointerOf(vtable + uintptr(slot)*unsafe.Sizeof(uintptr(0))))
+	if entry == 0 || entry == ^uintptr(0) {
+		in.add("SKIP slot %d on %s: entry %s is not callable", slot, label, address(entry))
+		return false
+	}
+	return true
+}
+
+// call invokes one method with no in-arguments and one out-pointer.
+func (in *inspector) call(label string, ptr uintptr, slot uint16, out unsafe.Pointer) (HResult, bool) {
+	if !in.callable(label, ptr, slot) {
+		return HResultFail, false
+	}
+	args := make([]uintptr, 0, 1)
+	if out != nil {
+		args = append(args, uintptr(out))
+	}
+	code := interfaceCall(ptr, slot, args)
+	runtime.KeepAlive(out)
+	return code, true
+}
+
+// release drops one reference after checking that the slot can be called.
+func (in *inspector) release(label string, ptr uintptr) {
+	if ptr == 0 {
+		return
+	}
+	if !in.callable(label, ptr, slotRelease) {
+		return
+	}
+	_ = interfaceCall(ptr, slotRelease, nil)
+}
+
+// queryAll queries every interface of the list and releases each one.
+func (in *inspector) queryAll(label string, target uintptr, probes []InspectProbe) {
+	for _, probe := range probes {
+		if !in.callable(label+" QueryInterface", target, slotQueryInterface) {
+			return
+		}
+		var result uintptr
+		iid := probe.IID
+		code := interfaceCall(target, slotQueryInterface, []uintptr{
+			uintptr(unsafe.Pointer(&iid)),
+			uintptr(unsafe.Pointer(&result)),
+		})
+		runtime.KeepAlive(&iid)
+		in.add("%s QueryInterface %s iid=%s hr=0x%08x ptr=%s",
+			label, probe.Name, probe.IID.String(), uint32(code), address(result))
+		in.fail(label+" QueryInterface "+probe.Name, code)
+		if code == 0 && result != 0 {
+			in.release("qi:"+probe.Name, result)
+		}
+	}
+}
+
+// control calls one further method of the factory, which separates a broken
+// slot from a failing service.
+func (in *inspector) control(factory uintptr, method *InspectMethod) {
 	if method == nil {
 		return
 	}
 	if method.Text {
 		var text HString
-		code := interfaceCall(factory, method.Slot, []uintptr{uintptr(text.slot())})
+		code, ok := in.call("factory", factory, method.Slot, text.slot())
+		if !ok {
+			return
+		}
 		units := 0
 		if code == 0 {
 			units = len([]rune(text.String()))
 			text.Close()
 		}
-		add("control %s slot=%d hr=0x%08x text_units=%d", method.Name, method.Slot, uint32(code), units)
-		fail("control "+method.Name, code)
+		in.add("control %s slot=%d hr=0x%08x text_units=%d",
+			method.Name, method.Slot, uint32(code), units)
+		in.fail("control "+method.Name, code)
 		return
 	}
 	var value uintptr
-	code := interfaceCall(factory, method.Slot, []uintptr{uintptr(unsafe.Pointer(&value))})
-	add("control %s slot=%d hr=0x%08x value=%s", method.Name, method.Slot, uint32(code), address(value))
-	fail("control "+method.Name, code)
-	if value != 0 {
-		releaseInterface(value)
+	code, ok := in.call("factory", factory, method.Slot, unsafe.Pointer(&value))
+	if !ok {
+		return
 	}
+	in.add("control %s slot=%d hr=0x%08x value=%s",
+		method.Name, method.Slot, uint32(code), address(value))
+	in.fail("control "+method.Name, code)
+	if code == 0 && value != 0 {
+		in.release("control:"+method.Name, value)
+	}
+}
+
+// isAsyncInfo reports whether the pointer implements IAsyncInfo, which is the
+// only safe prerequisite for its slots.
+func (in *inspector) isAsyncInfo(operation uintptr) bool {
+	if !in.callable("operation", operation, slotQueryInterface) {
+		return false
+	}
+	var result uintptr
+	iid := iidIAsyncInfo
+	code := interfaceCall(operation, slotQueryInterface, []uintptr{
+		uintptr(unsafe.Pointer(&iid)),
+		uintptr(unsafe.Pointer(&result)),
+	})
+	runtime.KeepAlive(&iid)
+	in.add("operation QueryInterface IAsyncInfo iid=%s hr=0x%08x ptr=%s",
+		iid.String(), uint32(code), address(result))
+	if code != 0 || result == 0 {
+		in.fail("operation QueryInterface IAsyncInfo", code)
+		return false
+	}
+	in.release("qi:IAsyncInfo", result)
+	return true
 }
 
 // inspectAsync reports the IAsyncInfo state of an operation and waits a short
 // while for a pending operation before it reads the result.
-func inspectAsync(operation uintptr, add func(string, ...any), fail func(string, HResult) bool) (uintptr, bool) {
+func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	status := int32(-1)
 	for range 20 {
 		var read int32
-		code := interfaceCall(operation, 7, []uintptr{uintptr(unsafe.Pointer(&read))})
-		if fail("IAsyncInfo get_Status", code) {
+		code, ok := in.call("operation", operation, 7, unsafe.Pointer(&read))
+		if !ok {
+			return 0, false
+		}
+		if in.fail("IAsyncInfo get_Status", code) {
 			return 0, false
 		}
 		status = read
@@ -183,74 +321,41 @@ func inspectAsync(operation uintptr, add func(string, ...any), fail func(string,
 		}
 		time.Sleep(100 * time.Millisecond)
 	}
+	if status == 0 {
+		in.add("operation still reported started after 2s")
+	}
 
 	var id uint32
-	code := interfaceCall(operation, 6, []uintptr{uintptr(unsafe.Pointer(&id))})
-	add("IAsyncInfo get_Id hr=0x%08x id=%d", uint32(code), id)
-	if fail("IAsyncInfo get_Id", code) {
+	code, ok := in.call("operation", operation, 6, unsafe.Pointer(&id))
+	if !ok {
 		return 0, false
 	}
-	add("IAsyncInfo get_Status hr=0x00000000 status=%d (%s)", status, asyncStatusName(status))
+	in.add("IAsyncInfo get_Id hr=0x%08x id=%d", uint32(code), id)
+	if in.fail("IAsyncInfo get_Id", code) {
+		return 0, false
+	}
+	in.add("IAsyncInfo get_Status hr=0x00000000 status=%d (%s)", status, asyncStatusName(status))
+
 	var asyncErr int32
-	code = interfaceCall(operation, 8, []uintptr{uintptr(unsafe.Pointer(&asyncErr))})
-	add("IAsyncInfo get_ErrorCode hr=0x%08x errorcode=0x%08x", uint32(code), uint32(asyncErr))
-	if fail("IAsyncInfo get_ErrorCode", code) {
+	code, ok = in.call("operation", operation, 8, unsafe.Pointer(&asyncErr))
+	if !ok {
+		return 0, false
+	}
+	in.add("IAsyncInfo get_ErrorCode hr=0x%08x errorcode=0x%08x", uint32(code), uint32(asyncErr))
+	if in.fail("IAsyncInfo get_ErrorCode", code) {
 		return 0, false
 	}
 
-	var result uintptr
-	code = interfaceCall(operation, 13, []uintptr{uintptr(unsafe.Pointer(&result))})
-	add("GetResults hr=0x%08x result=%s", uint32(code), address(result))
-	if fail("GetResults", code) {
+	var adapter uintptr
+	code, ok = in.call("operation", operation, 13, unsafe.Pointer(&adapter))
+	if !ok {
 		return 0, false
 	}
-	return result, true
-}
-
-// queryProbes queries every interface of the list and releases each one.
-func queryProbes(
-	target uintptr,
-	label string,
-	probes []InspectProbe,
-	add func(string, ...any),
-	fail func(string, HResult) bool,
-) {
-	for _, probe := range probes {
-		queried, err := queryInterface(target, probe.IID)
-		code := codeOfError(err)
-		add("%s QueryInterface %s iid=%s hr=0x%08x ptr=%s",
-			label, probe.Name, probe.IID.String(), uint32(code), address(queried))
-		fail(label+" QueryInterface "+probe.Name, code)
-		if queried != 0 {
-			releaseInterface(queried)
-		}
+	in.add("GetResults hr=0x%08x adapter=%s", uint32(code), address(adapter))
+	if in.fail("GetResults", code) {
+		return 0, false
 	}
-}
-
-// codeOfError returns the result code that a failed call carried.
-func codeOfError(err error) HResult {
-	if err == nil {
-		return 0
-	}
-	var code HResult
-	if errors.As(err, &code) {
-		return code
-	}
-	return HResultFail
-}
-
-// vtableText renders the first entries of one vtable as method pointers.
-func vtableText(ptr uintptr, count int) string {
-	if ptr == 0 {
-		return "none"
-	}
-	vtable := *(*uintptr)(pointerOf(ptr))
-	entries := make([]string, 0, count)
-	for index := range count {
-		entry := *(*uintptr)(pointerOf(vtable + uintptr(index)*unsafe.Sizeof(uintptr(0))))
-		entries = append(entries, address(entry))
-	}
-	return strings.Join(entries, " ")
+	return adapter, true
 }
 
 // asyncStatusName names the state of an asynchronous operation.
@@ -266,6 +371,20 @@ func asyncStatusName(status int32) string {
 		return "error"
 	}
 	return "unknown"
+}
+
+// vtableText renders the first entries of one vtable as method pointers.
+func vtableText(ptr uintptr, count int) string {
+	if ptr == 0 {
+		return "none"
+	}
+	vtable := *(*uintptr)(pointerOf(ptr))
+	entries := make([]string, 0, count)
+	for index := range count {
+		entry := *(*uintptr)(pointerOf(vtable + uintptr(index)*unsafe.Sizeof(uintptr(0))))
+		entries = append(entries, address(entry))
+	}
+	return strings.Join(entries, " ")
 }
 
 // address renders one pointer of this process.
