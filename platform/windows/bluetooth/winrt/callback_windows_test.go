@@ -101,3 +101,48 @@ func TestCallbackAnswersTheDelegateIdentifier(t *testing.T) {
 		t.Fatal("an object without learning answered an unknown identifier")
 	}
 }
+
+// TestCallbackVtableMatchesADelegate pins the layout of a WinRT delegate: the
+// three IInspectable methods follow IUnknown and Invoke is slot 6. A shorter
+// table sends GetIids into Invoke and an Invoke call past the table, which
+// faults the host instead of returning an error.
+func TestCallbackVtableMatchesADelegate(t *testing.T) {
+	if len(callbackVtable) != 7 {
+		t.Fatalf("callback vtable has %d entries, want 7", len(callbackVtable))
+	}
+	if callbackVtable[3] == callbackVtable[6] || callbackVtable[6] == 0 {
+		t.Fatal("Invoke is not at slot 6 of the callback vtable")
+	}
+}
+
+// TestCallbackInspectableAnswers covers the three IInspectable methods that the
+// object answers: an empty interface list, an empty class name and BaseTrust.
+func TestCallbackInspectableAnswers(t *testing.T) {
+	object, _ := newTestCallback(kindCompleted, nil, nil)
+	pointer := uintptr(unsafe.Pointer(object))
+
+	var count uint32 = 7
+	var iids uintptr = 1
+	if code := callbackGetIids(pointer, uintptr(unsafe.Pointer(&count)), uintptr(unsafe.Pointer(&iids))); code != 0 {
+		t.Fatalf("GetIids = 0x%08x", uint32(code))
+	}
+	if count != 0 || iids != 0 {
+		t.Fatalf("GetIids reported %d identifiers at %x", count, iids)
+	}
+
+	var name uintptr = 1
+	if code := callbackGetRuntimeClassName(pointer, uintptr(unsafe.Pointer(&name))); code != 0 {
+		t.Fatalf("GetRuntimeClassName = 0x%08x", uint32(code))
+	}
+	if name != 0 {
+		t.Fatalf("GetRuntimeClassName reported %x", name)
+	}
+
+	var level int32 = -1
+	if code := callbackGetTrustLevel(pointer, uintptr(unsafe.Pointer(&level))); code != 0 {
+		t.Fatalf("GetTrustLevel = 0x%08x", uint32(code))
+	}
+	if level != 0 {
+		t.Fatalf("GetTrustLevel reported %d", level)
+	}
+}

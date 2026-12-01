@@ -164,7 +164,7 @@ func runDiag(stdout, stderr *os.File, word string) int {
 	// The file keeps the exit code too, so a run that dies leaves a complete
 	// record even when nobody sees the console.
 	logf(stdout, "exit code: %d", code)
-	winbluetooth.AppendDiagLine(fmt.Sprintf("exit code: %d", code))
+	winbluetooth.AppendDiagLine(word, fmt.Sprintf("exit code: %d", code))
 	return code
 }
 

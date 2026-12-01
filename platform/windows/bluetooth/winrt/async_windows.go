@@ -85,6 +85,7 @@ func (o *AsyncOperation) register() error {
 		if ptr == 0 {
 			return ErrReleased
 		}
+		o.rt.tracef("await: get_Status begin")
 		status, err := readAsyncStatus(ptr)
 		if err != nil {
 			o.rt.tracef("await: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
@@ -97,6 +98,7 @@ func (o *AsyncOperation) register() error {
 			return nil
 		}
 		handle := o.rt.callbacks.newCompleted(o.rt, o.state, o.rt.Generation())
+		o.rt.tracef("await: put_Completed handler=0x%012x begin", handle.ptr)
 		code := putCompletedCode(ptr, handle)
 		o.rt.tracef("await: put_Completed handler=0x%012x hr=0x%08x", handle.ptr, uint32(code))
 		if err := errorFor(code); err != nil {
@@ -126,6 +128,7 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 			_ = cancelAsync(ptr)
 		}
 
+		o.rt.tracef("finish: get_Status begin")
 		status, err := readAsyncStatus(ptr)
 		if err != nil {
 			o.rt.tracef("finish: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
@@ -137,6 +140,7 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 		}
 		switch status {
 		case AsyncError:
+			o.rt.tracef("finish: get_ErrorCode begin")
 			code, err := readAsyncError(ptr)
 			if err != nil {
 				o.rt.tracef("finish: get_ErrorCode hr=0x%08x failed", uint32(codeOfError(err)))
@@ -150,6 +154,7 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 			if out == nil {
 				return nil
 			}
+			o.rt.tracef("finish: GetResults begin")
 			err := callInterface(o.rt, ptr, slotAsyncGetResults, out, nil)
 			o.rt.tracef("finish: GetResults hr=0x%08x", uint32(codeOfError(err)))
 			return err
@@ -198,6 +203,7 @@ func (o *AsyncOperation) detach() error {
 	var first error
 	// The Completed property of an operation holds one handler, so removing it
 	// sets the property to null instead of using a registration token.
+	o.rt.tracef("await: put_Completed null begin")
 	code := putCompletedCode(o.obj.ptr(), callbackHandle{})
 	o.rt.tracef("await: put_Completed null hr=0x%08x", uint32(code))
 	if err := errorFor(code); err != nil {

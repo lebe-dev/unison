@@ -66,13 +66,24 @@ type callbackObject struct {
 	learned atomic.Pointer[GUID]
 }
 
-// callbackVtable is the vtable of every callback object of the package. The
-// object answers IUnknown, IInspectable, IAgileObject and its delegate
-// interface, and claims agility because a receiver only records the delivery.
-var callbackVtable = [4]uintptr{
+// callbackVtable is the vtable of every callback object of the package. A
+// WinRT delegate is a WinRT object, so the three methods of IInspectable follow
+// IUnknown and the delegate method is slot 6:
+//
+//	0 QueryInterface, 1 AddRef, 2 Release,
+//	3 GetIids, 4 GetRuntimeClassName, 5 GetTrustLevel,
+//	6 Invoke
+//
+// The object answers IInspectable in QueryInterface, so those slots must exist.
+// While the entry was missing, a GetIids call landed in Invoke and an Invoke
+// call ran past the table, which is a stack fault rather than an error.
+var callbackVtable = [7]uintptr{
 	syscall.NewCallback(callbackQueryInterface),
 	syscall.NewCallback(callbackAddRef),
 	syscall.NewCallback(callbackRelease),
+	syscall.NewCallback(callbackGetIids),
+	syscall.NewCallback(callbackGetRuntimeClassName),
+	syscall.NewCallback(callbackGetTrustLevel),
 	syscall.NewCallback(callbackInvoke),
 }
 
@@ -227,6 +238,36 @@ func callbackRelease(this uintptr) uintptr {
 		return 0
 	}
 	return uintptr(uint32(left))
+}
+
+// callbackGetIids reports no interface identifiers. A delegate aggregates no
+// interfaces, so an empty list is the correct answer.
+func callbackGetIids(this, count, iids uintptr) uintptr {
+	if this == 0 || count == 0 || iids == 0 {
+		return uintptr(HResultInvalidArg)
+	}
+	*(*uint32)(pointerOf(count)) = 0
+	*(*uintptr)(pointerOf(iids)) = 0
+	return uintptr(HResultOK)
+}
+
+// callbackGetRuntimeClassName reports an empty class name. A delegate has no
+// runtime class of its own.
+func callbackGetRuntimeClassName(this, name uintptr) uintptr {
+	if this == 0 || name == 0 {
+		return uintptr(HResultInvalidArg)
+	}
+	*(*uintptr)(pointerOf(name)) = 0
+	return uintptr(HResultOK)
+}
+
+// callbackGetTrustLevel reports BaseTrust, which every Go-owned callback has.
+func callbackGetTrustLevel(this, level uintptr) uintptr {
+	if this == 0 || level == 0 {
+		return uintptr(HResultInvalidArg)
+	}
+	*(*int32)(pointerOf(level)) = 0
+	return uintptr(HResultOK)
 }
 
 // callbackInvoke forwards one delivery. It runs on a COM thread, so it only

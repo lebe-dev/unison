@@ -70,7 +70,7 @@ func runDiag(parent context.Context, logf func(string, ...any), only string) (er
 		logf = func(string, ...any) {}
 	}
 	d := &diagnostic{only: only, first: "none"}
-	d.openLog(loadOptions().resultDir, logf)
+	d.openLog(loadOptions().resultDir, diagLogName(only), logf)
 	defer d.closeLog()
 	// The verdict is the last line of every run, including a step that failed
 	// or a probe that never completed. The recover below runs first, so the
@@ -107,9 +107,9 @@ func runDiag(parent context.Context, logf func(string, ...any), only string) (er
 	case "factory":
 		return d.within("factory", d.factory)
 	case "async":
-		return d.within("async", d.async)
+		return d.async()
 	case "probe":
-		return d.within("probe", d.probe)
+		return d.probe()
 	case "eventprobe":
 		return d.within("eventprobe", d.eventProbe)
 	case "radio":
@@ -119,7 +119,9 @@ func runDiag(parent context.Context, logf func(string, ...any), only string) (er
 	// The raw activation and the completion probe come first, because they are
 	// the decisive measurement. The official delegate identifiers follow, are
 	// bounded, and never abort the run.
-	if err := d.within("probe", d.probe); err != nil {
+	// The probe is not stage-armed: its status wait is a measured 30 s. Every
+	// call inside it is armed on its own.
+	if err := d.probe(); err != nil {
 		d.emit("probe failed: " + err.Error())
 	}
 	if err := d.within("eventprobe", d.eventProbe); err != nil {
@@ -149,8 +151,8 @@ func (d *diagnostic) setFirst(value string) {
 // openLog opens the diagnostic log and starts the emitter. Every line reaches
 // the console and the file, and the file is synced before the next step runs,
 // so a process that dies keeps the record of the steps that finished.
-func (d *diagnostic) openLog(dir string, logf func(string, ...any)) {
-	file, path, err := openDiagLog(dir)
+func (d *diagnostic) openLog(dir, name string, logf func(string, ...any)) {
+	file, path, err := openDiagLog(dir, name)
 	if err != nil {
 		d.emit = func(line string) { logf("%s", line) }
 		logf("diag log: %v", err)
@@ -211,11 +213,24 @@ func (d *diagnostic) factory() error {
 	return d.record("factory", verdict)
 }
 
-// async starts the operation and watches its status, without the probe.
+// async runs the production role-flag path with the runtime trace on, which
+// prints a line before and after every asynchronous call it makes.
 func (d *diagnostic) async() error {
-	d.emit("step async: starting GetDefaultAsync")
-	verdict := d.rt.Inspect(d.request(false, true), d.emit)
-	return d.record("async", verdict)
+	d.emit("step async: production role flags with trace")
+	d.rt.SetTrace(func(line string) { d.emit("trace " + line) })
+	defer d.rt.SetTrace(nil)
+
+	flags, err := readRoleFlags(d.ctx, d.rt)
+	if err != nil {
+		d.emit("async failed: " + err.Error())
+		d.setFirst("async: " + err.Error())
+		return err
+	}
+	d.emit(fmt.Sprintf("roles low_energy=%v central=%v peripheral=%v classic=%v offload=%v extended=%v max_advertisement=%d radio=%s %s",
+		flags.LowEnergy, flags.Central, flags.Peripheral, flags.Classic,
+		flags.AdvertisementOffload, flags.ExtendedAdvertisement, flags.MaxAdvertisementBytes,
+		flags.RadioKind, flags.RadioState))
+	return nil
 }
 
 // probe runs the activation, the operation and the completion handler probe.
@@ -358,15 +373,25 @@ func (d *diagnostic) radio() error {
 	return nil
 }
 
+// diagLogName returns the log of one run: the combined log for the whole
+// diagnostic and one file per step, so a later word never erases the evidence
+// of an earlier one.
+func diagLogName(only string) string {
+	if only == "" {
+		return "T43-diag.txt"
+	}
+	return "T43-diag-" + only + ".txt"
+}
+
 // AppendDiagLine appends one final line to the diagnostic log. The command uses
 // it for the exit code, so a short file never ends without one. It appends
 // instead of truncating, which would erase the run.
-func AppendDiagLine(line string) {
+func AppendDiagLine(word, line string) {
 	dir := loadOptions().resultDir
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return
 	}
-	path := filepath.Join(dir, "T43-diag.txt")
+	path := filepath.Join(dir, diagLogName(word))
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600) //nolint:gosec // The path is chosen by the caller.
 	if err != nil {
 		return
@@ -389,11 +414,11 @@ func hresultOf(err error) winrt.HResult {
 }
 
 // openDiagLog opens the diagnostic log next to the other results.
-func openDiagLog(dir string) (*os.File, string, error) {
+func openDiagLog(dir, name string) (*os.File, string, error) {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return nil, "", err
 	}
-	path := filepath.Join(dir, "T43-diag.txt")
+	path := filepath.Join(dir, name)
 	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600) //nolint:gosec // The path is chosen by the caller.
 	if err != nil {
 		return nil, path, err

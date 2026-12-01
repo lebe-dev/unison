@@ -212,6 +212,9 @@ func (in *inspector) disarm() {
 // callStep invokes one method with no in-arguments and one out-pointer under
 // the stall watchdog.
 func (in *inspector) callStep(label string, ptr uintptr, slot uint16, out unsafe.Pointer) HResult {
+	// The line comes first, because a call that faults the process cannot
+	// report anything afterwards.
+	in.add("call %s slot=%d begin on %s", label, slot, address(ptr))
 	in.arm(label, slot)
 	args := make([]uintptr, 0, 1)
 	if out != nil {
@@ -220,6 +223,7 @@ func (in *inspector) callStep(label string, ptr uintptr, slot uint16, out unsafe
 	code := interfaceCall(ptr, slot, args)
 	in.disarm()
 	runtime.KeepAlive(out)
+	in.add("call %s slot=%d hr=0x%08x", label, slot, uint32(code))
 	return code
 }
 
