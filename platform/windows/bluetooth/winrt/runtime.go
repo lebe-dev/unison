@@ -39,6 +39,9 @@ type Runtime struct {
 
 	dropped    atomic.Int64
 	dropReason atomic.Pointer[string]
+
+	queryMu sync.Mutex
+	queries []QueryAnswer
 }
 
 // request is one function that runs on the apartment thread.
@@ -174,6 +177,44 @@ func (r *Runtime) tracef(format string, args ...any) {
 func (r *Runtime) noteDrop(reason string) {
 	r.dropped.Add(1)
 	r.dropReason.Store(&reason)
+}
+
+// QueryAnswer is one interface identifier that a COM caller asked a callback
+// object for, and whether the object answered it.
+type QueryAnswer struct {
+	// IID is the requested identifier.
+	IID GUID
+	// OK reports that the object answered the request.
+	OK bool
+}
+
+// queryLogLimit bounds the recorded requests, so a chatty caller cannot grow
+// the log without a bound.
+const queryLogLimit = 32
+
+// logQuery records one QueryInterface answer of a callback object. It runs on
+// the COM thread that asked, so it only appends to a bounded slice.
+func (r *Runtime) logQuery(iid GUID, ok bool) {
+	r.queryMu.Lock()
+	defer r.queryMu.Unlock()
+	if len(r.queries) >= queryLogLimit {
+		r.queries = r.queries[len(r.queries)-queryLogLimit+1:]
+	}
+	r.queries = append(r.queries, QueryAnswer{IID: iid, OK: ok})
+}
+
+// CallbackQueries returns the recorded QueryInterface answers.
+func (r *Runtime) CallbackQueries() []QueryAnswer {
+	r.queryMu.Lock()
+	defer r.queryMu.Unlock()
+	return append([]QueryAnswer(nil), r.queries...)
+}
+
+// ResetCallbackQueries drops the recorded QueryInterface answers.
+func (r *Runtime) ResetCallbackQueries() {
+	r.queryMu.Lock()
+	r.queries = nil
+	r.queryMu.Unlock()
 }
 
 // CallbackStats returns the number of deliveries the runtime dropped and the

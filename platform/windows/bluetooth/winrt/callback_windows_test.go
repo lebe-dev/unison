@@ -73,3 +73,31 @@ func TestEventDeliveryDropsInsteadOfBlocking(t *testing.T) {
 		t.Fatalf("drop reason = %q", reason)
 	}
 }
+
+// TestCallbackAnswersTheDelegateIdentifier covers the parameterized delegate
+// gap that T42 recorded: a completion handler must answer the identifier that
+// Windows asks for, which the caller cannot name ahead of time, while a system
+// interface must stay refused.
+func TestCallbackAnswersTheDelegateIdentifier(t *testing.T) {
+	rt := newTestRuntime()
+	delegate := GUID{Data1: 0x4A458732, Data2: 0x527E, Data3: 0x5C73, Data4: [8]byte{0x9A, 0x68, 0xA7, 0x3D, 0xA3, 0x70, 0xF7, 0x82}}
+	object := &callbackObject{kind: kindCompleted, rt: rt, gen: rt.Generation(), learn: true}
+
+	if object.answers(iidIMarshal) {
+		t.Fatal("a callback object answered IMarshal")
+	}
+	if !object.answers(delegate) {
+		t.Fatal("the delegate identifier was refused")
+	}
+	if !object.answers(delegate) {
+		t.Fatal("the remembered delegate identifier was refused")
+	}
+	if !object.answers(iidIUnknown) {
+		t.Fatal("IUnknown was refused")
+	}
+
+	strict := &callbackObject{kind: kindEvent, rt: rt, gen: rt.Generation(), iid: GUID{Data1: 1}}
+	if strict.answers(delegate) {
+		t.Fatal("an object without learning answered an unknown identifier")
+	}
+}

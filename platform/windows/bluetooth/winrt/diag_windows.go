@@ -59,6 +59,10 @@ type InspectRequest struct {
 	// ProbeCompletion registers and removes a completion handler on the result
 	// of Method, which tests the delegate path on its own.
 	ProbeCompletion bool
+	// ExpectedDelegate is the identifier that the caller computed for the
+	// delegate of Method, or nil. The probe reports whether the identifier
+	// that Windows asked for matches it.
+	ExpectedDelegate *GUID
 	// Stall is called when one ABI step does not return within the stall
 	// limit. It receives the step label and the slot. The caller writes the
 	// evidence and ends the process, because the call cannot be interrupted.
@@ -87,7 +91,7 @@ func (r *Runtime) Apartment() (string, HResult) {
 // that is not readable, or a slot entry that is zero or -1 stops that branch
 // with a SKIP line instead of jumping into unknown code.
 func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
-	in := &inspector{emit: emit, rt: r, stall: req.Stall}
+	in := &inspector{emit: emit, rt: r, stall: req.Stall, expected: req.ExpectedDelegate}
 	if in.emit == nil {
 		in.emit = func(string) {}
 	}
@@ -163,10 +167,11 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 
 // inspector emits the lines of one diagnostic and remembers the first failure.
 type inspector struct {
-	emit  Emit
-	rt    *Runtime
-	stall func(label string, slot int)
-	first string
+	emit     Emit
+	rt       *Runtime
+	stall    func(label string, slot int)
+	expected *GUID
+	first    string
 
 	mu    sync.Mutex
 	timer *time.Timer
@@ -365,8 +370,13 @@ func (in *inspector) isAsyncInfo(operation uintptr) bool {
 func (in *inspector) probeCompletion(operation uintptr) {
 	state := newAsyncState()
 	handle := in.rt.callbacks.newCompleted(in.rt, state, in.rt.Generation())
+	in.rt.ResetCallbackQueries()
 	put := in.callStep("probe:put_Completed", operation, slotAsyncPutCompleted, unsafe.Pointer(&handle.ptr))
 	in.add("probe put_Completed handler=%s hr=0x%08x", address(handle.ptr), uint32(put))
+	in.printQueries("probe")
+	if in.expected != nil {
+		in.add("probe delegate matches the computed iid=%v", in.askedIID(*in.expected))
+	}
 	var current uintptr
 	get := in.callStep("probe:get_Completed", operation, slotAsyncGetCompleted, unsafe.Pointer(&current))
 	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(get), address(current))
@@ -376,6 +386,27 @@ func (in *inspector) probeCompletion(operation uintptr) {
 	in.add("probe handler delivered before removal=%v", state.current() != AsyncStarted)
 	in.rt.callbacks.drop(handle)
 	in.fail("put_Completed", put)
+}
+
+// printQueries emits the QueryInterface answers that the last step produced.
+func (in *inspector) printQueries(label string) {
+	for _, answer := range in.rt.CallbackQueries() {
+		result := "no"
+		if answer.OK {
+			result = "ok"
+		}
+		in.add("%s callback QI %s -> %s", label, answer.IID.String(), result)
+	}
+}
+
+// askedIID reports whether one identifier was requested and answered.
+func (in *inspector) askedIID(want GUID) bool {
+	for _, answer := range in.rt.CallbackQueries() {
+		if answer.IID == want && answer.OK {
+			return true
+		}
+	}
+	return false
 }
 
 // inspectAsync reports the state of an operation for up to 30 seconds, with a

@@ -11,6 +11,18 @@ import (
 )
 
 // Interface identifiers of a callback object.
+// System interfaces that a delegate object must not answer.
+var (
+	iidIMarshal          = GUID{0x00000003, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+	iidINoMarshal        = GUID{0xECC8691B, 0xC1DB, 0x4DC0, [8]byte{0x85, 0x5E, 0x65, 0xF6, 0xC5, 0x51, 0xAF, 0x49}}
+	iidIAgileReference   = GUID{0xC03F6A43, 0x65A4, 0x9818, [8]byte{0x98, 0x7E, 0xE0, 0xB8, 0x10, 0xD2, 0xA6, 0xF2}}
+	iidICallFactory      = GUID{0x1C733A30, 0x2A1C, 0x11CE, [8]byte{0xAD, 0xE5, 0x00, 0xAA, 0x00, 0x44, 0x77, 0x3D}}
+	iidISupportErrorInfo = GUID{0xDF0B3D60, 0x548F, 0x101B, [8]byte{0x8E, 0x65, 0x08, 0x00, 0x2B, 0x2B, 0xD1, 0x19}}
+	iidIProvideClassInfo = GUID{0xB196B283, 0xBAB4, 0x101A, [8]byte{0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}}
+	iidIContextCallback  = GUID{0x000001DA, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+)
+
+// Interface identifiers of a callback object.
 var (
 	// iidIUnknown is IUnknown.
 	iidIUnknown = GUID{0x00000000, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
@@ -46,6 +58,12 @@ type callbackObject struct {
 	sink  Sink
 	refs  atomic.Int32
 	live  atomic.Bool
+	// learn reports that the object answers the delegate identifier that the
+	// first QueryInterface asks for. A parameterized delegate identifier
+	// cannot be derived from an erased type, so the request is authoritative.
+	learn bool
+	// learned holds the identifier that the object answered that way.
+	learned atomic.Pointer[GUID]
 }
 
 // callbackVtable is the vtable of every callback object of the package. The
@@ -85,12 +103,13 @@ func (c *callbackRegistry) add(object *callbackObject) callbackHandle {
 // newEvent returns a callback object that forwards to sub.
 func (c *callbackRegistry) newEvent(rt *Runtime, iid GUID, sub *eventSubscription, sink Sink, generation uint64) callbackHandle {
 	return c.add(&callbackObject{
-		kind: kindEvent,
-		iid:  iid,
-		gen:  generation,
-		rt:   rt,
-		sub:  sub,
-		sink: sink,
+		kind:  kindEvent,
+		iid:   iid,
+		gen:   generation,
+		rt:    rt,
+		sub:   sub,
+		sink:  sink,
+		learn: iid.IsZero(),
 	})
 }
 
@@ -102,6 +121,7 @@ func (c *callbackRegistry) newCompleted(rt *Runtime, state *asyncState, generati
 		gen:   generation,
 		rt:    rt,
 		state: state,
+		learn: true,
 	})
 }
 
@@ -140,13 +160,47 @@ func callbackQueryInterface(this, riid, out uintptr) uintptr {
 	}
 	object := (*callbackObject)(pointerOf(this))
 	iid := *(*GUID)(pointerOf(riid))
-	switch iid {
-	case iidIUnknown, iidIInspectable, iidIAgileObject, object.iid:
-		callbackAddRef(this)
-		*(*uintptr)(pointerOf(out)) = this
-		return uintptr(HResultOK)
+	answer := object.answers(iid)
+	if object.rt != nil {
+		object.rt.logQuery(iid, answer)
 	}
-	return uintptr(HResultNoInterface)
+	if !answer {
+		return uintptr(HResultNoInterface)
+	}
+	callbackAddRef(this)
+	*(*uintptr)(pointerOf(out)) = this
+	return uintptr(HResultOK)
+}
+
+// answers reports whether the object implements one interface. A delegate
+// identifier is a parameterized identifier that the caller cannot name ahead of
+// time, so the first request for an unknown interface is taken as the delegate,
+// unless it names a system interface that must never be faked.
+func (o *callbackObject) answers(iid GUID) bool {
+	switch iid {
+	case iidIUnknown, iidIInspectable, iidIAgileObject, o.iid:
+		return true
+	}
+	if learned := o.learned.Load(); learned != nil && *learned == iid {
+		return true
+	}
+	if !o.learn || reservedInterface(iid) {
+		return false
+	}
+	o.learned.Store(&iid)
+	return true
+}
+
+// reservedInterface reports an interface that a callback object must never
+// answer without implementing it, because Windows would call its methods
+// through the delegate vtable.
+func reservedInterface(iid GUID) bool {
+	switch iid {
+	case iidIMarshal, iidINoMarshal, iidIAgileReference, iidICallFactory,
+		iidISupportErrorInfo, iidIProvideClassInfo, iidIContextCallback:
+		return true
+	}
+	return false
 }
 
 // callbackAddRef adds one reference to a callback object.

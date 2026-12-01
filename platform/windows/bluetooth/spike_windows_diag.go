@@ -4,6 +4,7 @@ package bluetooth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -76,6 +77,31 @@ func RunDiag(parent context.Context, logf func(string, ...any)) error {
 	rt.SetTrace(func(line string) { emit("trace " + line) })
 	defer rt.SetTrace(nil)
 
+	completionIID, completionErr := winrt.ParameterizedIID([]string{
+		"Windows.Foundation.IAsyncOperationCompletedHandler`1",
+		"Windows.Devices.Bluetooth.BluetoothAdapter",
+	})
+	if completionErr != nil {
+		emit("expected completion delegate iid: " + completionErr.Error())
+	} else {
+		emit("expected completion delegate iid " + completionIID.String())
+	}
+
+	eventIID, eventIIDErr := winrt.ParameterizedIID([]string{
+		"Windows.Foundation.TypedEventHandler`2",
+		"Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher",
+		"Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementReceivedEventArgs",
+	})
+	if eventIIDErr != nil {
+		emit("expected event delegate iid: " + eventIIDErr.Error())
+	} else {
+		emit("expected event delegate iid " + eventIID.String())
+	}
+
+	var expected *winrt.GUID
+	if completionErr == nil {
+		expected = &completionIID
+	}
 	inspectVerdict := rt.Inspect(winrt.InspectRequest{
 		Class:   "Windows.Devices.Bluetooth.BluetoothAdapter",
 		Statics: iidBluetoothAdapterStatics,
@@ -92,8 +118,9 @@ func RunDiag(parent context.Context, logf func(string, ...any)) error {
 			{Name: "IBluetoothAdapter", IID: iidBluetoothAdapter},
 			{Name: "IBluetoothAdapter3", IID: iidBluetoothAdapter3},
 		},
-		Control:         &winrt.InspectMethod{Name: "GetDeviceSelector", Slot: slotAdapterStaticsSelector, Text: true},
-		ProbeCompletion: true,
+		Control:          &winrt.InspectMethod{Name: "GetDeviceSelector", Slot: slotAdapterStaticsSelector, Text: true},
+		ProbeCompletion:  true,
+		ExpectedDelegate: expected,
 		Stall: func(label string, slot int) {
 			emit(fmt.Sprintf("STALL at %s slot=%d after %s", label, slot, winrt.StallLimit))
 			emit("verdict first failure: stall at " + label)
@@ -116,6 +143,11 @@ func RunDiag(parent context.Context, logf func(string, ...any)) error {
 			flags.RadioKind, flags.RadioState))
 	}
 
+	eventErr := runEventProbe(ctx, rt, emit)
+	if eventErr != nil {
+		emit("event probe failed: " + eventErr.Error())
+	}
+
 	radioErr := runRadioDiag(ctx, rt, emit)
 	if radioErr != nil {
 		emit("radios failed: " + radioErr.Error())
@@ -127,10 +159,55 @@ func RunDiag(parent context.Context, logf func(string, ...any)) error {
 	case first == "none" && radioErr != nil:
 		first = "radios: " + radioErr.Error()
 	}
-	if first != "none" {
+	if eventErr != nil && first == "none" {
+		first = "event probe: " + eventErr.Error()
+	}
+	if first != "none" || rolesErr != nil || radioErr != nil {
 		return ErrSpike("the adapter activation failed; see the verdict line")
 	}
 	return nil
+}
+
+// runEventProbe registers and removes an event handler, which shows whether an
+// event source asks for the delegate identifier of a TypedEventHandler.
+func runEventProbe(_ context.Context, rt *winrt.Runtime, emit func(string)) error {
+	watcher, err := instance(rt, "Windows.Devices.Bluetooth.Advertisement.BluetoothLEAdvertisementWatcher", iidAdvertisementWatcher)
+	if err != nil {
+		return err
+	}
+	defer closeObject(watcher)
+
+	rt.ResetCallbackQueries()
+	handle, err := watcher.Subscribe(
+		winrt.Event{Add: slotWatcherReceived, Remove: slotWatcherRemoveReceied},
+		func(_, _ winrt.Object) {})
+	code := hresultOf(err)
+	emit(fmt.Sprintf("event probe add_Received hr=0x%08x", uint32(code)))
+	for _, answer := range rt.CallbackQueries() {
+		result := "no"
+		if answer.OK {
+			result = "ok"
+		}
+		emit(fmt.Sprintf("event probe callback QI %s -> %s", answer.IID.String(), result))
+	}
+	if err != nil {
+		return err
+	}
+	releaseErr := handle.Release()
+	emit(fmt.Sprintf("event probe remove_Received hr=0x%08x", uint32(hresultOf(releaseErr))))
+	return releaseErr
+}
+
+// hresultOf returns the result code that an error carried.
+func hresultOf(err error) winrt.HResult {
+	if err == nil {
+		return 0
+	}
+	var code winrt.HResult
+	if errors.As(err, &code) {
+		return code
+	}
+	return 0
 }
 
 // runRadioDiag reports the radios of the host. The radio name is never read;

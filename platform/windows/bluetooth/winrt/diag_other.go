@@ -43,6 +43,8 @@ type InspectRequest struct {
 	Control *InspectMethod
 	// ProbeCompletion tests the completion handler path.
 	ProbeCompletion bool
+	// ExpectedDelegate is the identifier that the caller computed.
+	ExpectedDelegate *GUID
 	// Stall is called when one ABI step does not return within the limit.
 	Stall func(label string, slot int)
 }
