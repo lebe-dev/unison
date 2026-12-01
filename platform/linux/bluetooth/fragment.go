@@ -118,7 +118,9 @@ func (l *fragmentLink) push(value []byte, log *slog.Logger) {
 	default:
 		l.dropped.Add(1)
 		if log != nil {
-			log.Debug("bluetooth fragment dropped", "reason", corebt.CloseQueueFull.String())
+			log.Debug("bluetooth fragment dropped",
+				"reason", corebt.CloseQueueFull.String(),
+				"dropped_total", l.dropped.Load())
 		}
 	}
 }
