@@ -136,8 +136,7 @@ func TestDiscoveryReleasesRejectedProbe(t *testing.T) {
 	}
 
 	pollCentral(t, func() bool {
-		reads, _ := bus.readStats()
-		return reads >= 2
+		return bus.callCount(bluezDevice+".Disconnect") >= 2
 	})
 	for _, device := range []*centralDevice{rejected, good} {
 		if device.isConnected() {
