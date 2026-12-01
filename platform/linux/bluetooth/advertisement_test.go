@@ -44,14 +44,8 @@ func TestAdvertisementRegistration(t *testing.T) {
 	if !ok {
 		t.Fatal("advertisement object is not exported")
 	}
-	if advertisement.isReleased() {
-		t.Fatal("advertisement is released before BlueZ asked")
-	}
 	if err := advertisement.Release(); err != nil {
 		t.Fatalf("release advertisement: %v", err)
-	}
-	if !advertisement.isReleased() {
-		t.Fatal("advertisement did not record the release")
 	}
 
 	calls := bus.managerCalls(ifaceAdvertisingManager + ".RegisterAdvertisement")

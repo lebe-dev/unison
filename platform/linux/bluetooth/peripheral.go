@@ -167,17 +167,16 @@ func (p *Peripheral) Start(ctx context.Context) error {
 	}
 
 	if err := p.server.export(); err != nil {
-		p.server.unexport()
+		p.unexportAll()
 		return peripheralDBusError(err)
 	}
 	if err := p.registerApplication(ctx); err != nil {
-		p.server.unexport()
+		p.unexportAll()
 		return err
 	}
 	if p.advertise {
 		if err := p.registerAdvertisement(ctx); err != nil {
-			p.unregisterApplication()
-			p.server.unexport()
+			p.unexportAll()
 			return err
 		}
 	}
@@ -186,9 +185,7 @@ func (p *Peripheral) Start(ctx context.Context) error {
 	for _, rule := range peripheralMatchRules {
 		if err := queue.addMatch(rule); err != nil {
 			queue.close()
-			p.unregisterAdvertisement()
-			p.unregisterApplication()
-			p.server.unexport()
+			p.unexportAll()
 			return peripheralDBusError(err)
 		}
 	}
@@ -197,9 +194,7 @@ func (p *Peripheral) Start(ctx context.Context) error {
 	if p.closed {
 		p.mu.Unlock()
 		queue.close()
-		p.unregisterAdvertisement()
-		p.unregisterApplication()
-		p.server.unexport()
+		p.unexportAll()
 		return errClosed
 	}
 	p.ctx, p.cancel = context.WithCancel(ctx)
@@ -250,9 +245,7 @@ func (p *Peripheral) Close() error {
 		for _, link := range links {
 			link.close()
 		}
-		p.unregisterAdvertisement()
-		p.unregisterApplication()
-		p.server.unexport()
+		p.unexportAll()
 	})
 	return nil
 }
@@ -391,6 +384,14 @@ func (p *Peripheral) forgetLink(link *PeripheralLink) {
 			return
 		}
 	}
+}
+
+// unexportAll removes the application, the advertisement and the exported
+// objects. A registration that never happened is skipped.
+func (p *Peripheral) unexportAll() {
+	p.unregisterAdvertisement()
+	p.unregisterApplication()
+	p.server.unexport()
 }
 
 // registerApplication registers the exported tree with GattManager1.

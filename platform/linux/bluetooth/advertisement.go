@@ -2,7 +2,6 @@ package bluetooth
 
 import (
 	"context"
-	"sync"
 
 	"github.com/godbus/dbus/v5"
 
@@ -14,10 +13,7 @@ const peripheralAdvertisementType = "peripheral"
 
 // peripheralAdvertisement is the exported LEAdvertisement1 object. It carries
 // the service UUID and the peripheral type only.
-type peripheralAdvertisement struct {
-	mu       sync.Mutex
-	released bool
-}
+type peripheralAdvertisement struct{}
 
 // properties returns the advertised properties.
 func (a *peripheralAdvertisement) properties() map[string]dbus.Variant {
@@ -28,19 +24,7 @@ func (a *peripheralAdvertisement) properties() map[string]dbus.Variant {
 }
 
 // Release is called by BlueZ when the advertisement is removed.
-func (a *peripheralAdvertisement) Release() *dbus.Error {
-	a.mu.Lock()
-	a.released = true
-	a.mu.Unlock()
-	return nil
-}
-
-// isReleased reports whether BlueZ released the advertisement.
-func (a *peripheralAdvertisement) isReleased() bool {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.released
-}
+func (*peripheralAdvertisement) Release() *dbus.Error { return nil }
 
 // registerAdvertisement exports and registers the LE advertisement.
 func (p *Peripheral) registerAdvertisement(ctx context.Context) error {
