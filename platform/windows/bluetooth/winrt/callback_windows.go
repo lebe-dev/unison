@@ -188,6 +188,9 @@ func callbackInvoke(this, first, second uintptr) (code uintptr) {
 	}
 	object := (*callbackObject)(pointerOf(this))
 	if !object.live.Load() || object.rt == nil || object.rt.Generation() != object.gen {
+		if object.rt != nil {
+			object.rt.noteDrop("delivery after close")
+		}
 		return uintptr(HResultOK)
 	}
 	switch object.kind {
@@ -196,9 +199,15 @@ func callbackInvoke(this, first, second uintptr) (code uintptr) {
 			object.state.complete(AsyncStatus(uint32(second)))
 		}
 	case kindEvent:
-		if object.sub != nil && object.sub.matches(object.gen) && object.sink != nil {
-			object.sink(Object{borrowed: first}, Object{borrowed: second})
+		if object.sub == nil || !object.sub.matches(object.gen) || object.sink == nil {
+			object.rt.noteDrop("delivery of a removed registration")
+			return uintptr(HResultOK)
 		}
+		// The sink runs on the COM thread and copies what it needs into its
+		// own bounded queue with a non-blocking send. It must not call the
+		// runtime, because the apartment thread may be waiting for this
+		// delivery to return.
+		object.sink(Object{borrowed: first}, Object{borrowed: second})
 	}
 	return uintptr(HResultOK)
 }

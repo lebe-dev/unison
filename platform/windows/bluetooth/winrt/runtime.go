@@ -36,6 +36,9 @@ type Runtime struct {
 	callbacks callbackRegistry
 
 	trace atomic.Pointer[func(string)]
+
+	dropped    atomic.Int64
+	dropReason atomic.Pointer[string]
 }
 
 // request is one function that runs on the apartment thread.
@@ -163,6 +166,24 @@ func (r *Runtime) tracef(format string, args ...any) {
 		return
 	}
 	(*receiver)(fmt.Sprintf(format, args...))
+}
+
+// noteDrop records one delivery that the runtime did not hand to anyone. It
+// runs on the COM thread that delivered the event, so it only bumps a counter
+// and stores a reason.
+func (r *Runtime) noteDrop(reason string) {
+	r.dropped.Add(1)
+	r.dropReason.Store(&reason)
+}
+
+// CallbackStats returns the number of deliveries the runtime dropped and the
+// reason of the last one. A dropped delivery never blocks a callback.
+func (r *Runtime) CallbackStats() (int64, string) {
+	reason := r.dropReason.Load()
+	if reason == nil {
+		return r.dropped.Load(), ""
+	}
+	return r.dropped.Load(), *reason
 }
 
 // Closed reports whether Close has been called.

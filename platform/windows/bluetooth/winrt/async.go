@@ -3,6 +3,7 @@ package winrt
 import (
 	"context"
 	"sync"
+	"sync/atomic"
 )
 
 // AsyncStatus is the state that IAsyncInfo reports for one operation.
@@ -43,53 +44,46 @@ type Operation interface {
 }
 
 // asyncState is the completion state of one operation. A completion handler
-// runs on a COM thread, so it only records the state here.
+// runs on a COM thread, on the stack of the caller that registered it, so
+// complete stores one value and closes one channel: it takes no lock that a
+// waiter holds and it never marshals a call onto the apartment thread.
 type asyncState struct {
-	mu       sync.Mutex
-	status   AsyncStatus
-	finished bool
-	closed   bool
-	done     chan struct{}
+	status atomic.Int32
+	done   chan struct{}
+	once   sync.Once
+	closed atomic.Bool
 }
 
 // newAsyncState returns the state of a started operation.
 func newAsyncState() *asyncState {
-	return &asyncState{status: AsyncStarted, done: make(chan struct{})}
+	return &asyncState{done: make(chan struct{})}
 }
 
 // complete records the state of the first completion. A later completion and
 // a completion after close are ignored, which is how a late callback after
 // Close is dropped.
 func (s *asyncState) complete(status AsyncStatus) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.finished || s.closed {
+	if s.closed.Load() {
 		return false
 	}
-	s.finished = true
-	s.status = status
-	close(s.done)
-	return true
+	delivered := false
+	s.once.Do(func() {
+		s.status.Store(int32(status))
+		close(s.done)
+		delivered = true
+	})
+	return delivered
 }
 
 // close drops later completions and ends a pending wait.
 func (s *asyncState) close() {
-	s.mu.Lock()
-	if !s.closed {
-		s.closed = true
-		if !s.finished {
-			s.finished = true
-			close(s.done)
-		}
-	}
-	s.mu.Unlock()
+	s.closed.Store(true)
+	s.once.Do(func() { close(s.done) })
 }
 
 // current returns the recorded state.
 func (s *asyncState) current() AsyncStatus {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.status
+	return AsyncStatus(uint32(s.status.Load()))
 }
 
 // wait blocks until the operation completes, the deadline of ctx expires or

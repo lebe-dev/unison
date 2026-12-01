@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 	"unsafe"
 )
@@ -58,44 +59,18 @@ type InspectRequest struct {
 	// ProbeCompletion registers and removes a completion handler on the result
 	// of Method, which tests the delegate path on its own.
 	ProbeCompletion bool
+	// Stall is called when one ABI step does not return within the stall
+	// limit. It receives the step label and the slot. The caller writes the
+	// evidence and ends the process, because the call cannot be interrupted.
+	Stall func(label string, slot int)
 }
 
-// ProbeCompletionResult holds the raw results of one completion probe.
-type ProbeCompletionResult struct {
-	// Put is the result of putting a handler.
-	Put HResult
-	// Get is the result of reading the handler property.
-	Get HResult
-	// GetHandler is the handler pointer that the property reported.
-	GetHandler uintptr
-	// Remove is the result of putting a null handler.
-	Remove HResult
-	// Delivered reports that the handler ran before it was removed.
-	Delivered bool
-}
+// StallLimit is how long one ABI step may take before the diagnostic reports a
+// stall. A BLE call that needs longer than this is broken, not slow.
+const StallLimit = 10 * time.Second
 
-// ProbeCompletion puts a completion handler on an operation, reads it back and
-// removes it, reporting the raw result of each call. The handler only records
-// the delivery, so the probe never waits for the operation.
-func (r *Runtime) ProbeCompletion(operation uintptr) ProbeCompletionResult {
-	var result ProbeCompletionResult
-	_ = r.Do(func() error {
-		state := newAsyncState()
-		handle := r.callbacks.newCompleted(r, state, r.Generation())
-		result.Put = putCompletedCode(operation, handle)
-		var current uintptr
-		result.Get = interfaceCall(operation, slotAsyncGetCompleted, []uintptr{uintptr(unsafe.Pointer(&current))})
-		result.GetHandler = current
-		result.Remove = putCompletedCode(operation, callbackHandle{})
-		result.Delivered = state.current() != AsyncStarted
-		r.callbacks.drop(handle)
-		return nil
-	})
-	return result
-}
-
-// iidIAsyncInfo is IAsyncInfo. The diagnostic queries it before it calls the
-// slots of an operation, because the query is the only safe way to know that
+// iidIAsyncInfo is IAsyncInfo. The diagnostic queries it before it reads a
+// slot of an operation, because the query is the only safe way to know that
 // the pointer is an asynchronous operation.
 var iidIAsyncInfo = GUID{0x00000036, 0x0000, 0x0000, [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
 
@@ -112,7 +87,7 @@ func (r *Runtime) Apartment() (string, HResult) {
 // that is not readable, or a slot entry that is zero or -1 stops that branch
 // with a SKIP line instead of jumping into unknown code.
 func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
-	in := &inspector{emit: emit, rt: r}
+	in := &inspector{emit: emit, rt: r, stall: req.Stall}
 	if in.emit == nil {
 		in.emit = func(string) {}
 	}
@@ -190,12 +165,53 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 type inspector struct {
 	emit  Emit
 	rt    *Runtime
+	stall func(label string, slot int)
 	first string
+
+	mu    sync.Mutex
+	timer *time.Timer
 }
 
 // add emits one line.
 func (in *inspector) add(format string, args ...any) {
 	in.emit(fmt.Sprintf(format, args...))
+}
+
+// arm starts the stall watchdog of one ABI step.
+func (in *inspector) arm(label string, slot uint16) {
+	if in.stall == nil {
+		return
+	}
+	in.mu.Lock()
+	if in.timer != nil {
+		in.timer.Stop()
+	}
+	in.timer = time.AfterFunc(StallLimit, func() { in.stall(label, int(slot)) })
+	in.mu.Unlock()
+}
+
+// disarm stops the stall watchdog after the step returned.
+func (in *inspector) disarm() {
+	in.mu.Lock()
+	if in.timer != nil {
+		in.timer.Stop()
+		in.timer = nil
+	}
+	in.mu.Unlock()
+}
+
+// callStep invokes one method with no in-arguments and one out-pointer under
+// the stall watchdog.
+func (in *inspector) callStep(label string, ptr uintptr, slot uint16, out unsafe.Pointer) HResult {
+	in.arm(label, slot)
+	args := make([]uintptr, 0, 1)
+	if out != nil {
+		args = append(args, uintptr(out))
+	}
+	code := interfaceCall(ptr, slot, args)
+	in.disarm()
+	runtime.KeepAlive(out)
+	return code
 }
 
 // fail remembers the first failing step and reports whether the code failed.
@@ -243,13 +259,7 @@ func (in *inspector) call(label string, ptr uintptr, slot uint16, out unsafe.Poi
 	if !in.callable(label, ptr, slot) {
 		return HResultFail, false
 	}
-	args := make([]uintptr, 0, 1)
-	if out != nil {
-		args = append(args, uintptr(out))
-	}
-	code := interfaceCall(ptr, slot, args)
-	runtime.KeepAlive(out)
-	return code, true
+	return in.callStep(label, ptr, slot, out), true
 }
 
 // release drops one reference after checking that the slot can be called.
@@ -260,7 +270,7 @@ func (in *inspector) release(label string, ptr uintptr) {
 	if !in.callable(label, ptr, slotRelease) {
 		return
 	}
-	_ = interfaceCall(ptr, slotRelease, nil)
+	_ = in.callStep("release:"+label, ptr, slotRelease, nil)
 }
 
 // queryAll queries every interface of the list and releases each one.
@@ -271,10 +281,12 @@ func (in *inspector) queryAll(label string, target uintptr, probes []InspectProb
 		}
 		var result uintptr
 		iid := probe.IID
+		in.arm(label+" QueryInterface "+probe.Name, slotQueryInterface)
 		code := interfaceCall(target, slotQueryInterface, []uintptr{
 			uintptr(unsafe.Pointer(&iid)),
 			uintptr(unsafe.Pointer(&result)),
 		})
+		in.disarm()
 		runtime.KeepAlive(&iid)
 		in.add("%s QueryInterface %s iid=%s hr=0x%08x ptr=%s",
 			label, probe.Name, probe.IID.String(), uint32(code), address(result))
@@ -328,10 +340,12 @@ func (in *inspector) isAsyncInfo(operation uintptr) bool {
 	}
 	var result uintptr
 	iid := iidIAsyncInfo
+	in.arm("operation QueryInterface IAsyncInfo", slotQueryInterface)
 	code := interfaceCall(operation, slotQueryInterface, []uintptr{
 		uintptr(unsafe.Pointer(&iid)),
 		uintptr(unsafe.Pointer(&result)),
 	})
+	in.disarm()
 	runtime.KeepAlive(&iid)
 	in.add("operation QueryInterface IAsyncInfo iid=%s hr=0x%08x ptr=%s",
 		iid.String(), uint32(code), address(result))
@@ -345,13 +359,23 @@ func (in *inspector) isAsyncInfo(operation uintptr) bool {
 
 // probeCompletion registers and removes a completion handler on the operation,
 // which tests the delegate path separately from the status path.
+// It runs on the apartment thread, inside the same runtime call as the rest of
+// the inspection: a nested Runtime.Do here would wait for a loop that this
+// goroutine is running, which is a deadlock.
 func (in *inspector) probeCompletion(operation uintptr) {
-	result := in.rt.ProbeCompletion(operation)
-	in.add("probe put_Completed handler hr=0x%08x", uint32(result.Put))
-	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(result.Get), address(result.GetHandler))
-	in.add("probe put_Completed null hr=0x%08x", uint32(result.Remove))
-	in.add("probe handler delivered before removal=%v", result.Delivered)
-	in.fail("put_Completed", result.Put)
+	state := newAsyncState()
+	handle := in.rt.callbacks.newCompleted(in.rt, state, in.rt.Generation())
+	put := in.callStep("probe:put_Completed", operation, slotAsyncPutCompleted, unsafe.Pointer(&handle.ptr))
+	in.add("probe put_Completed handler=%s hr=0x%08x", address(handle.ptr), uint32(put))
+	var current uintptr
+	get := in.callStep("probe:get_Completed", operation, slotAsyncGetCompleted, unsafe.Pointer(&current))
+	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(get), address(current))
+	null := callbackHandle{}
+	remove := in.callStep("probe:put_Completed null", operation, slotAsyncPutCompleted, unsafe.Pointer(&null.ptr))
+	in.add("probe put_Completed null hr=0x%08x", uint32(remove))
+	in.add("probe handler delivered before removal=%v", state.current() != AsyncStarted)
+	in.rt.callbacks.drop(handle)
+	in.fail("put_Completed", put)
 }
 
 // inspectAsync reports the state of an operation for up to 30 seconds, with a

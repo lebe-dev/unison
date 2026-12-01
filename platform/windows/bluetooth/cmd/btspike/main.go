@@ -76,6 +76,7 @@ exit codes:
   2  bad usage
   3  BTSPIKE_HARDWARE is not 1
   4  the result file could not be written
+  5  a diagnostic ABI step stalled; the output names the step
 
 Run one item at a time and never two Bluetooth runs on the same radio.`
 

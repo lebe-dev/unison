@@ -21,8 +21,14 @@ var (
 	iidIActivationFactory = mustGUID("00000035-0000-0000-c000-000000000046")
 )
 
-// diagBudget bounds the whole diagnostic, including the waits on operations.
-const diagBudget = 3 * time.Minute
+// Limits of the diagnostic.
+const (
+	// diagBudget bounds the whole diagnostic, including the waits on operations.
+	diagBudget = 3 * time.Minute
+	// exitStall is the process exit code of a stalled ABI step. The call
+	// cannot be interrupted, so the diagnostic writes the evidence and ends.
+	exitStall = 5
+)
 
 // RunDiag prints the ABI steps of the adapter activation, the production role
 // flag path with a trace of every asynchronous call, and the radios of the
@@ -88,6 +94,11 @@ func RunDiag(parent context.Context, logf func(string, ...any)) error {
 		},
 		Control:         &winrt.InspectMethod{Name: "GetDeviceSelector", Slot: slotAdapterStaticsSelector, Text: true},
 		ProbeCompletion: true,
+		Stall: func(label string, slot int) {
+			emit(fmt.Sprintf("STALL at %s slot=%d after %s", label, slot, winrt.StallLimit))
+			emit("verdict first failure: stall at " + label)
+			os.Exit(exitStall)
+		},
 	}, emit)
 	if inspectVerdict != "none" {
 		first = inspectVerdict

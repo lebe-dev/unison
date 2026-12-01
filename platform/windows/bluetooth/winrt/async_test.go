@@ -147,3 +147,44 @@ func TestOperationWithoutRuntime(t *testing.T) {
 		t.Fatalf("%d operations tracked after Release, want 0", tracked)
 	}
 }
+
+// TestAsyncStateCompleteNeverBlocks covers the contract of a completion handler:
+// complete runs on the COM thread that delivered it and must return at once,
+// even while another goroutine waits and even when the waiter is not scheduled.
+func TestAsyncStateCompleteNeverBlocks(t *testing.T) {
+	state := newAsyncState()
+	waiting := make(chan struct{})
+	go func() {
+		close(waiting)
+		_, _ = state.wait(context.Background(), make(chan struct{}))
+	}()
+	<-waiting
+
+	returned := make(chan bool, 1)
+	go func() { returned <- state.complete(AsyncCompleted) }()
+	select {
+	case delivered := <-returned:
+		if !delivered {
+			t.Fatal("the first completion was ignored")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("complete blocked while a waiter was waiting")
+	}
+}
+
+// TestAsyncStateCompleteAfterClose covers a late delivery after Close: it must
+// report that nothing was delivered instead of blocking or panicking.
+func TestAsyncStateCompleteAfterClose(t *testing.T) {
+	state := newAsyncState()
+	state.close()
+	if state.complete(AsyncCompleted) {
+		t.Fatal("a completion after close was delivered")
+	}
+	status, err := state.wait(context.Background(), make(chan struct{}))
+	if !errors.Is(err, context.Canceled) && err != nil {
+		t.Fatalf("wait: %v", err)
+	}
+	if status != AsyncStarted {
+		t.Fatalf("status = %v, want started", status)
+	}
+}
