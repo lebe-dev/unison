@@ -96,9 +96,38 @@ func (p *Peer) Disconnect(ctx context.Context) error {
 	return err
 }
 
+// peerConnection is a connected device with its resolved Unison service and
+// validated metadata record.
+type peerConnection struct {
+	chars    characteristics
+	metadata corebt.Metadata
+	raw      []byte
+}
+
+// readPeer waits for the services of a connected device, resolves the Unison
+// service and reads the metadata record. connected reports whether the device
+// was connected before the connect call.
+func readPeer(ctx context.Context, bus Bus, path dbus.ObjectPath, connected bool) (peerConnection, error) {
+	if err := waitReady(ctx, bus, path, connected); err != nil {
+		return peerConnection{}, err
+	}
+	chars, err := resolveCharacteristics(ctx, bus, path)
+	if err != nil {
+		return peerConnection{}, err
+	}
+	raw, err := readCharacteristic(ctx, bus, chars.metadata)
+	if err != nil {
+		return peerConnection{}, err
+	}
+	metadata, err := corebt.DecodeMetadata(raw)
+	if err != nil {
+		return peerConnection{}, platformbluetooth.ErrCandidate
+	}
+	return peerConnection{chars: chars, metadata: metadata, raw: raw}, nil
+}
+
 // probeDevice connects to a discovered device, reads its metadata and releases
-// the probe connection again. The metadata record is validated before it is
-// returned.
+// the connection again when the probe opened it.
 func (c *Central) probeDevice(ctx context.Context, bus Bus, path dbus.ObjectPath) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeLifetime)
 	defer cancel()
@@ -107,27 +136,16 @@ func (c *Central) probeDevice(ctx context.Context, bus Bus, path dbus.ObjectPath
 	if err != nil {
 		return nil, err
 	}
-	if err := waitReady(ctx, bus, path, connected); err != nil {
-		return nil, err
-	}
-	chars, err := resolveCharacteristics(ctx, bus, path)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := readCharacteristic(ctx, bus, chars.metadata)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := corebt.DecodeMetadata(raw); err != nil {
-		return nil, err
-	}
-
-	release, cancelRelease := context.WithTimeout(context.WithoutCancel(ctx), callTimeout)
 	if !connected {
-		_ = callDevice(release, bus, path, bluezDevice+".Disconnect")
+		// The device was idle before the probe, so every exit path releases
+		// the connection the probe opened.
+		defer disconnectDevice(bus, path)
 	}
-	cancelRelease()
-	return raw, nil
+	peer, err := readPeer(ctx, bus, path, connected)
+	if err != nil {
+		return nil, err
+	}
+	return peer.raw, nil
 }
 
 // connectDevice connects a device when it is not connected already. It reports
@@ -272,6 +290,15 @@ func deviceProperty(ctx context.Context, bus Bus, path dbus.ObjectPath, name str
 // callDevice calls one method of a device object.
 func callDevice(ctx context.Context, bus Bus, path dbus.ObjectPath, method string) error {
 	return centralFailure(bus.Object(serviceName, path).CallWithContext(ctx, method, 0).Err)
+}
+
+// disconnectDevice releases the physical connection with a bounded best effort
+// call. BlueZ keeps the connection open otherwise and the device stays busy for
+// the next session.
+func disconnectDevice(bus Bus, path dbus.ObjectPath) {
+	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
+	defer cancel()
+	_ = callDevice(ctx, bus, path, bluezDevice+".Disconnect")
 }
 
 // centralFailure maps a BlueZ failure to the error of the port. It never keeps

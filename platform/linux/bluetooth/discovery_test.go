@@ -111,6 +111,44 @@ func TestDiscoveryRejectsInvalidMetadata(t *testing.T) {
 	}
 }
 
+// TestDiscoveryReleasesRejectedProbe checks that a probe releases the
+// connection it opened when the peer cannot be accepted.
+func TestDiscoveryReleasesRejectedProbe(t *testing.T) {
+	bus := newFakeCentral()
+	bus.addAdapter("hci0", true)
+	valid := centralMetadata(t)
+	invalid := append([]byte(nil), valid...)
+	invalid[0] = corebt.MetadataVersion + 1
+
+	rejected := bus.addDevice(centralDevicePath("31:00:00:00:00:01"), invalid)
+	good := bus.addDevice(centralDevicePath("31:00:00:00:00:02"), valid)
+
+	central := newCentralPair(t, bus)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := central.Scan(ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	candidate := awaitCandidate(t, events)
+	if entry := central.candidateByPath(good.path); entry == nil || entry.token != candidate.ID {
+		t.Fatalf("valid device token = %q", candidate.ID)
+	}
+
+	pollCentral(t, func() bool {
+		reads, _ := bus.readStats()
+		return reads >= 2
+	})
+	for _, device := range []*centralDevice{rejected, good} {
+		if device.isConnected() {
+			t.Fatalf("the probe left %s connected", device.path)
+		}
+	}
+	if count := bus.callCount(bluezDevice + ".Disconnect"); count != 2 {
+		t.Fatalf("Disconnect calls = %d, want 2", count)
+	}
+}
+
 func TestDiscoveryReleasesSession(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)

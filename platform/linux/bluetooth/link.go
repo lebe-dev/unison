@@ -374,7 +374,9 @@ func (l *centralBearer) release() {
 	if l.control {
 		stopNotify(l.bus, l.peer.chars.control)
 	}
-	l.queue.close()
+	if l.queue != nil {
+		l.queue.close()
+	}
 	if l.write != nil {
 		_ = l.write.Close()
 	}
@@ -383,12 +385,9 @@ func (l *centralBearer) release() {
 	}
 }
 
-// disconnect releases the physical connection. BlueZ keeps it open otherwise
-// and the device stays busy for the next session.
+// disconnect releases the physical connection of the link.
 func (l *centralBearer) disconnect() {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
-	defer cancel()
-	_ = l.bus.Object(serviceName, l.peer.path).CallWithContext(ctx, bluezDevice+".Disconnect", 0).Err
+	disconnectDevice(l.bus, l.peer.path)
 }
 
 // acquireCharacteristic takes the optional fast path of a characteristic. A
@@ -399,10 +398,7 @@ func acquireCharacteristic(ctx context.Context, bus Bus, path dbus.ObjectPath, m
 	defer cancel()
 	call := bus.Object(serviceName, path).CallWithContext(callCtx, method, 0, map[string]dbus.Variant{})
 	if call.Err != nil {
-		if err := linkFailure(call.Err); err != nil {
-			return nil, 0, err
-		}
-		return nil, 0, corebt.ErrLinkLost
+		return nil, 0, linkFailure(call.Err)
 	}
 	var fd dbus.UnixFD
 	var mtu uint16
@@ -412,7 +408,11 @@ func acquireCharacteristic(ctx context.Context, bus Bus, path dbus.ObjectPath, m
 	if fd < 3 {
 		return nil, 0, corebt.ErrLinkLost
 	}
-	return acquiredConn(int(fd)), int(mtu), nil
+	conn := acquiredConn(int(fd))
+	if conn == nil {
+		return nil, 0, corebt.ErrLinkLost
+	}
+	return conn, int(mtu), nil
 }
 
 // acquiredConn takes the descriptor BlueZ hands over and returns a connection
