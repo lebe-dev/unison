@@ -121,7 +121,7 @@ func readPeer(ctx context.Context, bus Bus, path dbus.ObjectPath, connected bool
 	}
 	metadata, err := corebt.DecodeMetadata(raw)
 	if err != nil {
-		return peerConnection{}, platformbluetooth.ErrCandidate
+		return peerConnection{}, fmt.Errorf("%w: %w", platformbluetooth.ErrCandidate, err)
 	}
 	return peerConnection{chars: chars, metadata: metadata, raw: raw}, nil
 }
