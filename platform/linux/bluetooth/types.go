@@ -1,9 +1,9 @@
-// Package bluetooth provides the BlueZ system-bus layer of the Bluetooth
-// bearer. It selects one adapter that provides the GATT and advertising
-// managers, tracks its power state and exposes the result as a radio state.
+// Package bluetooth provides the BlueZ bearer of the Bluetooth transport. It
+// selects one adapter that provides the GATT and advertising managers, tracks
+// its power state, advertises a GATT application for incoming links and uses
+// discovery and a GATT client for outgoing ones.
 //
-// The layer only reads the bus. It never powers an adapter, starts discovery,
-// registers a GATT application or advertises a service.
+// The layer never powers an adapter and never asks BlueZ to pair or bond.
 package bluetooth
 
 import "github.com/godbus/dbus/v5"
