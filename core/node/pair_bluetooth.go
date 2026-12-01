@@ -25,6 +25,17 @@ const (
 // knows.
 var errPairingCandidate = errors.New("node: pairing candidate is gone")
 
+// closeBluetoothPairing releases the Bluetooth bearer of the open pairing
+// window. The local network bearer of the window stays.
+func (n *Node) closeBluetoothPairing() {
+	n.mu.Lock()
+	pw := n.pairing
+	n.mu.Unlock()
+	if pw != nil && pw.bluetooth != nil {
+		pw.bluetooth.close()
+	}
+}
+
 // bluetoothPairing hands the pairing channel of Bluetooth links to one pairing
 // window and supplies its Bluetooth candidates. The channels are the pairing
 // channels of physical links that the trusted path uses for the main channel,
@@ -98,6 +109,13 @@ func (b *bluetoothPairing) close() {
 	}
 }
 
+// isClosed reports whether the bearer was released.
+func (b *bluetoothPairing) isClosed() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.closed
+}
+
 // Accept returns the pairing channel of the next incoming link.
 func (b *bluetoothPairing) Accept(ctx context.Context) (pairing.BluetoothConn, error) {
 	for {
@@ -115,6 +133,9 @@ func (b *bluetoothPairing) Accept(ctx context.Context) (pairing.BluetoothConn, e
 
 // Dial opens a link to a scanned candidate and returns its pairing channel.
 func (b *bluetoothPairing) Dial(ctx context.Context, candidate pairing.Candidate) (pairing.BluetoothConn, error) {
+	if b.isClosed() {
+		return pairing.BluetoothConn{}, errPairingCandidate
+	}
 	known, ok := b.candidate(candidate.Addr)
 	if !ok {
 		return pairing.BluetoothConn{}, errPairingCandidate
@@ -133,6 +154,9 @@ func (b *bluetoothPairing) Dial(ctx context.Context, candidate pairing.Candidate
 
 // Scan reports the Bluetooth devices that publish a pairing locator.
 func (b *bluetoothPairing) Scan(ctx context.Context) (<-chan pairing.Candidate, error) {
+	if b.isClosed() {
+		return nil, errPairingCandidate
+	}
 	if b.n.bt == nil {
 		return nil, ports.ErrBluetoothUnsupported
 	}

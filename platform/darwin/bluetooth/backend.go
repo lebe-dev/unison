@@ -351,6 +351,11 @@ func (b *Backend) State() ports.BluetoothState {
 	return b.radio.State()
 }
 
+// Capability reports whether the platform provides a radio without opening it.
+func (b *Backend) Capability() ports.BluetoothState {
+	return b.radio.Capability()
+}
+
 // Stop stops the session and closes every link and scan.
 func (b *Backend) Stop() error {
 	b.startMu.Lock()

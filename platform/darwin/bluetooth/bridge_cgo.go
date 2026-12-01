@@ -33,6 +33,13 @@ func (darwinPlatform) State() ports.BluetoothState {
 	return stateFromBridge(int(central), int(peripheral))
 }
 
+// Capability reports macOS as a platform with a radio without creating the
+// CoreBluetooth managers. Creating them would raise the system permission
+// prompt before the user turns the path on.
+func (darwinPlatform) Capability() ports.BluetoothState {
+	return ports.BluetoothState{Supported: true}
+}
+
 // Open starts a radio session and waits until both managers are ready.
 func (darwinPlatform) Open(ctx context.Context, cfg platformConfig) (platformSession, error) {
 	timeout := boundedDeadline(ctx, openTimeout)

@@ -763,6 +763,21 @@ func (n *Node) BluetoothState() (ports.BluetoothState, bool) {
 	return n.bt.State(), n.bluetoothRunning()
 }
 
+// bluetoothState returns the state of the radio for the given setting. A
+// disabled path reads only the capability of the backend, so a radio that would
+// ask for a system permission stays untouched until the user turns it on.
+func (n *Node) bluetoothState(enabled bool) (ports.BluetoothState, bool) {
+	if n.bt == nil {
+		return ports.BluetoothState{}, false
+	}
+	if !enabled {
+		if capability, ok := n.bt.(ports.BluetoothCapability); ok {
+			return capability.Capability(), false
+		}
+	}
+	return n.bt.State(), n.bluetoothRunning()
+}
+
 // BluetoothStatus is the state of the Bluetooth path reported to the clients.
 type BluetoothStatus struct {
 	// Supported reports whether the platform provides a Bluetooth backend.
@@ -790,7 +805,7 @@ func (n *Node) BluetoothStatus(ctx context.Context) (BluetoothStatus, error) {
 	if err != nil {
 		return BluetoothStatus{}, err
 	}
-	state, _ := n.BluetoothState()
+	state, _ := n.bluetoothState(enabled)
 	return BluetoothStatus{
 		Supported:  state.Supported,
 		Enabled:    enabled,

@@ -224,7 +224,9 @@ such as `64k`, and `unison policy` prints the Bluetooth limit next to the networ
 A pairing window listens on the local network and on Bluetooth at the same time. The window binds the
 UDP listener and asks the node for the pairing channel of every incoming Bluetooth link, so one
 physical link serves both the pairing exchange and a trusted session without sharing a listener. A
-window that cannot bind UDP still opens on Bluetooth alone.
+window that cannot bind UDP still opens on Bluetooth alone. While `bluetooth.enabled` is off the
+window attaches no Bluetooth bearer, so opening a window or scanning a Bluetooth code starts no scan,
+advertisement or connection.
 
 The short code flow is shared by the bearers. The same six digits and four emoji, the same exchange
 and the same limits apply, so a Bluetooth pairing is not weaker than a local network pairing. The
@@ -274,9 +276,9 @@ second radio session in one process is refused as busy.
 The daemon is built with cgo and stays inside the signed app bundle at `Contents/MacOS/unisond`,
 because the Bluetooth permission belongs to the bundle identity. `NSBluetoothAlwaysUsageDescription`
 is required in `Info.plist` of the app and of the development daemon, and the packaging and
-verification scripts check the key, the daemon placement and the signature. The first state poll or
-radio start may raise the system Bluetooth prompt. The desktop app polls `GetStatus`, so macOS can
-ask at app start even before the switch is turned on. A sandboxed build needs the
+verification scripts check the key, the daemon placement and the signature. The system Bluetooth prompt
+appears only after the user turns the switch on: while the path is off the daemon reads a static
+capability and creates no CoreBluetooth manager. A sandboxed build needs the
 `com.apple.security.device.bluetooth` entitlement; the shipped bundle is not sandboxed and needs
 none. A daemon built without cgo reports unsupported.
 

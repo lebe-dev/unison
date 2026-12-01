@@ -1209,7 +1209,7 @@
                 <input
                   type="checkbox"
                   checked={bluetoothEnabled}
-                  disabled={busy || !loaded || !bluetooth.supported}
+                  disabled={busy || !loaded || (!bluetooth.supported && !bluetoothEnabled)}
                   onchange={(event) => void setBluetooth(event.currentTarget.checked)}
                 />
                 <span>

@@ -78,6 +78,9 @@ type candidate struct {
 type platform interface {
 	// State returns the radio state snapshot.
 	State() ports.BluetoothState
+	// Capability reports whether the platform provides a radio without
+	// opening it.
+	Capability() ports.BluetoothState
 	// Open starts a radio session and publishes the service. It is bounded by
 	// ctx.
 	Open(ctx context.Context, cfg platformConfig) (platformSession, error)

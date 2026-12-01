@@ -50,6 +50,7 @@ func (n *Node) OpenPairing(role model.Role) error {
 		return fmt.Errorf("node: role %s cannot be proposed", role)
 	}
 
+	attachBluetooth := n.bluetoothPairingAllowed(n.ctx)
 	n.mu.Lock()
 	if n.pairing != nil {
 		n.mu.Unlock()
@@ -61,7 +62,7 @@ func (n *Node) OpenPairing(role model.Role) error {
 		cancel:     cancel,
 		candidates: make(map[string]PairingCandidate),
 	}
-	if n.bt != nil {
+	if attachBluetooth {
 		pw.bluetooth = newBluetoothPairing(n)
 	}
 	n.pairing = pw
@@ -110,6 +111,21 @@ func (n *Node) OpenPairing(role model.Role) error {
 	n.updateBluetoothMetadata(ctx)
 	n.spawn(func() { n.watchPairing(pw, window) })
 	return nil
+}
+
+// bluetoothPairingAllowed reports whether a pairing window may attach the
+// Bluetooth bearer. A disabled path attaches nothing, so no scan, advertisement
+// or connection starts for pairing.
+func (n *Node) bluetoothPairingAllowed(ctx context.Context) bool {
+	if n.bt == nil {
+		return false
+	}
+	enabled, err := n.BluetoothEnabled(ctx)
+	if err != nil {
+		n.log.Debug("reading the Bluetooth setting for pairing failed", "error", err)
+		return false
+	}
+	return enabled
 }
 
 // ClosePairing closes the pairing window. It is safe to call when no window is
@@ -212,7 +228,7 @@ func (n *Node) ScanPairingQR(uri string) error {
 			ListenPacket: n.listenPairing,
 			Config:       n.cfg.Transport,
 		}
-		if len(code.Locator) > 0 && n.bt != nil {
+		if len(code.Locator) > 0 && n.bluetoothPairingAllowed(n.ctx) {
 			bearer := newBluetoothPairing(n)
 			defer bearer.close()
 			opts.Bluetooth = bearer

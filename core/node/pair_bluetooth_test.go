@@ -102,6 +102,94 @@ func TestPairingOverBluetooth(t *testing.T) {
 	}
 }
 
+// TestPairingWindowSkipsBluetoothWhileDisabled checks that a window opened
+// while the path is off attaches no Bluetooth bearer, so pairing starts no scan
+// or advertisement.
+func TestPairingWindowSkipsBluetoothWhileDisabled(t *testing.T) {
+	network := vnet.NewNetwork()
+	bus := fake.NewBus()
+	radio := fake.NewRadio()
+	t.Cleanup(func() { _ = radio.Close() })
+
+	n := newBluetoothNodeWith(t, network, bus, radio.Adapter(), 26050, nil)
+	n.start(t)
+
+	if err := n.OpenPairing(model.RolePersonal); err != nil {
+		t.Fatalf("open pairing: %v", err)
+	}
+	pw := n.pairingWindow()
+	if pw == nil {
+		t.Fatal("the pairing window is not open")
+	}
+	if pw.bluetooth != nil {
+		t.Fatal("a disabled path attached the Bluetooth bearer")
+	}
+	code, err := n.PairingQR()
+	if err != nil {
+		t.Fatalf("pairing code: %v", err)
+	}
+	if code.Locator != nil {
+		t.Fatal("the code of a disabled path carries a Bluetooth locator")
+	}
+	if err := n.ClosePairing(); err != nil {
+		t.Fatalf("close pairing: %v", err)
+	}
+
+	enableBluetooth(t, n)
+	if err := n.OpenPairing(model.RolePersonal); err != nil {
+		t.Fatalf("open pairing on an enabled path: %v", err)
+	}
+	defer func() { _ = n.ClosePairing() }()
+	if pw := n.pairingWindow(); pw == nil || pw.bluetooth == nil {
+		t.Fatal("an enabled path did not attach the Bluetooth bearer")
+	}
+}
+
+// TestScanPairingQRSkipsBluetoothWhileDisabled checks that a code from another
+// device starts no Bluetooth discovery while the path is off.
+func TestScanPairingQRSkipsBluetoothWhileDisabled(t *testing.T) {
+	network := vnet.NewNetwork()
+	bus := fake.NewBus()
+	radio := fake.NewRadio()
+	t.Cleanup(func() { _ = radio.Close() })
+
+	adapter := &capabilityBluetooth{Bluetooth: radio.Adapter()}
+	n := newBluetoothNodeWith(t, network, bus, adapter, 26060, nil)
+	n.start(t)
+	enableBluetooth(t, n)
+
+	if err := n.OpenPairing(model.RolePersonal); err != nil {
+		t.Fatalf("open pairing: %v", err)
+	}
+	code, err := n.PairingQR()
+	if err != nil {
+		t.Fatalf("pairing code: %v", err)
+	}
+	if len(code.Locator) == 0 {
+		t.Fatal("the code of an enabled path has no locator")
+	}
+	if err := n.ClosePairing(); err != nil {
+		t.Fatalf("close pairing: %v", err)
+	}
+	if err := n.SetBluetoothEnabled(context.Background(), false); err != nil {
+		t.Fatalf("disable bluetooth: %v", err)
+	}
+
+	code.Addrs = nil
+	uri, err := code.URI()
+	if err != nil {
+		t.Fatalf("build the pairing code: %v", err)
+	}
+	before := adapter.scans.Load()
+	if err := n.ScanPairingQR(uri); err != nil {
+		t.Fatalf("scan the code: %v", err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if got := adapter.scans.Load(); got != before {
+		t.Fatalf("a disabled path started %d Bluetooth scans", got-before)
+	}
+}
+
 // TestPairingMetadataLifecycle checks that the advertised metadata carries the
 // locator while a window is open and loses it as soon as the window closes or
 // expires.

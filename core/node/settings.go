@@ -102,6 +102,7 @@ func (n *Node) SetBluetoothEnabled(ctx context.Context, enabled bool) error {
 		return fmt.Errorf("node: store the Bluetooth setting: %w", err)
 	}
 	if !enabled {
+		n.closeBluetoothPairing()
 		n.stopBluetoothSession()
 	}
 	n.wakeBluetooth()

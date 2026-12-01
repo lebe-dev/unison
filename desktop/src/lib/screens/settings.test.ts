@@ -536,6 +536,31 @@ describe("settings screen", () => {
     expect(screen.getByText(/no Bluetooth backend for this system/)).toBeTruthy();
   });
 
+  it("allows turning off a stored Bluetooth value without a backend", async () => {
+    getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: true },
+      }),
+    );
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: false },
+      }),
+    );
+    daemon.status = statusOf(bluetoothState({ supported: false }));
+    render(Settings);
+    await openTab("Network");
+
+    const toggle = await screen.findByRole("checkbox", { name: /Send text over Bluetooth/ });
+    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect((toggle as HTMLInputElement).disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothEnabled: false });
+    expect((toggle as HTMLInputElement).checked).toBe(false);
+  });
+
   it("explains a denied permission on macOS", async () => {
     setUserAgent(MAC_UA);
     daemon.status = statusOf(

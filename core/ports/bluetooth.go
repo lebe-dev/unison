@@ -155,3 +155,10 @@ type BluetoothStateNotifier interface {
 	// StateChanged returns a channel signaled whenever State() may have changed.
 	StateChanged() <-chan struct{}
 }
+
+// BluetoothCapability is an optional interface for Bluetooth backends that can
+// report whether the platform provides a radio without opening it. A caller
+// reads it while the path is off, so a backend must not touch the radio.
+type BluetoothCapability interface {
+	Capability() BluetoothState
+}

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -40,7 +41,7 @@ func newBluetoothNode(t *testing.T, network *vnet.Network, bus *fake.Bus, radio 
 
 // newBluetoothNodeWith creates a node with the given adapter and lets the test
 // change its settings.
-func newBluetoothNodeWith(t *testing.T, network *vnet.Network, bus *fake.Bus, adapter *fake.Bluetooth, base int, tune func(*Config)) *testNode {
+func newBluetoothNodeWith(t *testing.T, network *vnet.Network, bus *fake.Bus, adapter ports.Bluetooth, base int, tune func(*Config)) *testNode {
 	t.Helper()
 
 	return newTestNodeWith(t, network, bus, base, t.TempDir(), fake.NewKeystore(), func(cfg *Config) {
@@ -194,6 +195,64 @@ func TestBluetoothStatus(t *testing.T) {
 	waitBluetoothRunning(t, n)
 	adapter.SetAdapter(false)
 	waitBluetoothEvent(t, events, func(s *BluetoothStatus) bool { return s.Adapter == ports.AdapterOff })
+}
+
+// capabilityBluetooth counts radio reads and reports a static capability.
+type capabilityBluetooth struct {
+	*fake.Bluetooth
+	states atomic.Int32
+	scans  atomic.Int32
+}
+
+// State counts a read of the live radio state.
+func (b *capabilityBluetooth) State() ports.BluetoothState {
+	b.states.Add(1)
+	return b.Bluetooth.State()
+}
+
+// Capability reports the platform without touching the radio.
+func (b *capabilityBluetooth) Capability() ports.BluetoothState {
+	return ports.BluetoothState{Supported: true}
+}
+
+// Scan counts a discovery burst.
+func (b *capabilityBluetooth) Scan(ctx context.Context) (<-chan ports.BluetoothCandidate, error) {
+	b.scans.Add(1)
+	return b.Bluetooth.Scan(ctx)
+}
+
+// TestBluetoothStatusKeepsTheRadioClosedWhileDisabled checks that a disabled
+// path reads only the backend capability, so it never opens the radio or asks
+// for the system permission.
+func TestBluetoothStatusKeepsTheRadioClosedWhileDisabled(t *testing.T) {
+	network := vnet.NewNetwork()
+	bus := fake.NewBus()
+	radio := fake.NewRadio()
+	t.Cleanup(func() { _ = radio.Close() })
+	adapter := &capabilityBluetooth{Bluetooth: radio.Adapter()}
+	n := newBluetoothNodeWith(t, network, bus, adapter, 3908, nil)
+	n.start(t)
+
+	status, err := n.BluetoothStatus(ctxOf(t))
+	if err != nil {
+		t.Fatalf("read the Bluetooth status: %v", err)
+	}
+	if !status.Supported || status.Enabled {
+		t.Fatalf("status of a disabled path is %+v", status)
+	}
+	if got := adapter.states.Load(); got != 0 {
+		t.Fatalf("the disabled path read the radio state %d times", got)
+	}
+
+	enableBluetooth(t, n)
+	waitBluetoothRunning(t, n)
+	deadline := time.Now().Add(testTimeout)
+	for adapter.states.Load() == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if adapter.states.Load() == 0 {
+		t.Fatal("an enabled path never read the radio state")
+	}
 }
 
 // TestBluetoothStatusWithoutRadio checks the state of a platform without a

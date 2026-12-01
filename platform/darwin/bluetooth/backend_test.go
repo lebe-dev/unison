@@ -39,6 +39,12 @@ func (p *fakePlatform) State() ports.BluetoothState {
 	return p.state
 }
 
+func (p *fakePlatform) Capability() ports.BluetoothState {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return ports.BluetoothState{Supported: p.state.Supported, Detail: p.state.Detail}
+}
+
 func (p *fakePlatform) setState(state ports.BluetoothState) {
 	p.mu.Lock()
 	p.state = state

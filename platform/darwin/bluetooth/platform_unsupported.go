@@ -19,6 +19,11 @@ func (unsupportedPlatform) State() ports.BluetoothState {
 	return ports.BluetoothState{Detail: "bluetooth is not supported"}
 }
 
+// Capability reports a host without Bluetooth.
+func (unsupportedPlatform) Capability() ports.BluetoothState {
+	return ports.BluetoothState{Detail: "bluetooth is not supported"}
+}
+
 // Open reports a host without Bluetooth.
 func (unsupportedPlatform) Open(context.Context, platformConfig) (platformSession, error) {
 	return nil, ports.ErrBluetoothUnsupported
