@@ -465,6 +465,11 @@ func (p *Peripheral) handleSignal(signal *dbus.Signal) {
 		}
 		connected, ok := variant.Value().(bool)
 		if ok && !connected {
+			// A late signal of a previous connection must not close the
+			// generation of a device that connected again.
+			if p.stillConnected(signal.Path) {
+				return
+			}
 			p.closeDevice(signal.Path)
 		}
 	case signalInterfacesRemoved:
@@ -483,6 +488,15 @@ func (p *Peripheral) handleSignal(signal *dbus.Signal) {
 			}
 		}
 	}
+}
+
+// stillConnected reports whether a device that reported a disconnect is
+// connected again, so a late signal does not close a newer generation.
+func (p *Peripheral) stillConnected(device dbus.ObjectPath) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), peripheralCallTimeout)
+	defer cancel()
+	connected, err := deviceBool(ctx, p.bus, device, peripheralPropConnected)
+	return err == nil && connected
 }
 
 // watchContext closes the peripheral when its context ends.
