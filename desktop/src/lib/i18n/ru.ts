@@ -381,6 +381,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "dashboard.previewAria": "Просмотр элемента",
   "dashboard.closePreviewAria": "Закрыть просмотр",
   "dashboard.previewUnavailable": "Предпросмотр недоступен",
+  "gallery.previous": "Предыдущее изображение",
+  "gallery.next": "Следующее изображение",
   "dashboard.menuAria": "Действия с элементом",
   "dashboard.closeMenuAria": "Закрыть меню",
   "dashboard.menuSend": "Отправить",

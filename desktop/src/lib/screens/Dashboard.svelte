@@ -77,6 +77,12 @@
     })),
   );
   const items = $derived(dashboard.items[active]);
+  /** Image entries of the active tab, in the order of the grid. */
+  const gallery = $derived(
+    active === "screenshots" || active === "images"
+      ? items.filter((entry) => entry.item?.kind === Kind.IMAGE)
+      : [],
+  );
   const preview = $derived.by(() => {
     if (!previewId) {
       return null;
@@ -89,6 +95,12 @@
     }
     return null;
   });
+  const galleryIndex = $derived(gallery.findIndex((entry) => entry.item?.id === previewId));
+  const galleryPosition = $derived(
+    galleryIndex >= 0 && gallery.length > 1
+      ? { index: galleryIndex + 1, total: gallery.length }
+      : null,
+  );
 
   // The lists are loaded when the daemon answers and again after it comes back.
   // The download directory is read here as well, because the start of the app
@@ -124,6 +136,14 @@
 
   function closePreview(): void {
     previewId = null;
+  }
+
+  /** showNeighbour moves the preview to the image before or after it. */
+  function showNeighbour(step: -1 | 1): void {
+    const target = gallery[galleryIndex + step];
+    if (target?.item) {
+      openPreview(target);
+    }
   }
 
   /** openMenu shows the actions of an item at the point of the right click. */
@@ -414,6 +434,11 @@
       actions={previewActions}
       dragItem={preview}
       onDragError={dragError}
+      position={galleryPosition}
+      onPrevious={galleryIndex > 0 ? () => showNeighbour(-1) : undefined}
+      onNext={galleryIndex >= 0 && galleryIndex < gallery.length - 1
+        ? () => showNeighbour(1)
+        : undefined}
     >
       {#if info.kind === Kind.IMAGE}
         {#snippet imageLoading()}

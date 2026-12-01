@@ -81,6 +81,16 @@
   const visible = $derived(history.items.slice(windowStart, windowEnd));
   const topPad = $derived(windowStart * ROW_HEIGHT);
   const bottomPad = $derived(Math.max(0, (history.items.length - windowEnd) * ROW_HEIGHT));
+  /** Images the preview can show, in the order of the feed. */
+  const gallery = $derived(history.items.filter(hasThumbnail));
+  const galleryIndex = $derived(
+    preview?.item ? gallery.findIndex((item) => item.item?.id === preview?.item?.id) : -1,
+  );
+  const galleryPosition = $derived(
+    galleryIndex >= 0 && gallery.length > 1
+      ? { index: galleryIndex + 1, total: gallery.length }
+      : null,
+  );
 
   onMount(() => {
     void history.load();
@@ -139,6 +149,14 @@
       return;
     }
     preview = item;
+  }
+
+  /** showNeighbour moves the preview to the image before or after it. */
+  function showNeighbour(step: -1 | 1): void {
+    const target = gallery[galleryIndex + step];
+    if (target) {
+      preview = target;
+    }
   }
 
   async function download(item: HistoryItem): Promise<void> {
@@ -387,6 +405,11 @@
       onClose={() => (preview = null)}
       dragItem={preview}
       onDragError={dragError}
+      position={galleryPosition}
+      onPrevious={galleryIndex > 0 ? () => showNeighbour(-1) : undefined}
+      onNext={galleryIndex >= 0 && galleryIndex < gallery.length - 1
+        ? () => showNeighbour(1)
+        : undefined}
     >
       <ImageCanvas
         id={info.id}

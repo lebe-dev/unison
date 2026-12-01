@@ -380,6 +380,8 @@ export const en = {
   "dashboard.previewAria": "Item preview",
   "dashboard.closePreviewAria": "Close the preview",
   "dashboard.previewUnavailable": "Preview unavailable",
+  "gallery.previous": "Previous image",
+  "gallery.next": "Next image",
   "dashboard.menuAria": "Item actions",
   "dashboard.closeMenuAria": "Close the menu",
   "dashboard.menuSend": "Send",

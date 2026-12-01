@@ -262,6 +262,59 @@ describe("dashboard preview", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("moves through the images of the tab with the arrow keys", async () => {
+    mocks.listHistory.mockImplementation(
+      (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+        if (request.kind === Kind.IMAGE && request.screenshotFilter === ScreenshotFilter.ONLY) {
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items: [imageHistory("image-1", true), imageHistory("image-2", true)],
+            }),
+          );
+        }
+        return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      },
+    );
+    render(Dashboard);
+    const tiles = await screen.findAllByRole("button", { name: "Image - 128 B" });
+
+    await fireEvent.click(tiles[0]);
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+  });
+
+  it("moves through the images with the gallery buttons", async () => {
+    mocks.listHistory.mockImplementation(
+      (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+        if (request.kind === Kind.IMAGE && request.screenshotFilter === ScreenshotFilter.ONLY) {
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items: [imageHistory("image-1", true), imageHistory("image-2", true)],
+            }),
+          );
+        }
+        return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      },
+    );
+    render(Dashboard);
+    const tiles = await screen.findAllByRole("button", { name: "Image - 128 B" });
+
+    await fireEvent.click(tiles[0]);
+    expect(screen.getByRole("button", { name: "Previous image" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+
+    await fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next image" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("copies the text of an item from the preview", async () => {
     mocks.listHistory.mockImplementation(() =>
       Promise.resolve(

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.unison.R
 import app.unison.history.HistoryText
@@ -230,6 +231,54 @@ class DashboardScreenTest {
         compose.onNodeWithTag(FULLSCREEN_TAG).assertIsDisplayed()
         compose.onNodeWithTag(FULLSCREEN_CLOSE_TAG).performClick()
         compose.onNodeWithTag(FULLSCREEN_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun fullscreenViewerMovesBetweenImagesWithTheButtons() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    screenshots =
+                        listOf(
+                            entry(id = "1", kind = Local.Kind.KIND_IMAGE),
+                            entry(id = "2", kind = Local.Kind.KIND_IMAGE),
+                        ),
+                ),
+            thumbnail = { _, _ ->
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
+            },
+        )
+        compose.onNodeWithTag(itemTag(image(id = "1"))).performClick()
+
+        compose.onNodeWithText(counter(1, 2)).assertIsDisplayed()
+        compose.onNodeWithTag(FULLSCREEN_NEXT_TAG).performClick()
+        compose.onNodeWithText(counter(2, 2)).assertIsDisplayed()
+        compose.onNodeWithTag(FULLSCREEN_PREVIOUS_TAG).performClick()
+        compose.onNodeWithText(counter(1, 2)).assertIsDisplayed()
+    }
+
+    @Test
+    fun fullscreenViewerSwipesBetweenImages() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    screenshots =
+                        listOf(
+                            entry(id = "1", kind = Local.Kind.KIND_IMAGE),
+                            entry(id = "2", kind = Local.Kind.KIND_IMAGE),
+                        ),
+                ),
+            thumbnail = { _, _ ->
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
+            },
+        )
+        compose.onNodeWithTag(itemTag(image(id = "1"))).performClick()
+
+        compose.onNodeWithTag(FULLSCREEN_TAG).performTouchInput { swipeLeft() }
+
+        compose.onNodeWithText(counter(2, 2)).assertIsDisplayed()
     }
 
     @Test
@@ -518,6 +567,11 @@ class DashboardScreenTest {
     }
 
     private fun image(id: String): Local.ClipItem = entry(id = id, kind = Local.Kind.KIND_IMAGE).item
+
+    private fun counter(
+        index: Int,
+        total: Int,
+    ): String = testContext.getString(R.string.dashboard_image_counter, index, total)
 
     private fun file(id: String): Local.ClipItem = entry(id = id, kind = Local.Kind.KIND_FILES).item
 

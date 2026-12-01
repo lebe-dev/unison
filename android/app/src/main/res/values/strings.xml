@@ -402,6 +402,9 @@
     <string name="dashboard_no_devices">No devices are online. Open Unison on the other device.</string>
     <string name="dashboard_sent">Sent to the device</string>
     <string name="dashboard_send_failed">Cannot send this item</string>
+    <string name="dashboard_previous_image">Previous image</string>
+    <string name="dashboard_next_image">Next image</string>
+    <string name="dashboard_image_counter">%1$d / %2$d</string>
 
     <string name="requests_empty">No requests</string>
     <string name="requests_empty_body">File offers and introductions wait here until you answer them.</string>

@@ -56,7 +56,10 @@ fun DashboardScreen(
     var deletingId by remember { mutableStateOf<String?>(null) }
 
     val deleting = deletingId?.let { dashboard.findById(it) }
-    val viewer = viewerId?.let { dashboard.findById(it) }
+    val viewerGallery =
+        selected.itemsOf(dashboard).filter { it.item.kind == Local.Kind.KIND_IMAGE }
+    val viewerIndex = viewerGallery.indexOfFirst { it.item.id == viewerId }
+    val viewer = viewerGallery.getOrNull(viewerIndex)
     val preview = previewId?.let { dashboard.findById(it) }
 
     deleting?.let { entry ->
@@ -74,11 +77,14 @@ fun DashboardScreen(
     }
 
     viewer?.let { entry ->
-        DashboardImageViewer(
+        GalleryViewer(
             entry = entry,
+            gallery = viewerGallery,
+            index = viewerIndex,
             thumbnail = panel.thumbnail,
             busy = entry.item.id in busy,
-            onDownload = { panel.onDownload(entry) },
+            onDownload = panel.onDownload,
+            onNavigate = { viewerId = it },
             onClose = { viewerId = null },
         )
     }
@@ -141,6 +147,36 @@ fun DashboardScreen(
             }
         }
     }
+}
+
+@Composable
+private fun GalleryViewer(
+    entry: Local.HistoryItem,
+    gallery: List<Local.HistoryItem>,
+    index: Int,
+    thumbnail: HistoryThumbnailLoader,
+    busy: Boolean,
+    onDownload: (Local.HistoryItem) -> Unit,
+    onNavigate: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    DashboardImageViewer(
+        entry = entry,
+        thumbnail = thumbnail,
+        busy = busy,
+        hasPrevious = index > 0,
+        hasNext = index < gallery.lastIndex,
+        positionLabel =
+            if (gallery.size > 1) {
+                stringResource(R.string.dashboard_image_counter, index + 1, gallery.size)
+            } else {
+                null
+            },
+        onPrevious = { gallery.getOrNull(index - 1)?.let { onNavigate(it.item.id) } },
+        onNext = { gallery.getOrNull(index + 1)?.let { onNavigate(it.item.id) } },
+        onDownload = { onDownload(entry) },
+        onClose = onClose,
+    )
 }
 
 @Composable

@@ -119,6 +119,25 @@ describe("history drag out", () => {
     expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
   });
 
+  it("moves through the images of the feed with the arrow keys", async () => {
+    mocks.listHistory.mockResolvedValue(
+      create(ListHistoryResponseSchema, {
+        items: [imageHistory("image-1"), imageHistory("image-2")],
+      }),
+    );
+    render(History);
+    const thumbs = await screen.findAllByRole("button", { name: "Show the image" });
+
+    await fireEvent.click(thumbs[0]);
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Previous image" }));
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+  });
+
   it("drags the image out of the preview", async () => {
     mocks.listHistory.mockResolvedValue(
       create(ListHistoryResponseSchema, { items: [imageHistory("image-1")] }),
