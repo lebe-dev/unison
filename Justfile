@@ -653,6 +653,7 @@ release-all ver=release_version:
     just release-windows "{{ver}}"
     just release-linux "{{ver}}"
     just release-android "{{ver}}"
+    just release-check "{{ver}}"
     @if [ -n "${UNISON_RELEASE_SIGN_KEY:-}${UNISON_RELEASE_SIGN_KEY_FILE:-}" ]; then \
         just --justfile "{{justfile_directory()}}/Justfile" release-sign; \
     else \
@@ -662,6 +663,101 @@ release-all ver=release_version:
 # Build every artifact of the current commit into release/.
 release-all-dev:
     just release-all "{{release_dev_version}}"
+
+# Check that the release directory holds every artifact of the given version and
+# that each artifact carries that version.
+release-check ver=release_version dir=release_dir:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ver="{{ver}}"
+    dir="{{dir}}"
+    work="$(mktemp -d)"
+    mount="$work/dmg"
+    mounted=""
+
+    fail() {
+        echo "release-check: $*" >&2
+        exit 1
+    }
+
+    cleanup() {
+        if [ -n "$mounted" ]; then
+            hdiutil detach "$mounted" >/dev/null 2>&1 || true
+        fi
+        rm -rf "$work"
+    }
+    trap cleanup EXIT
+
+    artifact() {
+        local name="$1"
+        local path="$dir/$name"
+        [ -f "$path" ] || fail "missing artifact $path"
+        printf '%s' "$path"
+    }
+
+    # The unpacked binary of a command line archive carries the version of its
+    # build in its strings.
+    check_archive() {
+        local archive="$1" member="$2" sub
+        sub="$(mktemp -d "$work/archive.XXXXXX")"
+        case "$archive" in
+            *.tar.gz) tar -xzf "$archive" -C "$sub" "$member" || fail "cannot unpack $archive" ;;
+            *.zip) unzip -q "$archive" "$member" -d "$sub" || fail "cannot unpack $archive" ;;
+            *) fail "unknown archive $archive" ;;
+        esac
+        grep -a -F -q "$ver" "$sub/$member" || fail "$(basename "$archive") carries another version"
+    }
+
+    # The Debian control file names the version dpkg compares.
+    check_deb() {
+        local path="$1" control="$work/control" got
+        ar p "$path" control.tar.gz >"$work/control.tar.gz" || fail "cannot read $path"
+        tar -xzf "$work/control.tar.gz" -C "$work" ./control 2>/dev/null ||
+            tar -xzf "$work/control.tar.gz" -C "$work" control 2>/dev/null ||
+            fail "cannot read the control file of $path"
+        got="$(sed -n 's/^Version: //p' "$work/control")"
+        [ "$got" = "$ver" ] || fail "$(basename "$path") carries the version $got"
+        rm -f "$control" "$work/control.tar.gz"
+    }
+
+    # The bundle of the disk image names the version the updater compares.
+    check_dmg() {
+        local path="$1" got
+        mkdir -p "$mount"
+        hdiutil attach "$path" -readonly -nobrowse -mountpoint "$mount" >/dev/null 2>&1 ||
+            fail "cannot open $path"
+        mounted="$mount"
+        got="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+            "$mount/Unison.app/Contents/Info.plist")"
+        hdiutil detach "$mount" >/dev/null 2>&1 || fail "cannot close $path"
+        mounted=""
+        [ "$got" = "$ver" ] || fail "$(basename "$path") carries the version $got"
+    }
+
+    # The APK manifest names the version the app reports.
+    check_apk() {
+        local path="$1" aapt got
+        aapt="$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/*/aapt 2>/dev/null |
+            sort | tail -n 1)" || true
+        [ -n "$aapt" ] || fail "aapt is missing, set ANDROID_HOME to the Android SDK"
+        got="$("$aapt" dump badging "$path" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)"
+        [ "$got" = "$ver" ] || fail "$(basename "$path") carries the version $got"
+    }
+
+    check_archive "$(artifact "unison-v$ver-macos-cli.tar.gz")" unison/unisond
+    check_archive "$(artifact "unison-v$ver-windows-amd64-cli.zip")" unison/unisond.exe
+    check_archive "$(artifact "unison-v$ver-windows-arm64-cli.zip")" unison/unisond.exe
+    check_archive "$(artifact "unison-v$ver-linux-amd64-cli.tar.gz")" unison/unisond
+    check_archive "$(artifact "unison-v$ver-linux-arm64-cli.tar.gz")" unison/unisond
+    check_deb "$(artifact "unison-v$ver-linux.deb")"
+    check_apk "$(artifact "unison-v$ver-android.apk")"
+    if [ "$(uname -s)" = "Darwin" ]; then
+        check_dmg "$(artifact "unison-v$ver-macos.dmg")"
+    else
+        artifact "unison-v$ver-macos.dmg" >/dev/null
+    fi
+    artifact "unison-v$ver-windows.exe" >/dev/null
+    echo "release-check: every artifact of $ver carries that version"
 
 # Write release/SHA256SUMS and its Ed25519 signature.
 release-checksums:
