@@ -55,13 +55,6 @@ func (f *fakeCentral) fail(method, name string) {
 	f.mu.Unlock()
 }
 
-// clearFailures removes every injected failure.
-func (f *fakeCentral) clearFailures() {
-	f.mu.Lock()
-	f.failures = make(map[string]string)
-	f.mu.Unlock()
-}
-
 // filtering returns the active discovery state and its filter.
 func (f *fakeCentral) filtering() (bool, int, map[string]dbus.Variant) {
 	f.mu.Lock()
@@ -79,8 +72,8 @@ func (f *fakeCentral) readStats() (int, int) {
 // call answers one method call of the central.
 func (f *fakeCentral) call(ctx context.Context, path dbus.ObjectPath, method string, args []any) ([]any, error) {
 	f.fakeBlueZ.mu.Lock()
-	f.fakeBlueZ.calls = append(f.fakeBlueZ.calls, method)
-	closed := f.fakeBlueZ.closed
+	f.calls = append(f.calls, method)
+	closed := f.closed
 	f.fakeBlueZ.mu.Unlock()
 	if closed {
 		return nil, dbus.NewError("org.freedesktop.DBus.Error.Disconnected", []any{"fake bus is closed"})
@@ -99,7 +92,7 @@ func (f *fakeCentral) call(ctx context.Context, path dbus.ObjectPath, method str
 	case ifaceProperties + ".Get":
 		f.fakeBlueZ.mu.Lock()
 		defer f.fakeBlueZ.mu.Unlock()
-		return f.fakeBlueZ.getProperty(path, args)
+		return f.getProperty(path, args)
 	case ifaceAdapter + ".SetDiscoveryFilter":
 		if !f.ownerStatus() {
 			return nil, fakeServiceUnknown()
@@ -156,7 +149,7 @@ func (f *fakeCentral) call(ctx context.Context, path dbus.ObjectPath, method str
 func (f *fakeCentral) adapterExists(path dbus.ObjectPath) bool {
 	f.fakeBlueZ.mu.Lock()
 	defer f.fakeBlueZ.mu.Unlock()
-	_, ok := f.fakeBlueZ.objects[path][ifaceAdapter]
+	_, ok := f.objects[path][ifaceAdapter]
 	return ok
 }
 
@@ -164,7 +157,7 @@ func (f *fakeCentral) adapterExists(path dbus.ObjectPath) bool {
 func (f *fakeCentral) ownerStatus() bool {
 	f.fakeBlueZ.mu.Lock()
 	defer f.fakeBlueZ.mu.Unlock()
-	return f.fakeBlueZ.owner
+	return f.owner
 }
 
 // device returns the device of a path.
@@ -205,7 +198,7 @@ func (f *fakeCentral) readValue(ctx context.Context, path dbus.ObjectPath) ([]an
 	f.mu.Unlock()
 
 	f.fakeBlueZ.mu.Lock()
-	props, ok := f.fakeBlueZ.objects[path][bluezGattCharacteristic]
+	props, ok := f.objects[path][bluezGattCharacteristic]
 	f.fakeBlueZ.mu.Unlock()
 	if !ok {
 		return nil, fakeDoesNotExist()
@@ -321,7 +314,7 @@ func (d *centralDevice) setFlags(connected, resolved bool) {
 	d.bus.fakeBlueZ.mu.Lock()
 	d.connected = connected
 	d.resolved = resolved
-	props := d.bus.fakeBlueZ.objects[d.path][bluezDevice]
+	props := d.bus.objects[d.path][bluezDevice]
 	if props != nil {
 		props[bluezPropConnected] = dbus.MakeVariant(connected)
 		props[bluezPropServicesResolved] = dbus.MakeVariant(resolved)
@@ -342,7 +335,7 @@ func (d *centralDevice) setFlags(connected, resolved bool) {
 func (d *centralDevice) setMetadata(metadata []byte) {
 	d.bus.fakeBlueZ.mu.Lock()
 	d.metadata = metadata
-	if props := d.bus.fakeBlueZ.objects[d.chars[corebt.MetadataUUID]][bluezGattCharacteristic]; props != nil {
+	if props := d.bus.objects[d.chars[corebt.MetadataUUID]][bluezGattCharacteristic]; props != nil {
 		props[bluezPropValue] = dbus.MakeVariant(metadata)
 	}
 	d.bus.fakeBlueZ.mu.Unlock()
@@ -352,7 +345,7 @@ func (d *centralDevice) setMetadata(metadata []byte) {
 func (d *centralDevice) setUUIDs(uuids []string) {
 	d.bus.fakeBlueZ.mu.Lock()
 	d.uuids = uuids
-	if props := d.bus.fakeBlueZ.objects[d.path][bluezDevice]; props != nil {
+	if props := d.bus.objects[d.path][bluezDevice]; props != nil {
 		props[bluezPropUUIDs] = dbus.MakeVariant(uuids)
 	}
 	d.bus.fakeBlueZ.mu.Unlock()
@@ -367,7 +360,7 @@ func (d *centralDevice) setUUIDs(uuids []string) {
 // setServiceUUID replaces the UUID of the GATT service.
 func (d *centralDevice) setServiceUUID(name string) {
 	d.bus.fakeBlueZ.mu.Lock()
-	if props := d.bus.fakeBlueZ.objects[d.service][bluezGattService]; props != nil {
+	if props := d.bus.objects[d.service][bluezGattService]; props != nil {
 		props[bluezPropUUID] = dbus.MakeVariant(name)
 	}
 	d.bus.fakeBlueZ.mu.Unlock()
@@ -381,8 +374,8 @@ func (d *centralDevice) dropCharacteristic(charUUID uuid.UUID) {
 	}
 	d.bus.fakeBlueZ.mu.Lock()
 	delete(d.chars, charUUID)
-	delete(d.bus.fakeBlueZ.objects, charPath)
-	if props := d.bus.fakeBlueZ.objects[d.service][bluezGattService]; props != nil {
+	delete(d.bus.objects, charPath)
+	if props := d.bus.objects[d.service][bluezGattService]; props != nil {
 		props[bluezPropCharacteristics] = dbus.MakeVariant(d.characteristicPaths())
 	}
 	d.bus.fakeBlueZ.mu.Unlock()
@@ -396,7 +389,7 @@ func (d *centralDevice) remove() {
 
 	d.bus.fakeBlueZ.mu.Lock()
 	for _, path := range paths {
-		delete(d.bus.fakeBlueZ.objects, path)
+		delete(d.bus.objects, path)
 	}
 	d.bus.fakeBlueZ.mu.Unlock()
 
@@ -427,10 +420,10 @@ func (d *centralDevice) publish() {
 	}
 
 	d.bus.fakeBlueZ.mu.Lock()
-	d.bus.fakeBlueZ.objects[d.path] = map[string]map[string]dbus.Variant{bluezDevice: deviceProps}
-	d.bus.fakeBlueZ.objects[d.service] = map[string]map[string]dbus.Variant{bluezGattService: serviceProps}
+	d.bus.objects[d.path] = map[string]map[string]dbus.Variant{bluezDevice: deviceProps}
+	d.bus.objects[d.service] = map[string]map[string]dbus.Variant{bluezGattService: serviceProps}
 	for charUUID, charPath := range d.chars {
-		d.bus.fakeBlueZ.objects[charPath] = map[string]map[string]dbus.Variant{
+		d.bus.objects[charPath] = map[string]map[string]dbus.Variant{
 			bluezGattCharacteristic: {
 				bluezPropUUID:    dbus.MakeVariant(charUUID.String()),
 				"Service":        dbus.MakeVariant(d.service),
@@ -508,7 +501,7 @@ func (o *fakeCentralObject) CallWithContext(ctx context.Context, method string, 
 
 // GetProperty returns a property of the fake object.
 func (o *fakeCentralObject) GetProperty(name string) (dbus.Variant, error) {
-	return o.bus.fakeBlueZ.property(o.path, name)
+	return o.bus.property(o.path, name)
 }
 
 // fakeDevicePath returns the object path of a device with the given suffix.

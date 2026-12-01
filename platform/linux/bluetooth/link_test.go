@@ -407,7 +407,7 @@ func TestLinkAdapterOffClosesLinks(t *testing.T) {
 		result <- err
 	}()
 	time.Sleep(20 * time.Millisecond)
-	bus.setPowered("hci0", false)
+	bus.setPowered(false)
 
 	select {
 	case err := <-result:

@@ -154,7 +154,7 @@ func TestGATTServerValidation(t *testing.T) {
 		wantPeripheralError(t, err, peripheralErrInvalidArguments)
 	}
 
-	value, err := metadataChar.ReadValue(testReadOptions(testDevicePath, 2, 67))
+	value, err := metadataChar.ReadValue(testReadOptions(2))
 	if err != nil {
 		t.Fatalf("read with offset: %v", err)
 	}
@@ -162,7 +162,7 @@ func TestGATTServerValidation(t *testing.T) {
 		t.Fatalf("read with offset = %x", value)
 	}
 
-	_, err = metadataChar.ReadValue(testReadOptions(testDevicePath, uint16(len(metadata)+1), 67))
+	_, err = metadataChar.ReadValue(testReadOptions(uint16(len(metadata) + 1)))
 	wantPeripheralError(t, err, peripheralErrInvalidOffset)
 
 	_, err = metadataChar.ReadValue(map[string]dbus.Variant{
@@ -177,7 +177,7 @@ func TestGATTServerValidation(t *testing.T) {
 	})
 	wantPeripheralError(t, err, peripheralErrInvalidArguments)
 
-	if _, err := uplink.ReadValue(testReadOptions(testDevicePath, 0, 67)); err == nil {
+	if _, err := uplink.ReadValue(testReadOptions(0)); err == nil {
 		t.Fatal("read of uplink succeeded")
 	} else {
 		wantPeripheralError(t, err, peripheralErrNotPermitted)

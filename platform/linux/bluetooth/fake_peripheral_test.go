@@ -256,11 +256,11 @@ func testWriteOptions() map[string]dbus.Variant {
 }
 
 // testReadOptions returns the options of one characteristic read.
-func testReadOptions(device dbus.ObjectPath, offset uint16, mtu uint16) map[string]dbus.Variant {
+func testReadOptions(offset uint16) map[string]dbus.Variant {
 	return map[string]dbus.Variant{
 		peripheralKeyOffset: dbus.MakeVariant(offset),
-		peripheralKeyMTU:    dbus.MakeVariant(mtu),
-		peripheralKeyDevice: dbus.MakeVariant(device),
+		peripheralKeyMTU:    dbus.MakeVariant(testWriteMTU),
+		peripheralKeyDevice: dbus.MakeVariant(testDevicePath),
 	}
 }
 

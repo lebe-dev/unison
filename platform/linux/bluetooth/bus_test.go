@@ -67,7 +67,9 @@ func TestBusSubscriptionsRemoved(t *testing.T) {
 	if err := radio.Close(); err != nil {
 		t.Fatalf("close: %v", err)
 	}
-	radio.Close()
+	if err := radio.Close(); err != nil {
+		t.Fatalf("second close: %v", err)
+	}
 	if count := fake.matchCount(); count != 0 {
 		t.Fatalf("match rules left: %d", count)
 	}

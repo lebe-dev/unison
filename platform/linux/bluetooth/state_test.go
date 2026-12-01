@@ -211,7 +211,7 @@ func TestStateChangedCoalesced(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		for i := 0; i < 500; i++ {
-			fake.setPowered("hci0", i%2 == 0)
+			fake.setPowered(i%2 == 0)
 		}
 		close(done)
 	}()

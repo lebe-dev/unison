@@ -15,17 +15,17 @@ import (
 	"github.com/lebe-dev/unison/internal/platformbluetooth"
 )
 
-// newCentralPair returns a started radio and a central over one fake graph.
-func newCentralPair(t *testing.T, bus *fakeCentral, cfg Config) (*Radio, *Central) {
+// newCentralPair returns a central over a started radio of one fake graph.
+func newCentralPair(t *testing.T, bus *fakeCentral) *Central {
 	t.Helper()
-	radio := NewWithBus(bus, cfg)
+	radio := NewWithBus(bus, Config{})
 	t.Cleanup(func() { _ = radio.Close() })
 	if err := radio.Start(context.Background()); err != nil {
 		t.Fatalf("radio start: %v", err)
 	}
 	central := NewCentral(radio)
 	t.Cleanup(func() { _ = central.Close() })
-	return radio, central
+	return central
 }
 
 // validMetadata returns a canonical metadata record with one main tag.
@@ -122,7 +122,7 @@ func TestCentralScanEmitsCandidate(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("AA:BB:CC:DD:EE:FF"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -188,7 +188,7 @@ func TestCentralScanDeduplicatesDevices(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	device := bus.addDevice(centralDevicePath("11:22:33:44:55:66"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -213,7 +213,7 @@ func TestCentralSharedBursts(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	bus.addDevice(centralDevicePath("00:11:22:33:44:55"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctxA, cancelA := context.WithCancel(context.Background())
 	defer cancelA()
@@ -268,7 +268,7 @@ func TestCentralProbeConcurrency(t *testing.T) {
 	bus.mu.Lock()
 	bus.readDelay = 20 * time.Millisecond
 	bus.mu.Unlock()
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -301,7 +301,7 @@ func TestCentralCandidateCacheLimit(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		bus.addDevice(centralDevicePath("03:00:00:00:00:"+string(rune('a'+i))), metadata)
 	}
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -331,7 +331,7 @@ func TestCentralCandidateExpiry(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	device := bus.addDevice(centralDevicePath("04:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 	clock := &testClock{current: time.Now()}
 	central.now = clock.now
 
@@ -356,7 +356,7 @@ func TestCentralScanRedactsIdentities(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("AA:BB:CC:DD:EE:FF"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	logs := &bytes.Buffer{}
 	central.SetLogger(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -388,14 +388,14 @@ func TestCentralScanUnavailable(t *testing.T) {
 	ctx := context.Background()
 
 	unsupported := newFakeCentral()
-	_, central := newCentralPair(t, unsupported, Config{})
+	central := newCentralPair(t, unsupported)
 	if _, err := central.Scan(ctx); !errors.Is(err, ports.ErrBluetoothUnsupported) {
 		t.Fatalf("missing adapter error = %v", err)
 	}
 
 	off := newFakeCentral()
 	off.addAdapter("hci0", false)
-	_, central = newCentralPair(t, off, Config{})
+	central = newCentralPair(t, off)
 	if _, err := central.Scan(ctx); !errors.Is(err, ports.ErrBluetoothOff) {
 		t.Fatalf("adapter off error = %v", err)
 	}
@@ -415,7 +415,7 @@ func TestCentralScanUnavailable(t *testing.T) {
 func TestCentralCancelledScan(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -431,7 +431,7 @@ func TestCentralClose(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("05:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

@@ -209,7 +209,7 @@ type fakeBridgeObject struct {
 
 // GetProperty returns one property of the fake object.
 func (o *fakeBridgeObject) GetProperty(name string) (dbus.Variant, error) {
-	return o.bus.fakeBlueZ.property(o.path, name)
+	return o.bus.property(o.path, name)
 }
 
 // CallWithContext runs one method of the emulated bus.
@@ -457,7 +457,7 @@ func (f *fakeBridge) remoteCharacteristics(kind PeripheralCharacteristic) []dbus
 // setRemoteValue stores the value of a remote characteristic.
 func (f *fakeBridge) setRemoteValue(path dbus.ObjectPath, value []byte) {
 	f.fakeBlueZ.mu.Lock()
-	if props := f.fakeBlueZ.objects[path][bluezGattCharacteristic]; props != nil {
+	if props := f.objects[path][bluezGattCharacteristic]; props != nil {
 		props[bluezPropValue] = dbus.MakeVariant(value)
 	}
 	f.fakeBlueZ.mu.Unlock()

@@ -180,9 +180,10 @@ func (f *fakeBlueZ) setOwner(owner bool) {
 	f.emit(pathDBus, signalOwnerChanged, []any{serviceName, oldOwner, newOwner})
 }
 
-// setPowered changes the power state of an adapter and emits PropertiesChanged.
-func (f *fakeBlueZ) setPowered(name string, powered bool) {
-	path := fakeAdapterPath(name)
+// setPowered changes the power state of the default adapter and emits
+// PropertiesChanged.
+func (f *fakeBlueZ) setPowered(powered bool) {
+	path := fakeAdapterPath("hci0")
 	f.mu.Lock()
 	interfaces := f.objects[path]
 	if interfaces == nil {

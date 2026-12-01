@@ -16,7 +16,7 @@ func TestDiscoveryExistingAndNewDevices(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	bus.addDevice(centralDevicePath("10:00:00:00:00:01"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -49,7 +49,7 @@ func TestDiscoveryIgnoresUnrelatedServices(t *testing.T) {
 	foreign := bus.addDevice(centralDevicePath("20:00:00:00:00:02"), metadata)
 	bus.adapterName = "hci0"
 
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	events, err := central.Scan(ctx)
@@ -88,7 +88,7 @@ func TestDiscoveryRejectsInvalidMetadata(t *testing.T) {
 	bus.addDevice(centralDevicePath("30:00:00:00:00:04"), truncated)
 	good := bus.addDevice(centralDevicePath("30:00:00:00:00:05"), valid)
 
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	events, err := central.Scan(ctx)
@@ -115,7 +115,7 @@ func TestDiscoveryReleasesSession(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("40:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	events, err := central.Scan(ctx)
@@ -150,7 +150,7 @@ func TestDiscoveryOwnerRestart(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("50:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -185,7 +185,7 @@ func TestDiscoveryAdapterLoss(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("60:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -209,7 +209,7 @@ func TestDiscoveryAdapterOff(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("61:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -219,7 +219,7 @@ func TestDiscoveryAdapterOff(t *testing.T) {
 	}
 	awaitCandidate(t, events)
 
-	bus.setPowered("hci0", false)
+	bus.setPowered(false)
 	awaitScanClosed(t, events)
 	if size := candidateCacheSize(central); size != 0 {
 		t.Fatalf("cache holds %d entries after the adapter went off", size)
@@ -235,7 +235,7 @@ func TestDiscoveryDeviceRemoval(t *testing.T) {
 	metadata := centralMetadata(t)
 	removed := bus.addDevice(centralDevicePath("70:00:00:00:00:01"), metadata)
 	kept := bus.addDevice(centralDevicePath("70:00:00:00:00:02"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -272,7 +272,7 @@ func TestDiscoveryCancelDuringProbe(t *testing.T) {
 	bus.mu.Lock()
 	bus.readDelay = 2 * time.Second
 	bus.mu.Unlock()
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
@@ -295,7 +295,7 @@ func TestDiscoveryFilterShared(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("90:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctxA, cancelA := context.WithCancel(context.Background())
 	defer cancelA()
@@ -338,7 +338,7 @@ func candidateCacheSize(central *Central) int {
 func TestDiscoveryNameOwnerSignal(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()

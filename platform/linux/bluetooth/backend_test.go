@@ -84,7 +84,7 @@ func TestBackendRefusesAnUnusableRadio(t *testing.T) {
 		want    error
 	}{
 		"adapter off": {
-			prepare: func(bus *fakeBridge) { bus.setPowered("hci0", false) },
+			prepare: func(bus *fakeBridge) { bus.setPowered(false) },
 			want:    ports.ErrBluetoothOff,
 		},
 		"permission denied": {
@@ -206,7 +206,7 @@ func TestBackendMetadataUpdateReachesTheApplication(t *testing.T) {
 	if !ok {
 		t.Fatal("the metadata characteristic is not exported")
 	}
-	value, dbusErr := object.ReadValue(testReadOptions(testDevicePath, 0, testWriteMTU))
+	value, dbusErr := object.ReadValue(testReadOptions(0))
 	if dbusErr != nil {
 		t.Fatalf("read metadata: %v", dbusErr)
 	}

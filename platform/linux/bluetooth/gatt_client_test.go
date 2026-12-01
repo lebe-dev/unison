@@ -23,7 +23,7 @@ func TestGATTClientReusesConnection(t *testing.T) {
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("A0:00:00:00:00:01"), metadata)
 	device.setConnected(true)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	peer, err := central.Connect(context.Background(), token)
@@ -77,7 +77,7 @@ func TestGATTClientConnectsNewDevice(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("A1:00:00:00:00:01"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	peer, err := central.Connect(context.Background(), token)
@@ -104,7 +104,7 @@ func TestGATTClientWaitsForServices(t *testing.T) {
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("A2:00:00:00:00:01"), metadata)
 	device.setAutoResolve(false)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	done := make(chan error, 1)
@@ -130,7 +130,7 @@ func TestGATTClientConnectTimeout(t *testing.T) {
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("A3:00:00:00:00:01"), metadata)
 	device.setAutoResolve(false)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
@@ -159,7 +159,7 @@ func TestGATTClientConnectFailures(t *testing.T) {
 			metadata := centralMetadata(t)
 			device := bus.addDevice(centralDevicePath("A4:00:00:00:00:01"), metadata)
 			bus.fail(bluezDevice+".Connect", testCase.reason)
-			_, central := newCentralPair(t, bus, Config{})
+			central := newCentralPair(t, bus)
 
 			token := storedToken(central, device, metadata)
 			_, err := central.Connect(context.Background(), token)
@@ -192,7 +192,7 @@ func TestGATTClientRejectsBadService(t *testing.T) {
 			device := bus.addDevice(centralDevicePath("A5:00:00:00:00:01"), metadata)
 			device.setConnected(true)
 			testCase.mutate(device)
-			_, central := newCentralPair(t, bus, Config{})
+			central := newCentralPair(t, bus)
 
 			token := storedToken(central, device, metadata)
 			_, err := central.Connect(context.Background(), token)
@@ -208,7 +208,7 @@ func TestGATTClientDeviceRemoved(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	device := bus.addDevice(centralDevicePath("A6:00:00:00:00:01"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	device.remove()
@@ -220,7 +220,7 @@ func TestGATTClientDeviceRemoved(t *testing.T) {
 func TestGATTClientConnectUnknownToken(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	if _, err := central.Connect(context.Background(), "peer-404"); !errors.Is(err, platformbluetooth.ErrCandidate) {
 		t.Fatalf("unknown token error = %v", err)
@@ -235,7 +235,7 @@ func TestGATTClientDisconnectIsLinkLost(t *testing.T) {
 	device.setAutoResolve(false)
 	device.setConnected(true)
 	device.setResolved(false)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	token := storedToken(central, device, metadata)
 	done := make(chan error, 1)
@@ -260,7 +260,7 @@ func TestGATTClientConnectDuringScan(t *testing.T) {
 	bus.addAdapter("hci0", true)
 	metadata := centralMetadata(t)
 	bus.addDevice(centralDevicePath("A8:00:00:00:00:01"), metadata)
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -283,7 +283,7 @@ func TestGATTClientTokenAfterScanStop(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
 	bus.addDevice(centralDevicePath("A9:00:00:00:00:01"), centralMetadata(t))
-	_, central := newCentralPair(t, bus, Config{})
+	central := newCentralPair(t, bus)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	events, err := central.Scan(ctx)
