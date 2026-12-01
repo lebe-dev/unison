@@ -85,6 +85,16 @@ func activationFactory(class string, iid GUID) (uintptr, error) {
 	}
 	defer name.Close()
 
+	result, code := activationFactoryHandle(name, iid)
+	if err := errorFor(code); err != nil {
+		return 0, err
+	}
+	return result, nil
+}
+
+// activationFactoryHandle returns the activation factory of an existing class
+// string and the raw result code of RoGetActivationFactory.
+func activationFactoryHandle(name HString, iid GUID) (uintptr, HResult) {
 	var result uintptr
 	code, _, _ := procRoGetActivationFactory.Call(
 		name.handle,
@@ -92,10 +102,7 @@ func activationFactory(class string, iid GUID) (uintptr, error) {
 		uintptr(unsafe.Pointer(&result)),
 	)
 	runtime.KeepAlive(&iid)
-	if err := errorFor(HResult(uint32(code))); err != nil {
-		return 0, err
-	}
-	return result, nil
+	return result, HResult(uint32(code))
 }
 
 // activateInstance creates an instance of a runtime class through its default

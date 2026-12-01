@@ -2,10 +2,11 @@
 
 package winrt
 
-// apartmentInit joins the multithreaded apartment of the current thread.
-func apartmentInit() error {
+// apartmentInitCode joins the multithreaded apartment and returns the raw
+// result code of RoInitialize.
+func apartmentInitCode() HResult {
 	code, _, _ := procRoInitialize.Call(roInitMultithreaded)
-	return errorFor(HResult(uint32(code)))
+	return HResult(uint32(code))
 }
 
 // apartmentUninit leaves the apartment of the current thread.

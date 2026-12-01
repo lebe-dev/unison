@@ -24,6 +24,14 @@ func runItem(t *testing.T, name string) {
 	}
 }
 
+// TestT43Diag prints the ABI steps of the adapter activation. It runs without
+// the hardware gate, because it reads no device data and starts no radio.
+func TestT43Diag(t *testing.T) {
+	if err := RunDiag(t.Context(), t.Logf); err != nil {
+		t.Fatalf("diag: %v", err)
+	}
+}
+
 // TestT43Environment records the OS build, the adapter and the role flags.
 func TestT43Environment(t *testing.T) {
 	runItem(t, "environment")

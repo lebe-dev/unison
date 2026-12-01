@@ -22,6 +22,7 @@ type Runtime struct {
 	stopped  chan struct{}
 	started  chan struct{}
 	startErr error
+	initCode HResult
 
 	generation atomic.Uint64
 	closed     atomic.Bool
@@ -68,7 +69,8 @@ func (r *Runtime) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := apartmentInit(); err != nil {
+	r.initCode = apartmentInitCode()
+	if err := errorFor(r.initCode); err != nil {
 		r.startErr = err
 		close(r.started)
 		close(r.stopped)

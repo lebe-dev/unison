@@ -63,6 +63,7 @@ const (
 	slotAdapter3ExtendedAdvertising  = 6
 	slotAdapter3MaxAdvertisementSize = 7
 
+	slotAdapterStaticsSelector   = 6
 	slotAdapterStaticsGetDefault = 8
 
 	slotDeviceStaticsFromAddress = 7

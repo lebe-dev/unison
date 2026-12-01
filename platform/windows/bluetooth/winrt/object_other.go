@@ -6,8 +6,8 @@ package winrt
 // package usable off Windows, so the transport tests compile and run. Every
 // call that would reach COM reports ErrUnsupported.
 
-// apartmentInit joins no apartment, because the platform has none.
-func apartmentInit() error { return nil }
+// apartmentInitCode reports the success of a platform without an apartment.
+func apartmentInitCode() HResult { return 0 }
 
 // apartmentUninit leaves no apartment.
 func apartmentUninit() {}

@@ -35,8 +35,12 @@ const usage = `btspike - Windows Bluetooth spike of T43
 
 usage: btspike <item>
        btspike all
+       btspike diag
 
-items that need no peer:
+diagnostic:
+  diag              ABI steps of the adapter activation, one line per step
+                    no peer, no radio, nothing changed
+
   environment       OS build, adapter role flags, package identity
   advertise         start the GATT server and watch the advertisement
   packaging         provider, advertisement and watcher without package identity
@@ -55,7 +59,7 @@ items that need a peer:
                     peer: Pixel 11 Pro; the owner is at the keyboard
 
 environment:
-  BTSPIKE_HARDWARE=1      required, the command does nothing without it
+  BTSPIKE_HARDWARE=1      required for every item except diag
   BTSPIKE_RESULT_DIR      result directory, default t43-results
   BTSPIKE_WINDOW          notification window, default 2
   BTSPIKE_PEER_WAIT       peer wait, default 10m
@@ -96,6 +100,8 @@ func run(args []string, stdout, stderr *os.File) int {
 		return exitUsage
 	case "all":
 		return runAll(stdout, stderr)
+	case "diag":
+		return runDiag(stdout, stderr)
 	}
 	item, ok := winbluetooth.LookupItem(name)
 	if !ok {
@@ -110,6 +116,23 @@ func run(args []string, stdout, stderr *os.File) int {
 		logf(stdout, "item %s needs %s; start the peer first", item.Name, item.Peer)
 	}
 	return execute(stdout, stderr, item.Name)
+}
+
+// runDiag prints the ABI steps of the adapter activation. It changes nothing
+// and reads no device data, so it needs no peer and no radio.
+func runDiag(stdout, stderr *os.File) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+	logf(stdout, "running diag")
+	err := winbluetooth.RunDiag(ctx, func(format string, args ...any) {
+		logf(stdout, format, args...)
+	})
+	if err != nil {
+		_, _ = fmt.Fprintf(stderr, "btspike: diag failed: %v\n", err)
+		return exitItem
+	}
+	logf(stdout, "diag done")
+	return exitOK
 }
 
 // runAll runs the items that need no peer.
