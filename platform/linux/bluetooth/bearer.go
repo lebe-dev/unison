@@ -1,10 +1,8 @@
 package bluetooth
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"sync"
 	"sync/atomic"
@@ -14,54 +12,12 @@ import (
 	"github.com/lebe-dev/unison/internal/platformbluetooth"
 )
 
-// Limits and slices of one bearer.
-const (
-	// fragmentQueueSize bounds the characteristic values waiting for the
-	// packet layer. A full queue drops the value, because a GATT notification
-	// cannot be backpressured: the peer retransmits the lost datagram.
-	fragmentQueueSize = 64
-	// fragmentWindowSize is the number of fragments a link may hand to the
-	// platform before the platform call returns the credit. It matches the
-	// credit window of the packet layer.
-	fragmentWindowSize = corebt.DefaultCredits
-	// readSlice bounds one wait for a characteristic value.
-	readSlice = 250 * time.Millisecond
-	// writeSlice bounds one write to an acquired characteristic.
-	writeSlice = 500 * time.Millisecond
-	// preludeWait bounds the wait for the control report that precedes the
-	// first fragment of an accepted link.
-	preludeWait = 250 * time.Millisecond
-)
+// readSlice bounds one wait for a characteristic value.
+const readSlice = 250 * time.Millisecond
 
-// fragmentWindow is the send credit of one link. A fragment keeps its credit
-// until the platform call that carried it returned.
-type fragmentWindow struct{ slots chan struct{} }
-
-// newFragmentWindow returns an empty window with room for fragmentWindowSize
-// fragments.
-func newFragmentWindow() *fragmentWindow {
-	return &fragmentWindow{slots: make(chan struct{}, fragmentWindowSize)}
-}
-
-// take reserves one credit. It returns the link error when the link stops.
-func (w *fragmentWindow) take(ctx context.Context, done <-chan struct{}, failure func() error) error {
-	select {
-	case w.slots <- struct{}{}:
-		return nil
-	case <-done:
-		return failure()
-	case <-ctx.Done():
-		return ctx.Err()
-	}
-}
-
-// release returns one credit.
-func (w *fragmentWindow) release() {
-	select {
-	case <-w.slots:
-	default:
-	}
-}
+// preludeWait bounds the wait for the control report that precedes the first
+// fragment of an accepted link.
+const preludeWait = 250 * time.Millisecond
 
 // peripheralBearer is the data plane of one accepted link generation. It turns
 // uplink writes into inbound fragments and downlink values into outbound ones.
@@ -70,22 +26,14 @@ func (w *fragmentWindow) release() {
 // closed generation has no reader left. The payload is fixed when the link
 // starts: a later control report does not renegotiate a running link.
 type peripheralBearer struct {
-	link *PeripheralLink
-	log  *slog.Logger
-
-	values chan []byte
-	done   chan struct{}
-	once   sync.Once
-	window *fragmentWindow
+	link      *PeripheralLink
+	log       *slog.Logger
+	fragments *fragmentLink
 
 	mtu       int
 	peer      atomic.Int64
-	dropped   atomic.Uint64
 	loopDone  chan struct{}
 	closeOnce sync.Once
-
-	mu  sync.Mutex
-	err error
 }
 
 // peripheralBearer implements the platform link.
@@ -98,12 +46,10 @@ func newPeripheralBearer(link *PeripheralLink, log *slog.Logger) *peripheralBear
 		log = slog.New(slog.DiscardHandler)
 	}
 	bearer := &peripheralBearer{
-		link:     link,
-		log:      log,
-		values:   make(chan []byte, fragmentQueueSize),
-		done:     make(chan struct{}),
-		window:   newFragmentWindow(),
-		loopDone: make(chan struct{}),
+		link:      link,
+		log:       log,
+		fragments: newFragmentLink(nil),
+		loopDone:  make(chan struct{}),
 	}
 	bearer.prelude()
 	bearer.mtu = bearer.negotiated()
@@ -132,7 +78,7 @@ func (b *peripheralBearer) apply(write PeripheralWrite) {
 			b.peer.Store(int64(payload))
 		}
 	case PeripheralUplink:
-		b.push(write.Value)
+		b.fragments.push(write.Value, b.log)
 	}
 }
 
@@ -153,7 +99,7 @@ func (b *peripheralBearer) negotiated() int {
 func (b *peripheralBearer) loop() {
 	defer close(b.loopDone)
 	for {
-		if b.failed() {
+		if b.fragments.failed() {
 			return
 		}
 		write, err := b.link.Next(readSlice)
@@ -161,7 +107,7 @@ func (b *peripheralBearer) loop() {
 		case errors.Is(err, ErrPeripheralTimeout):
 			continue
 		case err != nil:
-			b.fail(peripheralFailure(err))
+			b.fragments.fail(peripheralFailure(err))
 			return
 		}
 		b.apply(write)
@@ -176,14 +122,7 @@ func (b *peripheralBearer) MTU() int { return b.mtu }
 
 // ReadFragment returns the next fragment of the central.
 func (b *peripheralBearer) ReadFragment(ctx context.Context) ([]byte, error) {
-	select {
-	case value := <-b.values:
-		return value, nil
-	case <-b.done:
-		return nil, b.failure()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	return b.fragments.read(ctx)
 }
 
 // WriteFragment notifies one fragment to the central.
@@ -191,24 +130,18 @@ func (b *peripheralBearer) WriteFragment(ctx context.Context, fragment []byte) e
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	switch {
-	case len(fragment) == 0:
-		return corebt.ErrShortFragment
-	case len(fragment) > b.mtu:
-		return fmt.Errorf("%w: %d > %d", corebt.ErrFragmentTooLarge, len(fragment), b.mtu)
-	}
-	if err := b.window.take(ctx, b.done, b.failure); err != nil {
-		return err
-	}
-	defer b.window.release()
+	return b.fragments.write(ctx, fragment, b.mtu, b.send)
+}
 
+// send notifies one fragment on the downlink characteristic.
+func (b *peripheralBearer) send(_ context.Context, fragment []byte) error {
 	err := b.link.Send(PeripheralDownlink, fragment)
 	if err == nil {
 		return nil
 	}
 	mapped := sendFailure(err)
 	if !errors.Is(mapped, corebt.ErrQueueFull) {
-		b.fail(mapped)
+		b.fragments.fail(mapped)
 	}
 	return mapped
 }
@@ -216,53 +149,11 @@ func (b *peripheralBearer) WriteFragment(ctx context.Context, fragment []byte) e
 // Close ends the generation and releases the link of the peripheral.
 func (b *peripheralBearer) Close() error {
 	b.closeOnce.Do(func() {
-		b.fail(corebt.ErrClosed)
+		b.fragments.fail(corebt.ErrClosed)
 		<-b.loopDone
 		_ = b.link.Close()
 	})
 	return nil
-}
-
-// push queues one fragment without blocking the read loop.
-func (b *peripheralBearer) push(value []byte) {
-	select {
-	case b.values <- bytes.Clone(value):
-	default:
-		b.dropped.Add(1)
-		b.log.Debug("bluetooth fragment dropped", "reason", corebt.CloseQueueFull.String())
-	}
-}
-
-// fail stops the bearer with the first error.
-func (b *peripheralBearer) fail(err error) {
-	if err == nil {
-		err = corebt.ErrLinkLost
-	}
-	b.once.Do(func() {
-		b.mu.Lock()
-		if b.err == nil {
-			b.err = err
-		}
-		b.mu.Unlock()
-		close(b.done)
-	})
-}
-
-// failure returns the error that stopped the bearer.
-func (b *peripheralBearer) failure() error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	return b.err
-}
-
-// failed reports whether the bearer stopped.
-func (b *peripheralBearer) failed() bool {
-	select {
-	case <-b.done:
-		return true
-	default:
-		return false
-	}
 }
 
 // peripheralFailure maps an error of a peripheral link to the bearer error.

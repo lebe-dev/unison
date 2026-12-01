@@ -1,7 +1,6 @@
 package bluetooth
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -10,7 +9,6 @@ import (
 	"net"
 	"os"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/godbus/dbus/v5"
@@ -30,6 +28,9 @@ const (
 	gattKeyType      = "type"
 	gattWriteCommand = "command"
 	gattWriteRequest = "request"
+
+	// writeSlice bounds one write to an acquired characteristic.
+	writeSlice = 500 * time.Millisecond
 )
 
 // linkMatchRules subscribe the data plane of one connected device. The queue of
@@ -48,15 +49,12 @@ var linkMatchRules = []string{
 // characteristic before the first fragment, so the peripheral sends fragments
 // the central can parse.
 type centralBearer struct {
-	bus  Bus
-	peer *Peer
-	log  *slog.Logger
+	bus       Bus
+	peer      *Peer
+	log       *slog.Logger
+	fragments *fragmentLink
 
-	queue  *signalQueue
-	values chan []byte
-	done   chan struct{}
-	once   sync.Once
-	window *fragmentWindow
+	queue *signalQueue
 
 	mtu int
 	// write and notify are the acquired characteristics of the optional fast
@@ -67,13 +65,9 @@ type centralBearer struct {
 	downlink bool
 	control  bool
 
-	dropped   atomic.Uint64
 	loopDone  chan struct{}
 	fileDone  chan struct{}
 	closeOnce sync.Once
-
-	mu  sync.Mutex
-	err error
 }
 
 // centralBearer implements the platform link.
@@ -95,13 +89,11 @@ func openCentralLink(ctx context.Context, bus Bus, peer *Peer, log *slog.Logger)
 		bus:      bus,
 		peer:     peer,
 		log:      log,
-		values:   make(chan []byte, fragmentQueueSize),
-		done:     make(chan struct{}),
-		window:   newFragmentWindow(),
 		loopDone: make(chan struct{}),
 		fileDone: make(chan struct{}),
 		mtu:      defaultPayload,
 	}
+	link.fragments = newFragmentLink(link.release)
 	link.queue = newSignalQueue(bus, nil)
 	for _, rule := range linkMatchRules {
 		if err := link.queue.addMatch(rule); err != nil {
@@ -111,7 +103,7 @@ func openCentralLink(ctx context.Context, bus Bus, peer *Peer, log *slog.Logger)
 	}
 
 	if err := link.negotiate(ctx); err != nil {
-		link.fail(err)
+		link.fragments.fail(err)
 		return nil, err
 	}
 	go link.loop()
@@ -188,11 +180,11 @@ func (l *centralBearer) loop() {
 	defer close(l.loopDone)
 	for {
 		select {
-		case <-l.done:
+		case <-l.fragments.done:
 			return
 		case signal, ok := <-l.queue.events():
 			if !ok {
-				l.fail(corebt.ErrLinkLost)
+				l.fragments.fail(corebt.ErrLinkLost)
 				return
 			}
 			if !l.handleSignal(signal) {
@@ -215,7 +207,7 @@ func (l *centralBearer) handleSignal(signal *dbus.Signal) bool {
 		name, _ := signal.Body[0].(string)
 		owner, _ := signal.Body[2].(string)
 		if name == serviceName && owner == "" {
-			l.fail(corebt.ErrLinkLost)
+			l.fragments.fail(corebt.ErrLinkLost)
 			return false
 		}
 	case signalInterfacesRemoved:
@@ -223,7 +215,7 @@ func (l *centralBearer) handleSignal(signal *dbus.Signal) bool {
 			return true
 		}
 		if path, _ := signal.Body[0].(dbus.ObjectPath); path == l.peer.path {
-			l.fail(corebt.ErrLinkLost)
+			l.fragments.fail(corebt.ErrLinkLost)
 			return false
 		}
 	case signalPropertiesChanged:
@@ -242,7 +234,7 @@ func (l *centralBearer) handleSignal(signal *dbus.Signal) bool {
 			// Only the downlink carries fragments. The payload of the link is
 			// fixed at negotiation, so a control value of the peer is ignored.
 			if signal.Path == l.peer.chars.downlink {
-				l.push(value)
+				l.fragments.push(value, l.log)
 			}
 		case bluezDevice:
 			if signal.Path != l.peer.path {
@@ -250,7 +242,7 @@ func (l *centralBearer) handleSignal(signal *dbus.Signal) bool {
 			}
 			if variant, ok := changed[bluezPropConnected]; ok {
 				if connected, _ := variant.Value().(bool); !connected {
-					l.fail(corebt.ErrLinkLost)
+					l.fragments.fail(corebt.ErrLinkLost)
 					return false
 				}
 			}
@@ -264,18 +256,18 @@ func (l *centralBearer) readAcquired() {
 	defer close(l.fileDone)
 	buf := make([]byte, corebt.MaxMTU)
 	for {
-		if l.stopped() {
+		if l.fragments.failed() {
 			return
 		}
 		_ = l.notify.SetReadDeadline(time.Now().Add(readSlice))
 		n, err := l.notify.Read(buf)
 		switch {
 		case err == nil && n > 0:
-			l.push(buf[:n])
+			l.fragments.push(buf[:n], l.log)
 		case errors.Is(err, os.ErrDeadlineExceeded):
 			continue
 		default:
-			l.fail(acquiredFailure(err))
+			l.fragments.fail(acquiredFailure(err))
 			return
 		}
 	}
@@ -289,14 +281,7 @@ func (l *centralBearer) MTU() int { return l.mtu }
 
 // ReadFragment returns the next fragment of the peer.
 func (l *centralBearer) ReadFragment(ctx context.Context) ([]byte, error) {
-	select {
-	case value := <-l.values:
-		return value, nil
-	case <-l.done:
-		return nil, l.failure()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	return l.fragments.read(ctx)
 }
 
 // WriteFragment sends one fragment on the uplink.
@@ -304,17 +289,11 @@ func (l *centralBearer) WriteFragment(ctx context.Context, fragment []byte) erro
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	switch {
-	case len(fragment) == 0:
-		return corebt.ErrShortFragment
-	case len(fragment) > l.mtu:
-		return fmt.Errorf("%w: %d > %d", corebt.ErrFragmentTooLarge, len(fragment), l.mtu)
-	}
-	if err := l.window.take(ctx, l.done, l.failure); err != nil {
-		return err
-	}
-	defer l.window.release()
+	return l.fragments.write(ctx, fragment, l.mtu, l.send)
+}
 
+// send writes one fragment on the acquired or the stable uplink path.
+func (l *centralBearer) send(ctx context.Context, fragment []byte) error {
 	if l.write != nil {
 		return l.writeAcquired(ctx, fragment)
 	}
@@ -334,7 +313,7 @@ func (l *centralBearer) writeValue(ctx context.Context, fragment []byte) error {
 		return err
 	}
 	mapped := linkFailure(err)
-	l.fail(mapped)
+	l.fragments.fail(mapped)
 	return mapped
 }
 
@@ -353,7 +332,7 @@ func (l *centralBearer) writeAcquired(ctx context.Context, fragment []byte) erro
 			continue
 		default:
 			mapped := acquiredFailure(err)
-			l.fail(mapped)
+			l.fragments.fail(mapped)
 			return mapped
 		}
 	}
@@ -363,7 +342,7 @@ func (l *centralBearer) writeAcquired(ctx context.Context, fragment []byte) erro
 // connection.
 func (l *centralBearer) Close() error {
 	l.closeOnce.Do(func() {
-		l.fail(corebt.ErrClosed)
+		l.fragments.fail(corebt.ErrClosed)
 		<-l.loopDone
 		if l.notify != nil {
 			<-l.fileDone
@@ -373,54 +352,12 @@ func (l *centralBearer) Close() error {
 	return nil
 }
 
-// push queues one fragment without blocking the signal loop.
-func (l *centralBearer) push(value []byte) {
-	select {
-	case l.values <- bytes.Clone(value):
-	default:
-		l.dropped.Add(1)
-	}
-}
-
-// fail stops the link with the first error and releases its resources.
-func (l *centralBearer) fail(err error) {
-	if err == nil {
-		err = corebt.ErrLinkLost
-	}
-	l.once.Do(func() {
-		l.mu.Lock()
-		if l.err == nil {
-			l.err = err
-		}
-		l.mu.Unlock()
-		close(l.done)
-		l.release()
-	})
-}
-
-// failure returns the error that stopped the link.
-func (l *centralBearer) failure() error {
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.err
-}
-
-// stopped reports whether the link ended.
-func (l *centralBearer) stopped() bool {
-	select {
-	case <-l.done:
-		return true
-	default:
-		return false
-	}
-}
-
 // contextError reports the reason a write must stop. A nil result means the
 // write may continue.
 func (l *centralBearer) contextError(ctx context.Context) error {
 	select {
-	case <-l.done:
-		return l.failure()
+	case <-l.fragments.done:
+		return l.fragments.failure()
 	default:
 	}
 	if ctx != nil {

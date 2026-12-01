@@ -740,7 +740,7 @@ func TestLinkIgnoresAMalformedControlReport(t *testing.T) {
 	if !ok || string(value) != "data" {
 		t.Fatalf("the link delivered %q after a malformed report", value)
 	}
-	if getErr := link.(*peripheralBearer).failure(); getErr != nil {
+	if getErr := link.(*peripheralBearer).fragments.failure(); getErr != nil {
 		t.Fatalf("the malformed report closed the link with %v", getErr)
 	}
 }
