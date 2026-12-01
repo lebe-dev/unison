@@ -1,0 +1,253 @@
+package bluetooth
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/lebe-dev/unison/core/ports"
+)
+
+// TestStateMapping checks the port state of every backend situation.
+func TestStateMapping(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(*fakeBlueZ, *testing.T) *Radio
+		want  ports.BluetoothState
+	}{
+		{
+			name: "no bus",
+			setup: func(_ *fakeBlueZ, t *testing.T) *Radio {
+				return newTestRadio(t, nil, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoBus},
+		},
+		{
+			name: "no bluez owner",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.addAdapter("hci0", true)
+				fake.setOwner(false)
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoOwner},
+		},
+		{
+			name: "no adapter",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoAdapter},
+		},
+		{
+			name: "partial manager",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.addPartialAdapter("hci0", true)
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoAdapter},
+		},
+		{
+			name: "adapter off",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.addAdapter("hci0", false)
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionGranted,
+				Adapter:    ports.AdapterOff,
+				Detail:     detailOff,
+			},
+		},
+		{
+			name: "adapter on",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.addAdapter("hci0", true)
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionGranted,
+				Adapter:    ports.AdapterOn,
+			},
+		},
+		{
+			name: "objects access denied",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failObjects("org.freedesktop.DBus.Error.AccessDenied")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionDenied,
+				Detail:     detailPermission,
+			},
+		},
+		{
+			name: "bluez not authorized",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failObjects("org.bluez.Error.NotAuthorized")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionDenied,
+				Detail:     detailPermission,
+			},
+		},
+		{
+			name: "owner access denied",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failOwner("org.freedesktop.DBus.Error.AccessDenied")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionDenied,
+				Detail:     detailPermission,
+			},
+		},
+		{
+			name: "service error",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failObjects("org.freedesktop.DBus.Error.Failed")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported: true,
+				Detail:    detailNoService,
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			radio := test.setup(newFakeBlueZ(), t)
+			if err := radio.Start(context.Background()); err != nil {
+				t.Fatalf("start: %v", err)
+			}
+			got := radio.State()
+			if got != test.want {
+				t.Fatalf("state:\n got %+v\nwant %+v", got, test.want)
+			}
+		})
+	}
+}
+
+// TestStateOwnerRestart keeps the radio alive across a BlueZ restart.
+func TestStateOwnerRestart(t *testing.T) {
+	fake := newFakeBlueZ()
+	fake.addAdapter("hci0", true)
+	radio := newTestRadio(t, fake, Config{})
+
+	if err := radio.Start(context.Background()); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Adapter == ports.AdapterOn
+	})
+	drainChanged(radio.StateChanged())
+
+	fake.setOwner(false)
+	state := waitState(t, radio, func(state ports.BluetoothState) bool {
+		return !state.Supported
+	})
+	if state.Detail != detailNoOwner {
+		t.Fatalf("detail: %q", state.Detail)
+	}
+	waitChanged(t, radio.StateChanged())
+
+	fake.setOwner(true)
+	state = waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Adapter == ports.AdapterOn
+	})
+	if !state.Supported || state.Permission != ports.PermissionGranted {
+		t.Fatalf("state: %+v", state)
+	}
+	waitAdapter(t, radio, "hci0")
+}
+
+// TestStatePermissionAfterStart reports a permission loss that arrives with a
+// later object manager signal.
+func TestStatePermissionAfterStart(t *testing.T) {
+	fake := newFakeBlueZ()
+	fake.addAdapter("hci0", true)
+	radio := newTestRadio(t, fake, Config{})
+
+	if err := radio.Start(context.Background()); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Adapter == ports.AdapterOn
+	})
+
+	fake.failObjects("org.freedesktop.DBus.Error.AccessDenied")
+	fake.addAdapter("hci1", true)
+	state := waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Permission == ports.PermissionDenied
+	})
+	if !state.Supported || state.Detail != detailPermission {
+		t.Fatalf("state: %+v", state)
+	}
+}
+
+// TestStateChangedCoalesced floods power changes without reading the change
+// channel, so the signal loop must never block on it.
+func TestStateChangedCoalesced(t *testing.T) {
+	fake := newFakeBlueZ()
+	fake.addAdapter("hci0", true)
+	radio := newTestRadio(t, fake, Config{})
+
+	if err := radio.Start(context.Background()); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Adapter == ports.AdapterOn
+	})
+	drainChanged(radio.StateChanged())
+
+	done := make(chan struct{})
+	go func() {
+		for i := 0; i < 500; i++ {
+			fake.setPowered("hci0", i%2 == 0)
+		}
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(2 * time.Second):
+		t.Fatal("the state loop blocked on a change notification")
+	}
+
+	waitState(t, radio, func(state ports.BluetoothState) bool {
+		return state.Adapter == ports.AdapterOff
+	})
+	if pending := len(radio.StateChanged()); pending > 1 {
+		t.Fatalf("pending notifications: %d", pending)
+	}
+	drainChanged(radio.StateChanged())
+}
+
+// TestStateRedaction proves that a failed bus call does not leak the object
+// path carried by the D-Bus error.
+func TestStateRedaction(t *testing.T) {
+	fake := newFakeBlueZ()
+	fake.failObjects("org.freedesktop.DBus.Error.Failed")
+	radio := newTestRadio(t, fake, Config{})
+
+	if err := radio.Start(context.Background()); err != nil {
+		t.Fatalf("start: %v", err)
+	}
+	state := radio.State()
+	text := fmt.Sprintf("%+v", state)
+	for _, secret := range []string{"/org/bluez", "hci0", "AA:BB", "fake hci"} {
+		if strings.Contains(text, secret) {
+			t.Fatalf("state %q contains %q", text, secret)
+		}
+	}
+	if state.Detail != detailNoService {
+		t.Fatalf("detail: %q", state.Detail)
+	}
+}
