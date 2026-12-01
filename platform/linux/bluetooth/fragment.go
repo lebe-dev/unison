@@ -107,8 +107,12 @@ func (l *fragmentLink) write(ctx context.Context, fragment []byte, mtu int, send
 	return send(ctx, fragment)
 }
 
-// push queues one inbound fragment without waiting for the reader.
+// push queues one inbound fragment without waiting for the reader. An empty
+// value is not a fragment and is ignored.
 func (l *fragmentLink) push(value []byte, log *slog.Logger) {
+	if len(value) == 0 {
+		return
+	}
 	select {
 	case l.values <- bytes.Clone(value):
 	default:

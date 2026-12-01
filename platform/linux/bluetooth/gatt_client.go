@@ -90,7 +90,7 @@ func (p *Peer) Disconnect(ctx context.Context) error {
 	if p.central != nil {
 		p.central.dropCandidate(p.path)
 	}
-	if err != nil && errors.Is(err, platformbluetooth.ErrCandidate) {
+	if errors.Is(err, platformbluetooth.ErrCandidate) {
 		return nil
 	}
 	return err
