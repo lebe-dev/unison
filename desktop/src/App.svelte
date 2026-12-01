@@ -70,6 +70,17 @@
     }
   });
 
+  // A completed pairing leaves the pairing screen for the device list.
+  let pairedCount = 0;
+  $effect(() => {
+    if (pairing.pairedCount === pairedCount) {
+      return;
+    }
+    pairedCount = pairing.pairedCount;
+    pairing.result = null;
+    active = "devices";
+  });
+
   onMount(() => {
     pairing.start();
     dashboard.start();

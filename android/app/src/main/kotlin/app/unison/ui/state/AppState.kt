@@ -1273,6 +1273,24 @@ class AppState(
         }
     }
 
+    /**
+     * Closes the window once a device joined, so the add screen returns to the
+     * devices. The core may have closed the window itself, which is not a
+     * failure of the screen.
+     */
+    private fun closePairingWindowAfterPair() {
+        closePairingState()
+        scope.launch {
+            try {
+                core.closePairingWindow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The window may already be closed.
+            }
+        }
+    }
+
     /** Tells the user about a peer that speaks another protocol version. */
     private fun onPeerCompatibilityEvent(event: Mobile.Event) {
         if (!event.hasEvent() || event.event.kind != Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE) {
@@ -1342,10 +1360,7 @@ class AppState(
                     )
                 }
                 mutableNotices.tryEmit(R.string.pairing_paired_notice)
-                scope.launch {
-                    loadPairingQr()
-                    loadPairingCandidates()
-                }
+                closePairingWindowAfterPair()
             }
             Local.EventKind.EVENT_KIND_PAIRING_FAILED ->
                 mutablePairing.update {

@@ -68,6 +68,7 @@ describe("PairingStore", () => {
     pairing.result = null;
     pairing.error = null;
     pairing.busy = false;
+    pairing.pairedCount = 0;
     pairing.role = Role.PERSONAL;
     vi.mocked(client.listPairingCandidates).mockResolvedValue(candidates("192.0.2.6:1234"));
     vi.mocked(client.getPairingQr).mockResolvedValue(
@@ -118,7 +119,7 @@ describe("PairingStore", () => {
     expect(client.getPairingQr).toHaveBeenCalledTimes(2);
   });
 
-  it("hides the code once a device is paired", async () => {
+  it("closes the window once a device is paired", async () => {
     let emit: (event: DaemonEvent) => void = () => {};
     vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
       emit = handler;
@@ -133,15 +134,12 @@ describe("PairingStore", () => {
     emit(create(EventSchema, { kind: EventKind.PAIRING_PAIRED, name: "Pixel" }));
     await vi.advanceTimersByTimeAsync(0);
 
+    expect(client.closePairingWindow).toHaveBeenCalledTimes(1);
+    expect(pairing.window).toBeNull();
     expect(pairing.qr).toBeNull();
-    expect(client.getPairingQr).toHaveBeenCalledTimes(1);
-
-    await pairing.extend();
-    expect(pairing.qr).toBeNull();
-    expect(client.getPairingQr).toHaveBeenCalledTimes(1);
-
-    await pairing.open();
-    expect(pairing.qr).not.toBeNull();
+    expect(pairing.candidates).toEqual([]);
+    expect(pairing.result?.paired).toBe(true);
+    expect(pairing.pairedCount).toBe(1);
   });
 
   it("has no code without a window", async () => {

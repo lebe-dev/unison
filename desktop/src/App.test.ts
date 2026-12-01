@@ -73,6 +73,8 @@ vi.mock("./lib/pairing.svelte", () => ({
     confirm: vi.fn(),
     reject: vi.fn(),
     error: null,
+    result: null,
+    pairedCount: 0,
   },
 }));
 

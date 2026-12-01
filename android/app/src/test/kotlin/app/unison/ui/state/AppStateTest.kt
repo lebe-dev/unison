@@ -335,12 +335,12 @@ class AppStateTest {
                 .build()
         var candidates: List<Local.PairingCandidate> = emptyList()
         var scanFailure: Exception? = null
-        var qrCalls = 0
         val openedRoles = mutableListOf<Local.Role>()
         val started = mutableListOf<String>()
         val confirmed = mutableListOf<String>()
         val rejected = mutableListOf<String>()
         val scanned = mutableListOf<String>()
+        var closeCalls = 0
 
         override suspend fun openPairingWindow(role: Local.Role): Local.PairingWindow {
             openedRoles += role
@@ -352,12 +352,11 @@ class AppStateTest {
             return window
         }
 
-        override suspend fun closePairingWindow() = Unit
-
-        override suspend fun pairingQr(addrs: List<String>): Local.PairingQr {
-            qrCalls++
-            return qr
+        override suspend fun closePairingWindow() {
+            closeCalls++
         }
+
+        override suspend fun pairingQr(addrs: List<String>): Local.PairingQr = qr
 
         override suspend fun scanPairingQr(uri: String) {
             scanFailure?.let { throw it }
@@ -2005,13 +2004,12 @@ class AppStateTest {
         }
 
     @Test
-    fun pairedEventShowsTheResultAndReloadsTheCode() =
+    fun pairedEventClosesTheWindowAndShowsTheResult() =
         runTest {
             val core = FakeCore()
             val state = appState(core)
             state.openPairingWindow()
             runCurrent()
-            val qrCalls = core.qrCalls
 
             events.emit(
                 Mobile.Event
@@ -2033,7 +2031,13 @@ class AppStateTest {
             assertNotNull(result)
             assertTrue(result?.paired == true)
             assertEquals("Mac", result?.name)
-            assertTrue(core.qrCalls > qrCalls)
+            assertNull(state.pairing.value.window)
+            assertNull(state.pairing.value.qr)
+            assertTrue(
+                state.pairing.value.candidates
+                    .isEmpty(),
+            )
+            assertEquals(1, core.closeCalls)
             state.close()
         }
 

@@ -110,6 +110,13 @@ fun UnisonRoot(
             }
         }
     }
+    // A completed pairing leaves the add screen for the device list.
+    LaunchedEffect(pairing.result) {
+        if (pairing.result?.paired == true) {
+            destination = Destination.DEVICES
+            onDismissPairingResult()
+        }
+    }
 
     if (destination == Destination.ADD) {
         BackHandler { destination = Destination.DEVICES }
