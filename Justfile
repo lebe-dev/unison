@@ -253,6 +253,25 @@ test-bluetooth-android: aar
 test-bluetooth-desktop:
     cd desktop && yarn test src/lib/bluetooth.test.ts src/lib/journal.test.ts src/lib/history.test.ts
 
+# Run the BlueZ backend and the daemon wiring of the Bluetooth path with the race detector.
+test-bluetooth-linux:
+    go test -count=1 -race ./platform/linux/bluetooth ./internal/daemon
+
+# Cross-build every Go package for the Linux desktop architectures.
+build-bluetooth-linux:
+    GOOS=linux GOARCH=amd64 go build ./...
+    GOOS=linux GOARCH=arm64 go build ./...
+
+# Run the BlueZ hardware smoke test against the running service (Linux only).
+test-bluetooth-linux-smoke:
+    #!/usr/bin/env bash
+    set -eu -o pipefail
+    if [[ $(uname -s) != Linux ]]; then
+        echo "the BlueZ hardware smoke test runs on Linux only"
+        exit 0
+    fi
+    go test -count=1 -v -tags bluetoothsmoke ./platform/linux/bluetooth/
+
 # Build every Go package for the Windows and Linux desktop targets without cgo.
 build-cross:
     GOOS=windows GOARCH=amd64 go build ./...

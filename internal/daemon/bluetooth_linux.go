@@ -2,10 +2,15 @@
 
 package daemon
 
-import "github.com/lebe-dev/unison/core/ports"
+import (
+	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/platform/linux/bluetooth"
+)
 
-// NewBluetooth returns no radio on this platform. The Linux backend is not
-// wired yet, so the Bluetooth path stays off.
+// NewBluetooth returns the BlueZ backend of the daemon. The backend opens the
+// system bus on first use and reports an unsupported radio when BlueZ, an
+// adapter or the access permission is missing, so the daemon always starts and
+// the Bluetooth path stays off.
 func NewBluetooth() ports.Bluetooth {
-	return nil
+	return bluetooth.NewBackend(bluetooth.Config{})
 }
