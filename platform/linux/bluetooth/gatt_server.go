@@ -491,8 +491,7 @@ func peripheralOptionOffset(options map[string]dbus.Variant) (uint16, *dbus.Erro
 	return offset, nil
 }
 
-// peripheralOptionMTU returns the ATT payload of a characteristic call. The
-// option reports the ATT MTU, so the payload is three bytes smaller.
+// peripheralOptionMTU returns the ATT payload of a characteristic call.
 func peripheralOptionMTU(options map[string]dbus.Variant) (int, *dbus.Error) {
 	variant, ok := options[peripheralKeyMTU]
 	if !ok {
@@ -502,7 +501,7 @@ func peripheralOptionMTU(options map[string]dbus.Variant) (int, *dbus.Error) {
 	if !ok {
 		return 0, peripheralError(peripheralErrInvalidArguments, "the mtu option is not a uint16")
 	}
-	return peripheralClampMTU(int(mtu) - 3), nil
+	return reportPayload(int(mtu)), nil
 }
 
 // peripheralOptionDevice returns the device of a characteristic call.
