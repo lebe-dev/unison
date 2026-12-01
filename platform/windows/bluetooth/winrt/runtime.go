@@ -34,6 +34,8 @@ type Runtime struct {
 	ops     map[*AsyncOperation]struct{}
 
 	callbacks callbackRegistry
+
+	trace atomic.Pointer[func(string)]
 }
 
 // request is one function that runs on the apartment thread.
@@ -141,6 +143,26 @@ func (r *Runtime) run(fn func() error) error {
 			return ErrClosed
 		}
 	}
+}
+
+// SetTrace installs a receiver for one line per asynchronous ABI step. A nil
+// receiver stops the trace. The trace is for diagnostics: it never changes a
+// return value and it never waits for another thread.
+func (r *Runtime) SetTrace(trace func(line string)) {
+	if trace == nil {
+		r.trace.Store(nil)
+		return
+	}
+	r.trace.Store(&trace)
+}
+
+// tracef passes one line to the installed receiver.
+func (r *Runtime) tracef(format string, args ...any) {
+	receiver := r.trace.Load()
+	if receiver == nil {
+		return
+	}
+	(*receiver)(fmt.Sprintf(format, args...))
 }
 
 // Closed reports whether Close has been called.

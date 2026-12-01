@@ -55,6 +55,43 @@ type InspectRequest struct {
 	// Control is one further method of Statics that the diagnostic calls when
 	// the main method fails. It contrasts a working call with the failing one.
 	Control *InspectMethod
+	// ProbeCompletion registers and removes a completion handler on the result
+	// of Method, which tests the delegate path on its own.
+	ProbeCompletion bool
+}
+
+// ProbeCompletionResult holds the raw results of one completion probe.
+type ProbeCompletionResult struct {
+	// Put is the result of putting a handler.
+	Put HResult
+	// Get is the result of reading the handler property.
+	Get HResult
+	// GetHandler is the handler pointer that the property reported.
+	GetHandler uintptr
+	// Remove is the result of putting a null handler.
+	Remove HResult
+	// Delivered reports that the handler ran before it was removed.
+	Delivered bool
+}
+
+// ProbeCompletion puts a completion handler on an operation, reads it back and
+// removes it, reporting the raw result of each call. The handler only records
+// the delivery, so the probe never waits for the operation.
+func (r *Runtime) ProbeCompletion(operation uintptr) ProbeCompletionResult {
+	var result ProbeCompletionResult
+	_ = r.Do(func() error {
+		state := newAsyncState()
+		handle := r.callbacks.newCompleted(r, state, r.Generation())
+		result.Put = putCompletedCode(operation, handle)
+		var current uintptr
+		result.Get = interfaceCall(operation, slotAsyncGetCompleted, []uintptr{uintptr(unsafe.Pointer(&current))})
+		result.GetHandler = current
+		result.Remove = putCompletedCode(operation, callbackHandle{})
+		result.Delivered = state.current() != AsyncStarted
+		r.callbacks.drop(handle)
+		return nil
+	})
+	return result
 }
 
 // iidIAsyncInfo is IAsyncInfo. The diagnostic queries it before it calls the
@@ -75,7 +112,7 @@ func (r *Runtime) Apartment() (string, HResult) {
 // that is not readable, or a slot entry that is zero or -1 stops that branch
 // with a SKIP line instead of jumping into unknown code.
 func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
-	in := &inspector{emit: emit}
+	in := &inspector{emit: emit, rt: r}
 	if in.emit == nil {
 		in.emit = func(string) {}
 	}
@@ -129,6 +166,9 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 			in.add("SKIP async calls on operation: the pointer does not implement IAsyncInfo")
 			return nil
 		}
+		if req.ProbeCompletion {
+			in.probeCompletion(operation)
+		}
 
 		adapter, ok := in.inspectAsync(operation)
 		if !ok || adapter == 0 {
@@ -149,6 +189,7 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 // inspector emits the lines of one diagnostic and remembers the first failure.
 type inspector struct {
 	emit  Emit
+	rt    *Runtime
 	first string
 }
 
@@ -302,11 +343,26 @@ func (in *inspector) isAsyncInfo(operation uintptr) bool {
 	return true
 }
 
-// inspectAsync reports the IAsyncInfo state of an operation and waits a short
-// while for a pending operation before it reads the result.
+// probeCompletion registers and removes a completion handler on the operation,
+// which tests the delegate path separately from the status path.
+func (in *inspector) probeCompletion(operation uintptr) {
+	result := in.rt.ProbeCompletion(operation)
+	in.add("probe put_Completed handler hr=0x%08x", uint32(result.Put))
+	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(result.Get), address(result.GetHandler))
+	in.add("probe put_Completed null hr=0x%08x", uint32(result.Remove))
+	in.add("probe handler delivered before removal=%v", result.Delivered)
+	in.fail("put_Completed", result.Put)
+}
+
+// inspectAsync reports the state of an operation for up to 30 seconds, with a
+// status line every 500 ms, then reads the result when the operation finished.
 func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
-	status := int32(-1)
-	for range 20 {
+	const (
+		waitLimit = 30 * time.Second
+		waitStep  = 500 * time.Millisecond
+	)
+	var status int32
+	for waited := time.Duration(0); ; waited += waitStep {
 		var read int32
 		code, ok := in.call("operation", operation, 7, unsafe.Pointer(&read))
 		if !ok {
@@ -316,13 +372,12 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 			return 0, false
 		}
 		status = read
-		if status != 0 {
+		in.add("wait %s get_Status hr=0x%08x status=%d (%s)",
+			waited, uint32(code), status, asyncStatusName(status))
+		if status != 0 || waited >= waitLimit {
 			break
 		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if status == 0 {
-		in.add("operation still reported started after 2s")
+		time.Sleep(waitStep)
 	}
 
 	var id uint32
@@ -334,7 +389,6 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	if in.fail("IAsyncInfo get_Id", code) {
 		return 0, false
 	}
-	in.add("IAsyncInfo get_Status hr=0x00000000 status=%d (%s)", status, asyncStatusName(status))
 
 	var asyncErr int32
 	code, ok = in.call("operation", operation, 8, unsafe.Pointer(&asyncErr))
@@ -343,6 +397,17 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	}
 	in.add("IAsyncInfo get_ErrorCode hr=0x%08x errorcode=0x%08x", uint32(code), uint32(asyncErr))
 	if in.fail("IAsyncInfo get_ErrorCode", code) {
+		return 0, false
+	}
+	if status == 3 {
+		in.add("operation failed with errorcode=0x%08x", uint32(asyncErr))
+	}
+
+	if status != 1 {
+		in.add("adapter pointer none: GetResults not called, status=%s", asyncStatusName(status))
+		if in.first == "" {
+			in.first = "IAsyncInfo get_Status: " + asyncStatusName(status) + " after 30s"
+		}
 		return 0, false
 	}
 

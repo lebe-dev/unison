@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/lebe-dev/unison/platform/windows/bluetooth/winrt"
 )
@@ -20,11 +21,14 @@ var (
 	iidIActivationFactory = mustGUID("00000035-0000-0000-c000-000000000046")
 )
 
-// RunDiag prints the ABI steps of the adapter activation, then the role flags
-// when the activation works. Every line is written to the console and to
-// T43-diag.txt as soon as the step finished, so a fault in a later step still
-// leaves the record of the earlier ones.
-func RunDiag(ctx context.Context, logf func(string, ...any)) error {
+// diagBudget bounds the whole diagnostic, including the waits on operations.
+const diagBudget = 3 * time.Minute
+
+// RunDiag prints the ABI steps of the adapter activation, the production role
+// flag path with a trace of every asynchronous call, and the radios of the
+// host. Every line is written to the console and to T43-diag.txt as soon as the
+// step finished, and the run always ends with a verdict line.
+func RunDiag(parent context.Context, logf func(string, ...any)) error {
 	if logf == nil {
 		logf = func(string, ...any) {}
 	}
@@ -45,17 +49,28 @@ func RunDiag(ctx context.Context, logf func(string, ...any)) error {
 		_ = file.Sync()
 	}
 
+	// The verdict is emitted last, whatever path the run took, including a
+	// timeout that stopped a branch.
+	first := "none"
+	defer func() { emit("verdict first failure: " + first) }()
+
+	ctx, cancel := context.WithTimeout(parent, diagBudget)
+	defer cancel()
+
 	emit(fmt.Sprintf("abi goos=%s goarch=%s packaged=%v",
 		runtime.GOOS, runtime.GOARCH, currentPackageIdentity()))
 
 	rt, err := winrt.New()
 	if err != nil {
 		emit("apartment failed: " + err.Error())
+		first = "RoInitialize: " + err.Error()
 		return err
 	}
 	defer func() { _ = rt.Close() }()
+	rt.SetTrace(func(line string) { emit("trace " + line) })
+	defer rt.SetTrace(nil)
 
-	verdict := rt.Inspect(winrt.InspectRequest{
+	inspectVerdict := rt.Inspect(winrt.InspectRequest{
 		Class:   "Windows.Devices.Bluetooth.BluetoothAdapter",
 		Statics: iidBluetoothAdapterStatics,
 		Probes: []winrt.InspectProbe{
@@ -71,22 +86,85 @@ func RunDiag(ctx context.Context, logf func(string, ...any)) error {
 			{Name: "IBluetoothAdapter", IID: iidBluetoothAdapter},
 			{Name: "IBluetoothAdapter3", IID: iidBluetoothAdapter3},
 		},
-		Control: &winrt.InspectMethod{Name: "GetDeviceSelector", Slot: slotAdapterStaticsSelector, Text: true},
+		Control:         &winrt.InspectMethod{Name: "GetDeviceSelector", Slot: slotAdapterStaticsSelector, Text: true},
+		ProbeCompletion: true,
 	}, emit)
-	emit("verdict first failure: " + verdict)
-	if verdict != "none" {
-		return ErrSpike("the adapter activation failed; see the verdict line")
+	if inspectVerdict != "none" {
+		first = inspectVerdict
 	}
 
-	flags, err := readRoleFlags(ctx, rt)
+	// The production path runs whatever the raw steps reported, because its
+	// trace is the comparison that the raw steps cannot give.
+	flags, rolesErr := readRoleFlags(ctx, rt)
+	if rolesErr != nil {
+		emit("roles failed: " + rolesErr.Error())
+	} else {
+		emit(fmt.Sprintf("roles low_energy=%v central=%v peripheral=%v classic=%v offload=%v extended=%v max_advertisement=%d radio=%s %s",
+			flags.LowEnergy, flags.Central, flags.Peripheral, flags.Classic,
+			flags.AdvertisementOffload, flags.ExtendedAdvertisement, flags.MaxAdvertisementBytes,
+			flags.RadioKind, flags.RadioState))
+	}
+
+	radioErr := runRadioDiag(ctx, rt, emit)
+	if radioErr != nil {
+		emit("radios failed: " + radioErr.Error())
+	}
+
+	switch {
+	case first == "none" && rolesErr != nil:
+		first = "roles: " + rolesErr.Error()
+	case first == "none" && radioErr != nil:
+		first = "radios: " + radioErr.Error()
+	}
+	if first != "none" {
+		return ErrSpike("the adapter activation failed; see the verdict line")
+	}
+	return nil
+}
+
+// runRadioDiag reports the radios of the host. The radio name is never read;
+// each radio appears as radio-N.
+func runRadioDiag(ctx context.Context, rt *winrt.Runtime, emit func(string)) error {
+	statics, err := activate(rt, "Windows.Devices.Radios.Radio", iidRadioStatics)
 	if err != nil {
-		emit("roles failed: " + err.Error())
 		return err
 	}
-	emit(fmt.Sprintf("roles low_energy=%v central=%v peripheral=%v classic=%v offload=%v extended=%v max_advertisement=%d radio=%s %s",
-		flags.LowEnergy, flags.Central, flags.Peripheral, flags.Classic,
-		flags.AdvertisementOffload, flags.ExtendedAdvertisement, flags.MaxAdvertisementBytes,
-		flags.RadioKind, flags.RadioState))
+	defer closeObject(statics)
+
+	operation, err := invokeObject(statics, slotRadioStaticsGetRadios, iidVectorView)
+	if err != nil {
+		return err
+	}
+	radios, err := awaitObject(ctx, operation, iidVectorView)
+	if err != nil {
+		return err
+	}
+	defer closeObject(radios)
+
+	count, err := vectorLen(radios)
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		emit("radio none")
+		return nil
+	}
+	for index := range count {
+		radio, radioErr := vectorObject(radios, index, iidRadio)
+		if radioErr != nil {
+			continue
+		}
+		kind, kindErr := propInt32(radio, slotRadioKind)
+		state, stateErr := propInt32(radio, slotRadioState)
+		label := fmt.Sprintf("radio-%d", index+1)
+		if kindErr != nil || stateErr != nil {
+			emit(fmt.Sprintf("radio %s unreadable", label))
+		} else {
+			emit(fmt.Sprintf("radio %s kind=%s state=%s name=<redacted>",
+				label, radioKindText(kind), radioStateText(state)))
+		}
+		closeObject(radio)
+	}
 	return nil
 }
 

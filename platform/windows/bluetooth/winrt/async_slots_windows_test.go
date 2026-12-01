@@ -20,6 +20,9 @@ func TestAsyncSlotsMatchTheWindowsLayout(t *testing.T) {
 	if slotAsyncPutCompleted != 11 {
 		t.Fatalf("put_Completed slot = %d, want 11", slotAsyncPutCompleted)
 	}
+	if slotAsyncGetCompleted != 12 {
+		t.Fatalf("get_Completed slot = %d, want 12", slotAsyncGetCompleted)
+	}
 	if slotAsyncGetResults != 13 {
 		t.Fatalf("GetResults slot = %d, want 13", slotAsyncGetResults)
 	}
