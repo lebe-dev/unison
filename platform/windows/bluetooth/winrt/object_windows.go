@@ -143,7 +143,7 @@ func callInterface(rt *Runtime, ptr uintptr, slot uint16, out Out, args []Arg) e
 			}
 			strings = append(strings, held)
 			raw = append(raw, held.handle)
-		case argBool, argUint32, argUint16, argInt32:
+		case argBool, argUint32, argUint16, argInt32, argUint64:
 			raw = append(raw, uintptr(arg.num))
 		case argGUID:
 			value := arg.guid
