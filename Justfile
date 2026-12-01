@@ -253,9 +253,9 @@ test-bluetooth-android: aar
 test-bluetooth-desktop:
     cd desktop && yarn test src/lib/bluetooth.test.ts src/lib/journal.test.ts src/lib/history.test.ts
 
-# Run the BlueZ backend and the daemon wiring of the Bluetooth path with the race detector.
+# Run the BlueZ backend, the shared lifecycle and the daemon wiring with the race detector.
 test-bluetooth-linux:
-    go test -count=1 -race ./platform/linux/bluetooth ./internal/daemon
+    go test -count=1 -race ./platform/linux/bluetooth ./internal/platformbluetooth ./internal/daemon
 
 # Cross-build every Go package for the Linux desktop architectures.
 build-bluetooth-linux:
