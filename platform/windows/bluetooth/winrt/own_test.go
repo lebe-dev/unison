@@ -43,6 +43,10 @@ func TestOwnKeepsAnOwnedReference(t *testing.T) {
 // TestOwnConvertsABorrowedReference reports the bookkeeping of a reference that
 // a callback handed over: the runtime tracks it, so Close releases it.
 func TestOwnConvertsABorrowedReference(t *testing.T) {
+	original := addRef
+	addRef = func(uintptr) {}
+	defer func() { addRef = original }()
+
 	rt := newTestRuntime()
 	object := Object{borrowed: 0x2000}
 	got, err := rt.OwnAs(object, GUID{Data1: 0xABCD})

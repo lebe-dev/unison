@@ -138,15 +138,17 @@ func (r *Runtime) Inspect(req InspectRequest, emit Emit) string {
 		}
 		defer in.release("operation", operation)
 		in.add("operation vtable %s", vtableText(operation, 16))
-		if !in.isAsyncInfo(operation) {
+		info, ok := in.asyncInfo(operation)
+		if !ok {
 			in.add("SKIP async calls on operation: the pointer does not implement IAsyncInfo")
 			return nil
 		}
+		defer in.release("asyncinfo", info)
 		if req.ProbeCompletion {
 			in.probeCompletion(operation)
 		}
 
-		adapter, ok := in.inspectAsync(operation)
+		adapter, ok := in.inspectAsync(operation, info)
 		if !ok || adapter == 0 {
 			return nil
 		}
@@ -223,6 +225,18 @@ func (in *inspector) callStep(label string, ptr uintptr, slot uint16, out unsafe
 	code := interfaceCall(ptr, slot, args)
 	in.disarm()
 	runtime.KeepAlive(out)
+	in.add("call %s slot=%d hr=0x%08x", label, slot, uint32(code))
+	return code
+}
+
+// callInStep invokes one method with one in-argument under the stall watchdog.
+// The argument is passed by value, which is how a delegate registration receives
+// its handler, unlike an out-parameter that travels as an address.
+func (in *inspector) callInStep(label string, ptr uintptr, slot uint16, arg uintptr) HResult {
+	in.add("call %s slot=%d begin on %s", label, slot, address(ptr))
+	in.arm(label, slot)
+	code := interfaceCall(ptr, slot, []uintptr{arg})
+	in.disarm()
 	in.add("call %s slot=%d hr=0x%08x", label, slot, uint32(code))
 	return code
 }
@@ -345,11 +359,12 @@ func (in *inspector) control(factory uintptr, method *InspectMethod) {
 	}
 }
 
-// isAsyncInfo reports whether the pointer implements IAsyncInfo, which is the
-// only safe prerequisite for its slots.
-func (in *inspector) isAsyncInfo(operation uintptr) bool {
+// asyncInfo returns the IAsyncInfo view of the operation, which is the only
+// safe pointer for the status, error, cancel and close methods. The caller
+// releases the returned pointer.
+func (in *inspector) asyncInfo(operation uintptr) (uintptr, bool) {
 	if !in.callable("operation", operation, slotQueryInterface) {
-		return false
+		return 0, false
 	}
 	var result uintptr
 	iid := iidIAsyncInfo
@@ -364,10 +379,9 @@ func (in *inspector) isAsyncInfo(operation uintptr) bool {
 		iid.String(), uint32(code), address(result))
 	if code != 0 || result == 0 {
 		in.fail("operation QueryInterface IAsyncInfo", code)
-		return false
+		return 0, false
 	}
-	in.release("qi:IAsyncInfo", result)
-	return true
+	return result, true
 }
 
 // probeCompletion registers and removes a completion handler on the operation,
@@ -379,17 +393,24 @@ func (in *inspector) probeCompletion(operation uintptr) {
 	state := newAsyncState()
 	handle := in.rt.callbacks.newCompleted(in.rt, state, in.rt.Generation())
 	in.rt.ResetCallbackQueries()
-	put := in.callStep("probe:put_Completed", operation, slotAsyncPutCompleted, unsafe.Pointer(&handle.ptr))
+	put := in.callInStep("probe:put_Completed", operation, slotAsyncPutCompleted, handle.ptr)
 	in.add("probe put_Completed handler=%s hr=0x%08x", address(handle.ptr), uint32(put))
 	in.printQueries("probe")
 	if in.expected != nil {
 		in.add("probe delegate matches the computed iid=%v", in.askedIID(*in.expected))
 	}
+	if put.Failed() {
+		// A failed registration left no handler behind, and some operations
+		// fault in get_Completed after it, so the probe stops here.
+		in.add("probe get_Completed skipped: put_Completed failed")
+		in.rt.callbacks.drop(handle)
+		in.fail("put_Completed", put)
+		return
+	}
 	var current uintptr
 	get := in.callStep("probe:get_Completed", operation, slotAsyncGetCompleted, unsafe.Pointer(&current))
 	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(get), address(current))
-	null := callbackHandle{}
-	remove := in.callStep("probe:put_Completed null", operation, slotAsyncPutCompleted, unsafe.Pointer(&null.ptr))
+	remove := in.callInStep("probe:put_Completed null", operation, slotAsyncPutCompleted, 0)
 	in.add("probe put_Completed null hr=0x%08x", uint32(remove))
 	in.add("probe handler delivered before removal=%v", state.current() != AsyncStarted)
 	in.rt.callbacks.drop(handle)
@@ -419,7 +440,9 @@ func (in *inspector) askedIID(want GUID) bool {
 
 // inspectAsync reports the state of an operation for up to 30 seconds, with a
 // status line every 500 ms, then reads the result when the operation finished.
-func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
+// The status methods are called on the IAsyncInfo view and GetResults on the
+// operation view.
+func (in *inspector) inspectAsync(operation, info uintptr) (uintptr, bool) {
 	const (
 		waitLimit = 30 * time.Second
 		waitStep  = 500 * time.Millisecond
@@ -427,7 +450,7 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	var status int32
 	for waited := time.Duration(0); ; waited += waitStep {
 		var read int32
-		code, ok := in.call("operation", operation, 7, unsafe.Pointer(&read))
+		code, ok := in.call("asyncinfo", info, slotAsyncStatus, unsafe.Pointer(&read))
 		if !ok {
 			return 0, false
 		}
@@ -444,7 +467,7 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	}
 
 	var id uint32
-	code, ok := in.call("operation", operation, 6, unsafe.Pointer(&id))
+	code, ok := in.call("asyncinfo", info, slotAsyncID, unsafe.Pointer(&id))
 	if !ok {
 		return 0, false
 	}
@@ -454,7 +477,7 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	}
 
 	var asyncErr int32
-	code, ok = in.call("operation", operation, 8, unsafe.Pointer(&asyncErr))
+	code, ok = in.call("asyncinfo", info, slotAsyncErrorCode, unsafe.Pointer(&asyncErr))
 	if !ok {
 		return 0, false
 	}
@@ -475,7 +498,7 @@ func (in *inspector) inspectAsync(operation uintptr) (uintptr, bool) {
 	}
 
 	var adapter uintptr
-	code, ok = in.call("operation", operation, 13, unsafe.Pointer(&adapter))
+	code, ok = in.call("operation", operation, slotAsyncGetResults, unsafe.Pointer(&adapter))
 	if !ok {
 		return 0, false
 	}

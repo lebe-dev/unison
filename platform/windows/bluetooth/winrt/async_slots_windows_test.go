@@ -4,10 +4,15 @@ package winrt
 
 import "testing"
 
-// TestAsyncSlotsMatchTheWindowsLayout pins the ABI slots of IAsyncInfo and
-// IAsyncOperation, so an edit cannot shift them silently. The layout is
-// IUnknown 0-2, IInspectable 3-5, IAsyncInfo 6-10 and IAsyncOperation 11-13.
+// TestAsyncSlotsMatchTheWindowsLayout pins the ABI slots of the two views of an
+// asynchronous operation, so an edit cannot shift them silently. The operation
+// view puts put_Completed, get_Completed and GetResults at 6-8 after IUnknown
+// and IInspectable. The IAsyncInfo view that QueryInterface returns puts
+// get_Id, get_Status, get_ErrorCode and Cancel at 6-9.
 func TestAsyncSlotsMatchTheWindowsLayout(t *testing.T) {
+	if slotAsyncID != 6 {
+		t.Fatalf("get_Id slot = %d, want 6", slotAsyncID)
+	}
 	if slotAsyncStatus != 7 {
 		t.Fatalf("get_Status slot = %d, want 7", slotAsyncStatus)
 	}
@@ -17,13 +22,13 @@ func TestAsyncSlotsMatchTheWindowsLayout(t *testing.T) {
 	if slotAsyncCancel != 9 {
 		t.Fatalf("Cancel slot = %d, want 9", slotAsyncCancel)
 	}
-	if slotAsyncPutCompleted != 11 {
-		t.Fatalf("put_Completed slot = %d, want 11", slotAsyncPutCompleted)
+	if slotAsyncPutCompleted != 6 {
+		t.Fatalf("put_Completed slot = %d, want 6", slotAsyncPutCompleted)
 	}
-	if slotAsyncGetCompleted != 12 {
-		t.Fatalf("get_Completed slot = %d, want 12", slotAsyncGetCompleted)
+	if slotAsyncGetCompleted != 7 {
+		t.Fatalf("get_Completed slot = %d, want 7", slotAsyncGetCompleted)
 	}
-	if slotAsyncGetResults != 13 {
-		t.Fatalf("GetResults slot = %d, want 13", slotAsyncGetResults)
+	if slotAsyncGetResults != 8 {
+		t.Fatalf("GetResults slot = %d, want 8", slotAsyncGetResults)
 	}
 }
