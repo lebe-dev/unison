@@ -49,7 +49,7 @@ const (
 	radioSlotVectorAt   = 6
 	radioSlotVectorSize = 7
 
-	radioSlotCreateWatcher = 13
+	radioSlotCreateWatcher = 14
 	radioSlotAddAdded      = 6
 	radioSlotRemoveAdded   = 7
 	radioSlotAddRemoved    = 10
