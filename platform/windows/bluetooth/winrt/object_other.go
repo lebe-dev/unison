@@ -6,8 +6,8 @@ package winrt
 // package usable off Windows, so the transport tests compile and run. Every
 // call that would reach COM reports ErrUnsupported.
 
-// apartmentInit joins no apartment, because the platform has none.
-func apartmentInit() error { return nil }
+// apartmentInitCode reports the success of a platform without an apartment.
+func apartmentInitCode() HResult { return 0 }
 
 // apartmentUninit leaves no apartment.
 func apartmentUninit() {}
@@ -17,6 +17,9 @@ func queryInterface(_ uintptr, _ GUID) (uintptr, error) { return 0, ErrUnsupport
 
 // releaseInterface has nothing to release.
 func releaseInterface(_ uintptr) {}
+
+// addRefInterface has nothing to keep alive.
+func addRefInterface(_ uintptr) {}
 
 // activationFactory reports ErrUnsupported.
 func activationFactory(_ string, _ GUID) (uintptr, error) { return 0, ErrUnsupported }

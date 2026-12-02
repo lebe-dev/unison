@@ -11,13 +11,14 @@ import (
 var combase = windows.NewLazySystemDLL("combase.dll")
 
 var (
-	procRoInitialize              = combase.NewProc("RoInitialize")
-	procRoUninitialize            = combase.NewProc("RoUninitialize")
-	procRoGetActivationFactory    = combase.NewProc("RoGetActivationFactory")
-	procRoActivateInstance        = combase.NewProc("RoActivateInstance")
-	procWindowsCreateString       = combase.NewProc("WindowsCreateString")
-	procWindowsDeleteString       = combase.NewProc("WindowsDeleteString")
-	procWindowsGetStringRawBuffer = combase.NewProc("WindowsGetStringRawBuffer")
+	procRoInitialize                      = combase.NewProc("RoInitialize")
+	procRoUninitialize                    = combase.NewProc("RoUninitialize")
+	procRoGetActivationFactory            = combase.NewProc("RoGetActivationFactory")
+	procRoActivateInstance                = combase.NewProc("RoActivateInstance")
+	procWindowsCreateString               = combase.NewProc("WindowsCreateString")
+	procWindowsDeleteString               = combase.NewProc("WindowsDeleteString")
+	procWindowsGetStringRawBuffer         = combase.NewProc("WindowsGetStringRawBuffer")
+	procRoGetParameterizedTypeInstanceIID = combase.NewProc("RoGetParameterizedTypeInstanceIID")
 )
 
 // Apartment types of RoInitialize.

@@ -19,6 +19,7 @@ const (
 	slotAsyncErrorCode    = 8
 	slotAsyncCancel       = 9
 	slotAsyncPutCompleted = 11
+	slotAsyncGetCompleted = 12
 	slotAsyncGetResults   = 13
 )
 
@@ -60,7 +61,10 @@ func (o *AsyncOperation) Await(ctx context.Context, out Out) error {
 		return err
 	}
 
+	waited := time.Now()
 	_, waitErr := o.state.wait(ctx, o.rt.stopped)
+	o.rt.tracef("await: wait ended after %s (err=%v)",
+		time.Since(waited).Round(time.Millisecond), waitErr)
 	finishErr := o.finish(waitErr != nil, out)
 	releaseErr := o.Release()
 
@@ -81,17 +85,23 @@ func (o *AsyncOperation) register() error {
 		if ptr == 0 {
 			return ErrReleased
 		}
+		o.rt.tracef("await: get_Status begin")
 		status, err := readAsyncStatus(ptr)
 		if err != nil {
+			o.rt.tracef("await: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
 			return err
 		}
+		o.rt.tracef("await: get_Status hr=0x00000000 status=%d (%s)", status, status)
 		if status != AsyncStarted {
 			// The operation finished before the handler was registered.
 			o.state.complete(status)
 			return nil
 		}
 		handle := o.rt.callbacks.newCompleted(o.rt, o.state, o.rt.Generation())
-		if err := putCompleted(ptr, handle); err != nil {
+		o.rt.tracef("await: put_Completed handler=0x%012x begin", handle.ptr)
+		code := putCompletedCode(ptr, handle)
+		o.rt.tracef("await: put_Completed handler=0x%012x hr=0x%08x", handle.ptr, uint32(code))
+		if err := errorFor(code); err != nil {
 			o.rt.callbacks.drop(handle)
 			return err
 		}
@@ -118,19 +128,25 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 			_ = cancelAsync(ptr)
 		}
 
+		o.rt.tracef("finish: get_Status begin")
 		status, err := readAsyncStatus(ptr)
 		if err != nil {
+			o.rt.tracef("finish: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
 			return err
 		}
+		o.rt.tracef("finish: get_Status hr=0x00000000 status=%d (%s)", status, status)
 		if !abandoned {
 			o.state.complete(status)
 		}
 		switch status {
 		case AsyncError:
+			o.rt.tracef("finish: get_ErrorCode begin")
 			code, err := readAsyncError(ptr)
 			if err != nil {
+				o.rt.tracef("finish: get_ErrorCode hr=0x%08x failed", uint32(codeOfError(err)))
 				return err
 			}
+			o.rt.tracef("finish: get_ErrorCode hr=0x00000000 errorcode=0x%08x", uint32(code))
 			return fmt.Errorf("%w: %w", ErrFailed, code)
 		case AsyncCanceled:
 			return ErrCanceled
@@ -138,7 +154,10 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 			if out == nil {
 				return nil
 			}
-			return callInterface(o.rt, ptr, slotAsyncGetResults, out, nil)
+			o.rt.tracef("finish: GetResults begin")
+			err := callInterface(o.rt, ptr, slotAsyncGetResults, out, nil)
+			o.rt.tracef("finish: GetResults hr=0x%08x", uint32(codeOfError(err)))
+			return err
 		case AsyncStarted:
 			return nil
 		}
@@ -184,21 +203,24 @@ func (o *AsyncOperation) detach() error {
 	var first error
 	// The Completed property of an operation holds one handler, so removing it
 	// sets the property to null instead of using a registration token.
-	if err := putCompleted(o.obj.ptr(), callbackHandle{}); err != nil {
+	o.rt.tracef("await: put_Completed null begin")
+	code := putCompletedCode(o.obj.ptr(), callbackHandle{})
+	o.rt.tracef("await: put_Completed null hr=0x%08x", uint32(code))
+	if err := errorFor(code); err != nil {
 		first = err
 	}
 	o.rt.callbacks.drop(handle)
 	return first
 }
 
-// putCompleted sets the completion handler of an operation. A zero handle
-// removes the current one.
-func putCompleted(ptr uintptr, handle callbackHandle) error {
+// putCompletedCode sets the completion handler and returns the raw result. A
+// zero handle removes the current handler, because the ABI stores the handler
+// in a property instead of using an add and remove pair.
+func putCompletedCode(ptr uintptr, handle callbackHandle) HResult {
 	if ptr == 0 {
-		return ErrReleased
+		return HResultInvalidArg
 	}
-	code := interfaceCall(ptr, slotAsyncPutCompleted, []uintptr{handle.ptr})
-	return errorFor(code)
+	return interfaceCall(ptr, slotAsyncPutCompleted, []uintptr{handle.ptr})
 }
 
 // readAsyncStatus returns the state of the operation.

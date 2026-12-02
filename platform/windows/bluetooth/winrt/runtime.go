@@ -22,6 +22,7 @@ type Runtime struct {
 	stopped  chan struct{}
 	started  chan struct{}
 	startErr error
+	initCode HResult
 
 	generation atomic.Uint64
 	closed     atomic.Bool
@@ -33,6 +34,14 @@ type Runtime struct {
 	ops     map[*AsyncOperation]struct{}
 
 	callbacks callbackRegistry
+
+	trace atomic.Pointer[func(string)]
+
+	dropped    atomic.Int64
+	dropReason atomic.Pointer[string]
+
+	queryMu sync.Mutex
+	queries []QueryAnswer
 }
 
 // request is one function that runs on the apartment thread.
@@ -68,7 +77,8 @@ func (r *Runtime) loop() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 
-	if err := apartmentInit(); err != nil {
+	r.initCode = apartmentInitCode()
+	if err := errorFor(r.initCode); err != nil {
 		r.startErr = err
 		close(r.started)
 		close(r.stopped)
@@ -139,6 +149,82 @@ func (r *Runtime) run(fn func() error) error {
 			return ErrClosed
 		}
 	}
+}
+
+// SetTrace installs a receiver for one line per asynchronous ABI step. A nil
+// receiver stops the trace. The trace is for diagnostics: it never changes a
+// return value and it never waits for another thread.
+func (r *Runtime) SetTrace(trace func(line string)) {
+	if trace == nil {
+		r.trace.Store(nil)
+		return
+	}
+	r.trace.Store(&trace)
+}
+
+// tracef passes one line to the installed receiver.
+func (r *Runtime) tracef(format string, args ...any) {
+	receiver := r.trace.Load()
+	if receiver == nil {
+		return
+	}
+	(*receiver)(fmt.Sprintf(format, args...))
+}
+
+// noteDrop records one delivery that the runtime did not hand to anyone. It
+// runs on the COM thread that delivered the event, so it only bumps a counter
+// and stores a reason.
+func (r *Runtime) noteDrop(reason string) {
+	r.dropped.Add(1)
+	r.dropReason.Store(&reason)
+}
+
+// QueryAnswer is one interface identifier that a COM caller asked a callback
+// object for, and whether the object answered it.
+type QueryAnswer struct {
+	// IID is the requested identifier.
+	IID GUID
+	// OK reports that the object answered the request.
+	OK bool
+}
+
+// queryLogLimit bounds the recorded requests, so a chatty caller cannot grow
+// the log without a bound.
+const queryLogLimit = 32
+
+// logQuery records one QueryInterface answer of a callback object. It runs on
+// the COM thread that asked, so it only appends to a bounded slice.
+func (r *Runtime) logQuery(iid GUID, ok bool) {
+	r.queryMu.Lock()
+	defer r.queryMu.Unlock()
+	if len(r.queries) >= queryLogLimit {
+		r.queries = r.queries[len(r.queries)-queryLogLimit+1:]
+	}
+	r.queries = append(r.queries, QueryAnswer{IID: iid, OK: ok})
+}
+
+// CallbackQueries returns the recorded QueryInterface answers.
+func (r *Runtime) CallbackQueries() []QueryAnswer {
+	r.queryMu.Lock()
+	defer r.queryMu.Unlock()
+	return append([]QueryAnswer(nil), r.queries...)
+}
+
+// ResetCallbackQueries drops the recorded QueryInterface answers.
+func (r *Runtime) ResetCallbackQueries() {
+	r.queryMu.Lock()
+	r.queries = nil
+	r.queryMu.Unlock()
+}
+
+// CallbackStats returns the number of deliveries the runtime dropped and the
+// reason of the last one. A dropped delivery never blocks a callback.
+func (r *Runtime) CallbackStats() (int64, string) {
+	reason := r.dropReason.Load()
+	if reason == nil {
+		return r.dropped.Load(), ""
+	}
+	return r.dropped.Load(), *reason
 }
 
 // Closed reports whether Close has been called.

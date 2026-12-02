@@ -19,6 +19,16 @@ func newHString(text string) (HString, error) {
 	if err != nil {
 		return HString{}, err
 	}
+	handle, code := createStringHandle(units)
+	if err := errorFor(code); err != nil {
+		return HString{}, err
+	}
+	return HString{handle: handle}, nil
+}
+
+// createStringHandle creates one WinRT string from UTF-16 units and returns the
+// raw result code of WindowsCreateString.
+func createStringHandle(units []uint16) (uintptr, HResult) {
 	var source *uint16
 	if len(units) > 0 {
 		source = &units[0]
@@ -30,10 +40,7 @@ func newHString(text string) (HString, error) {
 		uintptr(unsafe.Pointer(&handle)),
 	)
 	runtime.KeepAlive(units)
-	if err := errorFor(HResult(uint32(code))); err != nil {
-		return HString{}, err
-	}
-	return HString{handle: handle}, nil
+	return handle, HResult(uint32(code))
 }
 
 // slot returns the memory a method writes the handle into.

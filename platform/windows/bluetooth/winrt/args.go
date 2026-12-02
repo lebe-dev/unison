@@ -15,6 +15,7 @@ const (
 	argInt32
 	argGUID
 	argObject
+	argUint64
 )
 
 // Arg is one in-argument of a WinRT method call.
@@ -44,6 +45,9 @@ func Uint32Arg(value uint32) Arg { return Arg{kind: argUint32, num: uint64(value
 
 // Uint16Arg passes an unsigned 16-bit value.
 func Uint16Arg(value uint16) Arg { return Arg{kind: argUint16, num: uint64(value)} }
+
+// Uint64Arg passes an unsigned 64-bit value, such as a Bluetooth address.
+func Uint64Arg(value uint64) Arg { return Arg{kind: argUint64, num: value} }
 
 // Int32Arg passes a signed 32-bit value.
 func Int32Arg(value int32) Arg { return Arg{kind: argInt32, num: uint64(int64(value))} }
@@ -148,6 +152,26 @@ func (o *Uint16Out) Value() uint16 { return o.value }
 
 // Set reports whether the call stored a value.
 func (o *Uint16Out) Set() bool { return o.set }
+
+// Uint64Out receives an unsigned 64-bit value, such as a Bluetooth address.
+type Uint64Out struct {
+	value uint64
+	set   bool
+}
+
+func (o *Uint64Out) slot() unsafe.Pointer { return unsafe.Pointer(&o.value) }
+
+func (o *Uint64Out) store(_ *Runtime) {
+	o.set = true
+}
+
+func (o *Uint64Out) discard() { o.value = 0 }
+
+// Value returns the received value.
+func (o *Uint64Out) Value() uint64 { return o.value }
+
+// Set reports whether the call stored a value.
+func (o *Uint64Out) Set() bool { return o.set }
 
 // Int32Out receives a signed 32-bit value.
 type Int32Out struct {
