@@ -22,6 +22,15 @@ release_dir := "release"
 # Binaries are pure Go so every target can be cross-compiled without a C toolchain.
 export CGO_ENABLED := "0"
 
+# rustup installs the Rust tools into the user home, which is not always on PATH.
+rustup_bin := if os() == "windows" {
+    home_directory() + "\\.cargo\\bin"
+} else {
+    home_directory() + "/.cargo/bin"
+}
+path_sep := if os() == "windows" { ";" } else { ":" }
+export PATH := rustup_bin + path_sep + env_var_or_default("PATH", "")
+
 # The daemon reaches the Keychain and the pasteboard through cgo on macOS.
 daemon_cgo := if os() == "macos" { "1" } else { "0" }
 
@@ -334,8 +343,24 @@ proto-lint:
 lint-desktop:
     cd desktop && yarn lint
 
+# Stage the daemon as the external binary that the desktop bundle expects.
+# macOS embeds the daemon into its own bundle, so it needs no sidecar.
+desktop-sidecar:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [[ "{{os()}}" == "macos" ]]; then
+        exit 0
+    fi
+    triple="$(rustc -vV | sed -n 's/^host: //p')"
+    suffix=""
+    if [[ "{{os()}}" == "windows" ]]; then
+        suffix=".exe"
+    fi
+    mkdir -p desktop/src-tauri/binaries
+    CGO_ENABLED={{daemon_cgo}} go build -trimpath -ldflags "{{debug_ldflags}}" -o "desktop/src-tauri/binaries/unisond-$triple$suffix" ./cmd/unisond
+
 # Lint the Rust shell of the desktop app: the format and the warnings.
-lint-rust:
+lint-rust: desktop-sidecar
     cd desktop/src-tauri && cargo fmt --all --check
     cd desktop/src-tauri && cargo clippy --all-targets --locked -- -D warnings
 
