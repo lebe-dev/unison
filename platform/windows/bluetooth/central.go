@@ -26,9 +26,9 @@ const (
 	probeCooldown = 30 * time.Second
 )
 
-// platform is the narrow platform side of the central. The Windows binding owns
-// every WinRT object; a fake implements it with plain values.
-type platform interface {
+// clientPlatform is the narrow platform side of the central. The Windows
+// binding owns every WinRT object; a fake implements it with plain values.
+type clientPlatform interface {
 	// NewWatcher returns one advertisement watcher.
 	NewWatcher() (watcher, error)
 	// Probe connects to the peer, reads its metadata and closes the device.
@@ -68,7 +68,7 @@ func (e *candidateEntry) candidate() ports.BluetoothCandidate {
 // or a handle.
 type Central struct {
 	radio    *Radio
-	platform platform
+	platform clientPlatform
 	log      *slog.Logger
 	now      func() time.Time
 
@@ -99,7 +99,7 @@ func NewCentral(radio *Radio) *Central {
 
 // newCentral returns a central over the radio and the given platform. A nil
 // platform is created on the first scan.
-func newCentral(radio *Radio, p platform) *Central {
+func newCentral(radio *Radio, p clientPlatform) *Central {
 	ctx, cancel := context.WithCancel(context.Background())
 	return &Central{
 		radio:    radio,
@@ -186,7 +186,7 @@ func (c *Central) Connect(ctx context.Context, token string) (*Peer, error) {
 		c.log.Debug("bluetooth connect failed", "reason", corebt.CloseReasonOf(mapped).String())
 		return nil, mapped
 	}
-	client, err := newClient(ctx, link, entry.token)
+	client, err := newGATTClient(ctx, link, entry.token)
 	if err != nil {
 		mapped := mapClientError(err)
 		if errors.Is(mapped, corebt.ErrLinkLost) {
@@ -251,7 +251,7 @@ func (c *Central) ensurePlatform() error {
 	}
 	c.mu.Unlock()
 
-	p, err := newPlatform(c.radio)
+	p, err := newClientPlatform(c.radio)
 	if err != nil {
 		return err
 	}

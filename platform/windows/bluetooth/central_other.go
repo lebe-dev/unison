@@ -4,7 +4,7 @@ package bluetooth
 
 import "github.com/lebe-dev/unison/core/ports"
 
-// newPlatform reports that WinRT exists only on Windows.
-func newPlatform(*Radio) (platform, error) {
+// newClientPlatform reports that WinRT exists only on Windows.
+func newClientPlatform(*Radio) (clientPlatform, error) {
 	return nil, ports.ErrBluetoothUnsupported
 }

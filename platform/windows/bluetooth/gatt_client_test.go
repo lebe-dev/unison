@@ -30,7 +30,7 @@ func requireReport(t *testing.T, control [][]byte, want int) {
 
 func TestGATTClientMTU23(t *testing.T) {
 	link := newFakeClientLink(23)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -45,7 +45,7 @@ func TestGATTClientMTU23(t *testing.T) {
 
 func TestGATTClientMTU517(t *testing.T) {
 	link := newFakeClientLink(517)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -60,7 +60,7 @@ func TestGATTClientMTU517(t *testing.T) {
 
 func TestGATTClientMTUChange(t *testing.T) {
 	link := newFakeClientLink(517)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -135,7 +135,7 @@ func TestGATTClientConnectTimeout(t *testing.T) {
 
 func TestGATTClientLateNotificationAfterClose(t *testing.T) {
 	link := newFakeClientLink(517)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestGATTClientLateNotificationAfterClose(t *testing.T) {
 
 func TestGATTClientFragments(t *testing.T) {
 	link := newFakeClientLink(100)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}
@@ -191,7 +191,7 @@ func TestGATTClientFragments(t *testing.T) {
 
 func TestGATTClientLinkLost(t *testing.T) {
 	link := newFakeClientLink(517)
-	client, err := newClient(context.Background(), link, "peer-1")
+	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
 		t.Fatalf("new client: %v", err)
 	}

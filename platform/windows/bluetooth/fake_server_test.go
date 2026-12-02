@@ -17,8 +17,8 @@ type fakeNotify struct {
 	done  func(error)
 }
 
-// fakePlatform drives the peripheral with plain values.
-type fakePlatform struct {
+// fakeServerPlatform drives the peripheral with plain values.
+type fakeServerPlatform struct {
 	mu sync.Mutex
 
 	model   serviceModel
@@ -45,15 +45,15 @@ type fakePlatform struct {
 }
 
 // newFakePlatform returns a fake with a stopped advertisement.
-func newFakePlatform() *fakePlatform {
-	return &fakePlatform{
+func newFakePlatform() *fakeServerPlatform {
+	return &fakeServerPlatform{
 		status:  advertisementStopped,
 		changed: make(chan struct{}, 1),
 	}
 }
 
 // Start records the service tree and the core callbacks.
-func (f *fakePlatform) Start(_ context.Context, model serviceModel, events serverEvents) error {
+func (f *fakeServerPlatform) Start(_ context.Context, model serviceModel, events serverEvents) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.startErr != nil {
@@ -67,7 +67,7 @@ func (f *fakePlatform) Start(_ context.Context, model serviceModel, events serve
 }
 
 // Notify records a notification and keeps its completion for the test.
-func (f *fakePlatform) Notify(ref clientRef, kind Characteristic, value []byte, done func(error)) error {
+func (f *fakeServerPlatform) Notify(ref clientRef, kind Characteristic, value []byte, done func(error)) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if !f.started || f.closed {
@@ -87,7 +87,7 @@ func (f *fakePlatform) Notify(ref clientRef, kind Characteristic, value []byte, 
 }
 
 // StartAdvertising records one mode and applies the configured status.
-func (f *fakePlatform) StartAdvertising(_ context.Context, mode advertisementMode) error {
+func (f *fakeServerPlatform) StartAdvertising(_ context.Context, mode advertisementMode) error {
 	f.mu.Lock()
 	f.startCount++
 	f.modes = append(f.modes, mode)
@@ -121,7 +121,7 @@ func (f *fakePlatform) StartAdvertising(_ context.Context, mode advertisementMod
 }
 
 // StopAdvertising counts a stop.
-func (f *fakePlatform) StopAdvertising() error {
+func (f *fakeServerPlatform) StopAdvertising() error {
 	f.mu.Lock()
 	f.stopCount++
 	f.mu.Unlock()
@@ -129,15 +129,15 @@ func (f *fakePlatform) StopAdvertising() error {
 }
 
 // AdvertisementStatus returns the current status.
-func (f *fakePlatform) AdvertisementStatus() advertisementStatus {
+func (f *fakeServerPlatform) AdvertisementStatus() advertisementStatus {
 	return f.currentStatus()
 }
 
 // AdvertisementChanged returns the status change channel.
-func (f *fakePlatform) AdvertisementChanged() <-chan struct{} { return f.changed }
+func (f *fakeServerPlatform) AdvertisementChanged() <-chan struct{} { return f.changed }
 
 // Close records the release.
-func (f *fakePlatform) Close() error {
+func (f *fakeServerPlatform) Close() error {
 	f.mu.Lock()
 	f.closed = true
 	f.started = false
@@ -147,14 +147,14 @@ func (f *fakePlatform) Close() error {
 }
 
 // currentStatus returns the status under the lock.
-func (f *fakePlatform) currentStatus() advertisementStatus {
+func (f *fakeServerPlatform) currentStatus() advertisementStatus {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.status
 }
 
 // setStatus stores a new advertisement status and signals.
-func (f *fakePlatform) setStatus(status advertisementStatus) {
+func (f *fakeServerPlatform) setStatus(status advertisementStatus) {
 	f.mu.Lock()
 	f.status = status
 	f.mu.Unlock()
@@ -162,7 +162,7 @@ func (f *fakePlatform) setStatus(status advertisementStatus) {
 }
 
 // signal wakes the advertisement waiter.
-func (f *fakePlatform) signal() {
+func (f *fakeServerPlatform) signal() {
 	select {
 	case f.changed <- struct{}{}:
 	default:
@@ -170,7 +170,7 @@ func (f *fakePlatform) signal() {
 }
 
 // completeOne completes the oldest pending notification.
-func (f *fakePlatform) completeOne(err error) {
+func (f *fakeServerPlatform) completeOne(err error) {
 	f.mu.Lock()
 	if len(f.pending) == 0 {
 		f.mu.Unlock()
@@ -187,21 +187,21 @@ func (f *fakePlatform) completeOne(err error) {
 }
 
 // pendingCount returns the number of notifications in flight.
-func (f *fakePlatform) pendingCount() int {
+func (f *fakeServerPlatform) pendingCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.pending)
 }
 
 // deliveredCount returns the number of completed notifications.
-func (f *fakePlatform) deliveredCount() int {
+func (f *fakeServerPlatform) deliveredCount() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.delivered)
 }
 
 // deliveredValues returns a copy of the completed notification values.
-func (f *fakePlatform) deliveredValues() [][]byte {
+func (f *fakeServerPlatform) deliveredValues() [][]byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	values := make([][]byte, len(f.delivered))
@@ -210,53 +210,53 @@ func (f *fakePlatform) deliveredValues() [][]byte {
 }
 
 // totalNotifications returns the number of accepted notifications.
-func (f *fakePlatform) totalNotifications() int {
+func (f *fakeServerPlatform) totalNotifications() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return len(f.pending) + len(f.delivered)
 }
 
 // maxInFlight returns the largest number of concurrent notifications.
-func (f *fakePlatform) maxInFlight() int {
+func (f *fakeServerPlatform) maxInFlight() int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.maxInflight
 }
 
 // modeList returns a copy of the advertisement modes.
-func (f *fakePlatform) modeList() []advertisementMode {
+func (f *fakeServerPlatform) modeList() []advertisementMode {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]advertisementMode(nil), f.modes...)
 }
 
 // raiseRead delivers one read request.
-func (f *fakePlatform) raiseRead(ref clientRef, offset, length int) ([]byte, error) {
+func (f *fakeServerPlatform) raiseRead(ref clientRef, offset, length int) ([]byte, error) {
 	return f.events.Read(ref, offset, length)
 }
 
 // raiseWrite delivers one write request.
-func (f *fakePlatform) raiseWrite(ref clientRef, kind Characteristic, value []byte, offset int, withResponse bool) writeOutcome {
+func (f *fakeServerPlatform) raiseWrite(ref clientRef, kind Characteristic, value []byte, offset int, withResponse bool) writeOutcome {
 	return f.events.Write(ref, kind, value, offset, withResponse)
 }
 
 // raiseSubscribed delivers one subscription change.
-func (f *fakePlatform) raiseSubscribed(ref clientRef, subscribed bool, size int) {
+func (f *fakeServerPlatform) raiseSubscribed(ref clientRef, subscribed bool, size int) {
 	f.events.Subscribed(ref, subscribed, size)
 }
 
 // raiseSize delivers one notification size change.
-func (f *fakePlatform) raiseSize(ref clientRef, size int) {
+func (f *fakeServerPlatform) raiseSize(ref clientRef, size int) {
 	f.events.NotificationSizeChanged(ref, size)
 }
 
 // raiseSessionClosed delivers one session close.
-func (f *fakePlatform) raiseSessionClosed(ref clientRef) {
+func (f *fakeServerPlatform) raiseSessionClosed(ref clientRef) {
 	f.events.SessionClosed(ref)
 }
 
 // newServer returns a running peripheral over the fake.
-func newServer(t *testing.T, cfg PeripheralConfig) (*Peripheral, *fakePlatform) {
+func newServer(t *testing.T, cfg PeripheralConfig) (*Peripheral, *fakeServerPlatform) {
 	t.Helper()
 	fake := newFakePlatform()
 	peripheral := newPeripheral(fake, cfg)

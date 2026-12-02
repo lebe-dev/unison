@@ -66,9 +66,9 @@ type Client struct {
 	stopOnce sync.Once
 }
 
-// newClient wraps an open platform link, reports the ATT payload and starts the
+// newGATTClient wraps an open platform link, reports the ATT payload and starts the
 // MTU watcher.
-func newClient(ctx context.Context, link clientLink, id string) (*Client, error) {
+func newGATTClient(ctx context.Context, link clientLink, id string) (*Client, error) {
 	if link == nil {
 		return nil, corebt.ErrLinkLost
 	}

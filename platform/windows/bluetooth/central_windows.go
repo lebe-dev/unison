@@ -25,17 +25,17 @@ var (
 	iidCentralAdapter        = radioGUID("7974f04c-5f7a-4a34-9225-a855f84b1a8b")
 )
 
-// winPlatform is the WinRT side of the central. It shares the runtime that the
+// winClientPlatform is the WinRT side of the central. It shares the runtime that the
 // radio owns, so the radio must outlive the central.
-type winPlatform struct {
+type winClientPlatform struct {
 	rt *winrt.Runtime
 
 	localOnce sync.Once
 	local     uint64
 }
 
-// newPlatform returns the Windows platform over the runtime of the radio.
-func newPlatform(radio *Radio) (platform, error) {
+// newClientPlatform returns the Windows platform over the runtime of the radio.
+func newClientPlatform(radio *Radio) (clientPlatform, error) {
 	if radio == nil {
 		return nil, ports.ErrBluetoothUnsupported
 	}
@@ -49,12 +49,12 @@ func newPlatform(radio *Radio) (platform, error) {
 	if err != nil {
 		return nil, mapCentralError(err)
 	}
-	return &winPlatform{rt: rt}, nil
+	return &winClientPlatform{rt: rt}, nil
 }
 
 // LocalAddress returns the address of the local adapter. A missing adapter is
 // reported as zero.
-func (p *winPlatform) LocalAddress(ctx context.Context) (uint64, error) {
+func (p *winClientPlatform) LocalAddress(ctx context.Context) (uint64, error) {
 	p.localOnce.Do(func() {
 		statics, err := p.rt.Activate(centralClassAdapter, iidCentralAdapterStatics)
 		if err != nil {
@@ -82,7 +82,7 @@ func (p *winPlatform) LocalAddress(ctx context.Context) (uint64, error) {
 }
 
 // Close releases nothing, because the radio owns the runtime.
-func (p *winPlatform) Close() error { return nil }
+func (p *winClientPlatform) Close() error { return nil }
 
 // mapCentralError maps a WinRT failure to the central contract.
 func mapCentralError(err error) error {

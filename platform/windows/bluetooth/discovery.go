@@ -40,7 +40,7 @@ type watcher interface {
 // starts the session and the last burst stops it.
 type discoveryGroup struct {
 	central  *Central
-	platform platform
+	platform clientPlatform
 	watcher  watcher
 
 	ctx    context.Context
@@ -62,7 +62,7 @@ type discoveryGroup struct {
 }
 
 // openGroup starts one watcher session.
-func openGroup(c *Central, p platform) (*discoveryGroup, error) {
+func openGroup(c *Central, p clientPlatform) (*discoveryGroup, error) {
 	w, err := p.NewWatcher()
 	if err != nil {
 		return nil, mapClientError(err)

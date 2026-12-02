@@ -11,7 +11,7 @@ import (
 )
 
 // startAdvertisement starts a peripheral over a configured fake.
-func startAdvertisement(t *testing.T, cfg PeripheralConfig, configure func(*fakePlatform)) (*Peripheral, *fakePlatform) {
+func startAdvertisement(t *testing.T, cfg PeripheralConfig, configure func(*fakeServerPlatform)) (*Peripheral, *fakeServerPlatform) {
 	t.Helper()
 	fake := newFakePlatform()
 	if configure != nil {
@@ -54,7 +54,7 @@ func TestAdvertisementPayload(t *testing.T) {
 // waits for the later started status.
 func TestAdvertisementWaitsForStarted(t *testing.T) {
 	fastAdvertisement(t)
-	peripheral, _ := startAdvertisement(t, PeripheralConfig{Advertise: true}, func(fake *fakePlatform) {
+	peripheral, _ := startAdvertisement(t, PeripheralConfig{Advertise: true}, func(fake *fakeServerPlatform) {
 		fake.intermediate = []advertisementStatus{advertisementAborted}
 	})
 	if result := peripheral.advertisementResult(); result.status != advertisementStarted {
@@ -66,7 +66,7 @@ func TestAdvertisementWaitsForStarted(t *testing.T) {
 // the default advertisement drops data.
 func TestAdvertisementFallsBackWithoutName(t *testing.T) {
 	fastAdvertisement(t)
-	peripheral, fake := startAdvertisement(t, PeripheralConfig{Advertise: true}, func(fake *fakePlatform) {
+	peripheral, fake := startAdvertisement(t, PeripheralConfig{Advertise: true}, func(fake *fakeServerPlatform) {
 		fake.modeStatus = func(mode advertisementMode) advertisementStatus {
 			if mode.Discoverable {
 				return advertisementStartedWithoutData

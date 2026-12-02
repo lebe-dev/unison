@@ -127,8 +127,8 @@ const (
 // gattNotifyTimeout bounds one notification operation.
 const gattNotifyTimeout = 20 * time.Second
 
-// winPlatform is the WinRT GATT service and advertisement of one peripheral.
-type winPlatform struct {
+// winServerPlatform is the WinRT GATT service and advertisement of one peripheral.
+type winServerPlatform struct {
 	rt *winrt.Runtime
 
 	mu       sync.Mutex
@@ -190,9 +190,9 @@ type dropJob struct {
 	deferral winrt.Object
 }
 
-// newPlatform returns the Windows GATT platform.
-func newPlatform(rt *winrt.Runtime) platform {
-	p := &winPlatform{
+// newServerPlatform returns the Windows GATT platform.
+func newServerPlatform(rt *winrt.Runtime) serverPlatform {
+	p := &winServerPlatform{
 		rt:          rt,
 		chars:       make(map[Characteristic]winrt.Object),
 		clients:     make(map[string]*winClient),
@@ -204,7 +204,7 @@ func newPlatform(rt *winrt.Runtime) platform {
 }
 
 // Start creates the provider, the service tree and every handler.
-func (p *winPlatform) Start(ctx context.Context, model serviceModel, events serverEvents) error {
+func (p *winServerPlatform) Start(ctx context.Context, model serviceModel, events serverEvents) error {
 	p.mu.Lock()
 	if p.started {
 		p.mu.Unlock()
@@ -231,7 +231,7 @@ func (p *winPlatform) Start(ctx context.Context, model serviceModel, events serv
 }
 
 // resetLocked returns the platform to a fresh state.
-func (p *winPlatform) resetLocked() {
+func (p *winServerPlatform) resetLocked() {
 	p.closed = false
 	p.started = false
 	p.provider = winrt.Object{}
@@ -254,7 +254,7 @@ func (p *winPlatform) resetLocked() {
 
 // publish creates the provider, the service, the characteristics and the
 // handlers.
-func (p *winPlatform) publish(ctx context.Context, model serviceModel) error {
+func (p *winServerPlatform) publish(ctx context.Context, model serviceModel) error {
 	statics, err := winActivate(p.rt, gattClassProvider, gattIIDProviderStatics)
 	if err != nil {
 		return winError("activate provider", err)
@@ -316,7 +316,7 @@ func (p *winPlatform) publish(ctx context.Context, model serviceModel) error {
 }
 
 // createCharacteristic adds one characteristic to the service.
-func (p *winPlatform) createCharacteristic(ctx context.Context, service winrt.Object, spec characteristicSpec) error {
+func (p *winServerPlatform) createCharacteristic(ctx context.Context, service winrt.Object, spec characteristicSpec) error {
 	parameters, err := p.rt.Instance(gattClassParameters, gattIIDCharParameters)
 	if err != nil {
 		return winError("characteristic parameters", err)
@@ -356,7 +356,7 @@ func (p *winPlatform) createCharacteristic(ctx context.Context, service winrt.Ob
 }
 
 // registerHandlers subscribes every request handler of the service tree.
-func (p *winPlatform) registerHandlers() error {
+func (p *winServerPlatform) registerHandlers() error {
 	for _, entry := range []struct {
 		kind  Characteristic
 		event winrt.Event
@@ -385,7 +385,7 @@ func (p *winPlatform) registerHandlers() error {
 }
 
 // readSink queues one read request after taking its deferral.
-func (p *winPlatform) readSink(kind Characteristic) winrt.Sink {
+func (p *winServerPlatform) readSink(kind Characteristic) winrt.Sink {
 	return func(_, args winrt.Object) {
 		if len(p.readQueue) >= cap(p.readQueue) {
 			return
@@ -413,7 +413,7 @@ func (p *winPlatform) readSink(kind Characteristic) winrt.Sink {
 }
 
 // writeSink queues one write request after taking its deferral.
-func (p *winPlatform) writeSink(kind Characteristic) winrt.Sink {
+func (p *winServerPlatform) writeSink(kind Characteristic) winrt.Sink {
 	return func(_, args winrt.Object) {
 		if len(p.writeQueue) >= cap(p.writeQueue) {
 			return
@@ -441,7 +441,7 @@ func (p *winPlatform) writeSink(kind Characteristic) winrt.Sink {
 }
 
 // refreshSink queues a subscription refresh.
-func (p *winPlatform) refreshSink(kind Characteristic) winrt.Sink {
+func (p *winServerPlatform) refreshSink(kind Characteristic) winrt.Sink {
 	return func(_, _ winrt.Object) {
 		select {
 		case p.refresh <- kind:
@@ -451,7 +451,7 @@ func (p *winPlatform) refreshSink(kind Characteristic) winrt.Sink {
 }
 
 // takeDeferral returns the deferral of a request argument.
-func (p *winPlatform) takeDeferral(args winrt.Object) (winrt.Object, bool) {
+func (p *winServerPlatform) takeDeferral(args winrt.Object) (winrt.Object, bool) {
 	out := &winrt.ObjectOut{IID: winrt.IInspectable()}
 	if err := p.rt.CallBorrowed(args, gattSlotWriteArgsDeferral, out); err != nil {
 		return winrt.Object{}, false
@@ -465,7 +465,7 @@ func (p *winPlatform) takeDeferral(args winrt.Object) (winrt.Object, bool) {
 
 // drop queues a request that the bounded queue refused, so a worker completes
 // its deferral without a response.
-func (p *winPlatform) drop(deferral, args winrt.Object) {
+func (p *winServerPlatform) drop(deferral, args winrt.Object) {
 	select {
 	case p.dropQueue <- dropJob{args: args, deferral: deferral}:
 	default:
@@ -474,7 +474,7 @@ func (p *winPlatform) drop(deferral, args winrt.Object) {
 }
 
 // startWorkers starts the request and event workers.
-func (p *winPlatform) startWorkers(ctx context.Context) {
+func (p *winServerPlatform) startWorkers(ctx context.Context) {
 	for _, worker := range []func(context.Context){
 		p.readWorker,
 		p.writeWorker,
@@ -488,7 +488,7 @@ func (p *winPlatform) startWorkers(ctx context.Context) {
 }
 
 // readWorker answers the deferred read requests.
-func (p *winPlatform) readWorker(ctx context.Context) {
+func (p *winServerPlatform) readWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -500,7 +500,7 @@ func (p *winPlatform) readWorker(ctx context.Context) {
 }
 
 // handleRead answers one deferred read request.
-func (p *winPlatform) handleRead(ctx context.Context, job readJob) {
+func (p *winServerPlatform) handleRead(ctx context.Context, job readJob) {
 	defer p.complete(job.deferral, job.args)
 
 	operation, err := winInvokeObject(job.args, gattSlotReadArgsRequest, gattIIDReadRequest)
@@ -535,7 +535,7 @@ func (p *winPlatform) handleRead(ctx context.Context, job readJob) {
 }
 
 // writeWorker answers the deferred write requests.
-func (p *winPlatform) writeWorker(ctx context.Context) {
+func (p *winServerPlatform) writeWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -547,7 +547,7 @@ func (p *winPlatform) writeWorker(ctx context.Context) {
 }
 
 // handleWrite answers one deferred write request.
-func (p *winPlatform) handleWrite(ctx context.Context, job writeJob) {
+func (p *winServerPlatform) handleWrite(ctx context.Context, job writeJob) {
 	defer p.complete(job.deferral, job.args)
 
 	operation, err := winInvokeObject(job.args, gattSlotWriteArgsRequest, gattIIDWriteRequest)
@@ -591,7 +591,7 @@ func (p *winPlatform) handleWrite(ctx context.Context, job writeJob) {
 }
 
 // refreshWorker reconciles the subscribed downlink clients.
-func (p *winPlatform) refreshWorker(ctx context.Context) {
+func (p *winServerPlatform) refreshWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -604,7 +604,7 @@ func (p *winPlatform) refreshWorker(ctx context.Context) {
 
 // refreshClients reads the subscribed clients of a characteristic and reports
 // every change to the core.
-func (p *winPlatform) refreshClients(kind Characteristic) {
+func (p *winServerPlatform) refreshClients(kind Characteristic) {
 	p.mu.Lock()
 	characteristic, ok := p.chars[kind]
 	p.mu.Unlock()
@@ -639,7 +639,7 @@ func (p *winPlatform) refreshClients(kind Characteristic) {
 }
 
 // subscribed reads the reference and the notification size of a client.
-func (p *winPlatform) subscribed(object winrt.Object) (clientRef, int, error) {
+func (p *winServerPlatform) subscribed(object winrt.Object) (clientRef, int, error) {
 	session, err := winPropObject(object, gattSlotClientSession, gattIIDSession)
 	if err != nil {
 		return clientRef{}, 0, err
@@ -659,7 +659,7 @@ func (p *winPlatform) subscribed(object winrt.Object) (clientRef, int, error) {
 // applyClients reports the additions, updates and removals of the downlink.
 // The size and session handlers are rebuilt on every change, so a removed
 // client cannot keep a stale handler alive.
-func (p *winPlatform) applyClients(seen map[string]winClient) {
+func (p *winServerPlatform) applyClients(seen map[string]winClient) {
 	p.mu.Lock()
 	existing := p.clients
 	p.clients = make(map[string]*winClient, len(seen))
@@ -697,7 +697,7 @@ func (p *winPlatform) applyClients(seen map[string]winClient) {
 
 // watchClient subscribes the notification size and the session status of one
 // client.
-func (p *winPlatform) watchClient(client *winClient) {
+func (p *winServerPlatform) watchClient(client *winClient) {
 	ref := client.ref
 	client.sizeSub = p.subscribeObject(client.object, winrt.Event{
 		Add:    gattSlotClientSizeChanged,
@@ -725,7 +725,7 @@ func (p *winPlatform) watchClient(client *winClient) {
 }
 
 // subscribeObject registers one handler and returns it, ignoring an error.
-func (p *winPlatform) subscribeObject(object winrt.Object, event winrt.Event, sink winrt.Sink) winrt.Handle {
+func (p *winServerPlatform) subscribeObject(object winrt.Object, event winrt.Event, sink winrt.Sink) winrt.Handle {
 	handle, err := object.Subscribe(event, sink)
 	if err != nil {
 		return nil
@@ -734,7 +734,7 @@ func (p *winPlatform) subscribeObject(object winrt.Object, event winrt.Event, si
 }
 
 // releaseClient removes the handlers and the object of a client.
-func (p *winPlatform) releaseClient(client winClient) {
+func (p *winServerPlatform) releaseClient(client winClient) {
 	if client.sizeSub != nil {
 		_ = client.sizeSub.Release()
 	}
@@ -745,7 +745,7 @@ func (p *winPlatform) releaseClient(client winClient) {
 }
 
 // sizeWorker applies lower notification sizes.
-func (p *winPlatform) sizeWorker(ctx context.Context) {
+func (p *winServerPlatform) sizeWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -757,7 +757,7 @@ func (p *winPlatform) sizeWorker(ctx context.Context) {
 }
 
 // applySize reads the current limit and reports it to the core.
-func (p *winPlatform) applySize(ref clientRef) {
+func (p *winServerPlatform) applySize(ref clientRef) {
 	p.mu.Lock()
 	client, ok := p.clients[ref.id]
 	p.mu.Unlock()
@@ -772,7 +772,7 @@ func (p *winPlatform) applySize(ref clientRef) {
 }
 
 // sessionWorker handles closed sessions.
-func (p *winPlatform) sessionWorker(ctx context.Context) {
+func (p *winServerPlatform) sessionWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -784,7 +784,7 @@ func (p *winPlatform) sessionWorker(ctx context.Context) {
 }
 
 // applySession closes a client whose session ended.
-func (p *winPlatform) applySession(ref clientRef) {
+func (p *winServerPlatform) applySession(ref clientRef) {
 	p.mu.Lock()
 	client, ok := p.clients[ref.id]
 	if ok && client.ref == ref {
@@ -802,7 +802,7 @@ func (p *winPlatform) applySession(ref clientRef) {
 }
 
 // dropWorker completes requests that the bounded queue refused.
-func (p *winPlatform) dropWorker(ctx context.Context) {
+func (p *winServerPlatform) dropWorker(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
@@ -814,24 +814,24 @@ func (p *winPlatform) dropWorker(ctx context.Context) {
 }
 
 // complete finishes one deferral and releases its objects.
-func (p *winPlatform) complete(deferral, args winrt.Object) {
+func (p *winServerPlatform) complete(deferral, args winrt.Object) {
 	_ = winInvoke(deferral, gattSlotDeferralComplete)
 	winClose(deferral)
 	winClose(args)
 }
 
 // respondReadProtocol answers a read with a protocol error.
-func (p *winPlatform) respondReadProtocol(request winrt.Object) {
+func (p *winServerPlatform) respondReadProtocol(request winrt.Object) {
 	_ = winInvoke(request, gattSlotReadRespondProtocol, winrt.Int32Arg(int32(protocolErrorCode)))
 }
 
 // respondWriteProtocol answers a write with a protocol error.
-func (p *winPlatform) respondWriteProtocol(request winrt.Object) {
+func (p *winServerPlatform) respondWriteProtocol(request winrt.Object) {
 	_ = winInvoke(request, gattSlotWriteRespProtocol, winrt.Int32Arg(int32(protocolErrorCode)))
 }
 
 // clientRef reads the device identifier of a request argument.
-func (p *winPlatform) clientRef(ctx context.Context, args winrt.Object, slot uint16) (clientRef, error) {
+func (p *winServerPlatform) clientRef(ctx context.Context, args winrt.Object, slot uint16) (clientRef, error) {
 	session, err := winInvokeObject(args, slot, gattIIDSession)
 	if err != nil {
 		return clientRef{}, err
@@ -841,7 +841,7 @@ func (p *winPlatform) clientRef(ctx context.Context, args winrt.Object, slot uin
 }
 
 // refForSession reads the device identifier of one session.
-func (p *winPlatform) refForSession(session winrt.Object) (clientRef, error) {
+func (p *winServerPlatform) refForSession(session winrt.Object) (clientRef, error) {
 	device, err := winPropObject(session, gattSlotSessionDeviceID, gattIIDDeviceID)
 	if err != nil {
 		return clientRef{}, err
@@ -866,7 +866,7 @@ func (p *winPlatform) refForSession(session winrt.Object) (clientRef, error) {
 }
 
 // Notify sends one value to one subscribed client.
-func (p *winPlatform) Notify(ref clientRef, kind Characteristic, value []byte, done func(error)) error {
+func (p *winServerPlatform) Notify(ref clientRef, kind Characteristic, value []byte, done func(error)) error {
 	p.mu.Lock()
 	client, ok := p.clients[ref.id]
 	characteristic, charOK := p.chars[kind]
@@ -903,7 +903,7 @@ func (p *winPlatform) Notify(ref clientRef, kind Characteristic, value []byte, d
 }
 
 // StartAdvertising publishes the service with the given parameters.
-func (p *winPlatform) StartAdvertising(_ context.Context, mode advertisementMode) error {
+func (p *winServerPlatform) StartAdvertising(_ context.Context, mode advertisementMode) error {
 	p.mu.Lock()
 	provider := p.provider
 	p.mu.Unlock()
@@ -938,7 +938,7 @@ func (p *winPlatform) StartAdvertising(_ context.Context, mode advertisementMode
 }
 
 // StopAdvertising stops the current advertisement.
-func (p *winPlatform) StopAdvertising() error {
+func (p *winServerPlatform) StopAdvertising() error {
 	p.mu.Lock()
 	provider := p.provider
 	p.mu.Unlock()
@@ -949,19 +949,19 @@ func (p *winPlatform) StopAdvertising() error {
 }
 
 // AdvertisementStatus returns the last advertisement status.
-func (p *winPlatform) AdvertisementStatus() advertisementStatus {
+func (p *winServerPlatform) AdvertisementStatus() advertisementStatus {
 	return advertisementStatus(p.status.Load())
 }
 
 // AdvertisementChanged reports a status change.
-func (p *winPlatform) AdvertisementChanged() <-chan struct{} {
+func (p *winServerPlatform) AdvertisementChanged() <-chan struct{} {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return p.changed
 }
 
 // watchAdvertisement subscribes the provider status changes.
-func (p *winPlatform) watchAdvertisement(provider winrt.Object) error {
+func (p *winServerPlatform) watchAdvertisement(provider winrt.Object) error {
 	handle, err := provider.Subscribe(winrt.Event{
 		Add:    gattSlotProviderStatusChanged,
 		Remove: gattSlotProviderRemoveStatus,
@@ -990,7 +990,7 @@ func (p *winPlatform) watchAdvertisement(provider winrt.Object) error {
 }
 
 // bufferValue builds one IBuffer from bytes.
-func (p *winPlatform) bufferValue(value []byte) (winrt.Object, error) {
+func (p *winServerPlatform) bufferValue(value []byte) (winrt.Object, error) {
 	p.mu.Lock()
 	writer := p.writer
 	p.mu.Unlock()
@@ -1003,7 +1003,7 @@ func (p *winPlatform) bufferValue(value []byte) (winrt.Object, error) {
 }
 
 // Close removes every handler and releases every object.
-func (p *winPlatform) Close() error {
+func (p *winServerPlatform) Close() error {
 	p.mu.Lock()
 	if p.closed {
 		p.mu.Unlock()

@@ -58,7 +58,7 @@ type PeripheralConfig struct {
 // device creates its logical link. Close removes every registration and closes
 // every link; it is idempotent.
 type Peripheral struct {
-	platform  platform
+	platform  serverPlatform
 	advertise bool
 
 	queueSize int
@@ -92,11 +92,11 @@ type Peripheral struct {
 
 // NewPeripheral returns a peripheral over the WinRT platform.
 func NewPeripheral(rt *winrt.Runtime, cfg PeripheralConfig) *Peripheral {
-	return newPeripheral(newPlatform(rt), cfg)
+	return newPeripheral(newServerPlatform(rt), cfg)
 }
 
 // newPeripheral returns a peripheral over the given platform.
-func newPeripheral(platform platform, cfg PeripheralConfig) *Peripheral {
+func newPeripheral(platform serverPlatform, cfg PeripheralConfig) *Peripheral {
 	queue := cfg.QueueDatagrams
 	if queue <= 0 || queue > peripheralQueue {
 		queue = peripheralQueue
@@ -387,7 +387,7 @@ func (p *Peripheral) currentClient(ref clientRef) (*client, bool) {
 // createClientLocked builds one logical link and queues it for Accept.
 func (p *Peripheral) createClientLocked(ref clientRef) (*client, error) {
 	p.nextPeer++
-	c := newClient(ref, fmt.Sprintf("peer-%d", p.nextPeer), p.queueSize, p.credits)
+	c := newPeripheralClient(ref, fmt.Sprintf("peer-%d", p.nextPeer), p.queueSize, p.credits)
 	c.link = newPeripheralLink(p, c)
 	p.clients[ref.id] = c
 
@@ -508,8 +508,8 @@ type peripheralValue struct {
 	value []byte
 }
 
-// newClient returns a client with an empty queue and a full credit window.
-func newClient(ref clientRef, label string, queueSize, credits int) *client {
+// newPeripheralClient returns a client with an empty queue and a full credit window.
+func newPeripheralClient(ref clientRef, label string, queueSize, credits int) *client {
 	c := &client{
 		id:        ref.id,
 		gen:       ref.gen,
@@ -678,7 +678,7 @@ func (c *client) release() {
 }
 
 // platform is filled by the peripheral that owns the client.
-func (c *client) platform() platform {
+func (c *client) platform() serverPlatform {
 	if c.link == nil || c.link.peripheral == nil {
 		return nil
 	}

@@ -135,9 +135,9 @@ type serverEvents interface {
 	SessionClosed(client clientRef)
 }
 
-// platform is the WinRT GATT service and advertisement of one peripheral. The
-// Windows binding implements it; a fake implements it in tests.
-type platform interface {
+// serverPlatform is the WinRT GATT service and advertisement of one peripheral.
+// The Windows binding implements it; a fake implements it in tests.
+type serverPlatform interface {
 	// Start creates the provider and the service tree and registers every
 	// handler.
 	Start(ctx context.Context, model serviceModel, events serverEvents) error

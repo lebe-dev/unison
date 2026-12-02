@@ -115,7 +115,7 @@ var (
 
 // Probe connects to the peer, reads the metadata characteristic and closes the
 // device again.
-func (p *winPlatform) Probe(ctx context.Context, address uint64) ([]byte, error) {
+func (p *winClientPlatform) Probe(ctx context.Context, address uint64) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 
@@ -147,7 +147,7 @@ func (p *winPlatform) Probe(ctx context.Context, address uint64) ([]byte, error)
 }
 
 // Connect opens the GATT link of the peer.
-func (p *winPlatform) Connect(ctx context.Context, address uint64) (clientLink, error) {
+func (p *winClientPlatform) Connect(ctx context.Context, address uint64) (clientLink, error) {
 	return openGATTLInk(ctx, p.rt, address)
 }
 

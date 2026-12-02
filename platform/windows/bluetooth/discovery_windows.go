@@ -37,7 +37,7 @@ var (
 )
 
 // NewWatcher creates one advertisement watcher over the runtime.
-func (p *winPlatform) NewWatcher() (watcher, error) {
+func (p *winClientPlatform) NewWatcher() (watcher, error) {
 	value, err := p.rt.Instance(centralClassWatcher, iidCentralWatcher)
 	if err != nil {
 		return nil, mapCentralError(err)

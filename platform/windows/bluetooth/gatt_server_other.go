@@ -11,8 +11,8 @@ import (
 // unsupportedPlatform is the GATT server of a host without WinRT.
 type unsupportedPlatform struct{}
 
-// newPlatform returns the unsupported platform.
-func newPlatform(*winrt.Runtime) platform { return unsupportedPlatform{} }
+// newServerPlatform returns the unsupported platform.
+func newServerPlatform(*winrt.Runtime) serverPlatform { return unsupportedPlatform{} }
 
 // Start reports ErrUnsupported.
 func (unsupportedPlatform) Start(context.Context, serviceModel, serverEvents) error {
