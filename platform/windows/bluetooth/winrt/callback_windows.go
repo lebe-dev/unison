@@ -67,23 +67,14 @@ type callbackObject struct {
 }
 
 // callbackVtable is the vtable of every callback object of the package. A
-// WinRT delegate is a WinRT object, so the three methods of IInspectable follow
-// IUnknown and the delegate method is slot 6:
+// WinRT delegate derives from IUnknown, not from IInspectable, so the delegate
+// method is the fourth slot:
 //
-//	0 QueryInterface, 1 AddRef, 2 Release,
-//	3 GetIids, 4 GetRuntimeClassName, 5 GetTrustLevel,
-//	6 Invoke
-//
-// The object answers IInspectable in QueryInterface, so those slots must exist.
-// While the entry was missing, a GetIids call landed in Invoke and an Invoke
-// call ran past the table, which is a stack fault rather than an error.
-var callbackVtable = [7]uintptr{
+//	0 QueryInterface, 1 AddRef, 2 Release, 3 Invoke
+var callbackVtable = [4]uintptr{
 	syscall.NewCallback(callbackQueryInterface),
 	syscall.NewCallback(callbackAddRef),
 	syscall.NewCallback(callbackRelease),
-	syscall.NewCallback(callbackGetIids),
-	syscall.NewCallback(callbackGetRuntimeClassName),
-	syscall.NewCallback(callbackGetTrustLevel),
 	syscall.NewCallback(callbackInvoke),
 }
 
@@ -185,21 +176,31 @@ func callbackQueryInterface(this, riid, out uintptr) uintptr {
 
 // answers reports whether the object implements one interface. A delegate
 // identifier is a parameterized identifier that the caller cannot name ahead of
-// time, so the first request for an unknown interface is taken as the delegate,
-// unless it names a system interface that must never be faked.
+// time, so the first request for an unknown non-system interface is taken as the
+// delegate. Every later unknown interface is refused, because answering an
+// interface that the vtable does not implement makes the caller invoke a method
+// through the wrong slot.
 func (o *callbackObject) answers(iid GUID) bool {
 	switch iid {
-	case iidIUnknown, iidIInspectable, iidIAgileObject, o.iid:
+	case iidIUnknown, iidIAgileObject, o.iid:
 		return true
 	}
-	if learned := o.learned.Load(); learned != nil && *learned == iid {
-		return true
+	if learned := o.learned.Load(); learned != nil {
+		return *learned == iid
 	}
-	if !o.learn || reservedInterface(iid) {
+	if !o.learn || reservedInterface(iid) || isSystemIID(iid) {
 		return false
 	}
 	o.learned.Store(&iid)
 	return true
+}
+
+// isSystemIID reports a COM infrastructure identifier in the standard
+// 0000xxxx-0000-0000-C000-000000000046 form. A parameterized delegate has a
+// random identifier, so a system identifier is never the delegate.
+func isSystemIID(iid GUID) bool {
+	return iid.Data1 < 0x10000 && iid.Data2 == 0 && iid.Data3 == 0 &&
+		iid.Data4 == [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}
 }
 
 // reservedInterface reports an interface that a callback object must never
@@ -238,36 +239,6 @@ func callbackRelease(this uintptr) uintptr {
 		return 0
 	}
 	return uintptr(uint32(left))
-}
-
-// callbackGetIids reports no interface identifiers. A delegate aggregates no
-// interfaces, so an empty list is the correct answer.
-func callbackGetIids(this, count, iids uintptr) uintptr {
-	if this == 0 || count == 0 || iids == 0 {
-		return uintptr(HResultInvalidArg)
-	}
-	*(*uint32)(pointerOf(count)) = 0
-	*(*uintptr)(pointerOf(iids)) = 0
-	return uintptr(HResultOK)
-}
-
-// callbackGetRuntimeClassName reports an empty class name. A delegate has no
-// runtime class of its own.
-func callbackGetRuntimeClassName(this, name uintptr) uintptr {
-	if this == 0 || name == 0 {
-		return uintptr(HResultInvalidArg)
-	}
-	*(*uintptr)(pointerOf(name)) = 0
-	return uintptr(HResultOK)
-}
-
-// callbackGetTrustLevel reports BaseTrust, which every Go-owned callback has.
-func callbackGetTrustLevel(this, level uintptr) uintptr {
-	if this == 0 || level == 0 {
-		return uintptr(HResultInvalidArg)
-	}
-	*(*int32)(pointerOf(level)) = 0
-	return uintptr(HResultOK)
 }
 
 // callbackInvoke forwards one delivery. It runs on a COM thread, so it only

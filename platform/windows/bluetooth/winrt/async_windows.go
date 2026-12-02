@@ -7,43 +7,81 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 )
 
-// Vtable slots of IAsyncInfo and of the operation interface that follows it.
+// Vtable slots of the two views of one asynchronous operation.
+//
+// A factory method returns the IAsyncOperation view, whose own methods follow
+// IUnknown and IInspectable at 6-8. IAsyncInfo is a separate view that
+// QueryInterface returns; the status, error, cancel and close methods live at
+// 6-10 of that view. The two views are not the same vtable, so every call must
+// use the matching pointer.
 const (
-	slotAsyncStatus       = 7
-	slotAsyncErrorCode    = 8
-	slotAsyncCancel       = 9
-	slotAsyncPutCompleted = 11
-	slotAsyncGetCompleted = 12
-	slotAsyncGetResults   = 13
+	// IAsyncOperation<T>, the pointer that a factory method returns.
+	slotAsyncPutCompleted = 6
+	slotAsyncGetCompleted = 7
+	slotAsyncGetResults   = 8
+
+	// IAsyncInfo, the view returned by QueryInterface for iidIAsyncInfo.
+	slotAsyncID        = 6
+	slotAsyncStatus    = 7
+	slotAsyncErrorCode = 8
+	slotAsyncCancel    = 9
 )
 
 // AsyncOperation is one IAsyncOperation<T> or IAsyncAction of a runtime.
 type AsyncOperation struct {
-	rt    *Runtime
-	obj   Object
-	state *asyncState
+	rt   *Runtime
+	obj  Object
+	info Object
 
-	used       atomic.Bool
-	mu         sync.Mutex
-	cb         callbackHandle
-	registered bool
+	used atomic.Bool
 }
 
 // awaitTimeout bounds an await whose context carries no deadline of its own.
 const awaitTimeout = 30 * time.Second
 
+// asyncPollInterval is the pause between two get_Status reads. The completion
+// delegate is not usable from this binding, so the wait polls the status.
+const asyncPollInterval = 20 * time.Millisecond
+
 // newOperation wraps the interface as an asynchronous operation.
 func newOperation(object Object) *AsyncOperation {
-	return &AsyncOperation{rt: object.ref.rt, obj: object, state: newAsyncState()}
+	return &AsyncOperation{rt: object.ref.rt, obj: object}
 }
 
-// Await waits for the operation and stores its result.
+// open acquires the IAsyncInfo view that carries the status methods.
+func (o *AsyncOperation) open() error {
+	if o.info.ref != nil {
+		return nil
+	}
+	var info Object
+	err := o.rt.Do(func() error {
+		ptr := o.obj.ptr()
+		if ptr == 0 {
+			return ErrReleased
+		}
+		value, err := queryInterface(ptr, iidIAsyncInfo)
+		if err != nil {
+			return err
+		}
+		info = o.rt.retain(value, iidIAsyncInfo)
+		return nil
+	})
+	if err != nil {
+		return err
+	}
+	o.info = info
+	return nil
+}
+
+// Await waits for the operation and stores its result. It polls get_Status
+// because the parameterized completion delegate cannot be registered from this
+// binding. Each read runs on the apartment thread; a finished operation is read
+// once more in finish.
 func (o *AsyncOperation) Await(ctx context.Context, out Out) error {
 	if o == nil || o.rt == nil {
 		return ErrReleased
@@ -51,21 +89,19 @@ func (o *AsyncOperation) Await(ctx context.Context, out Out) error {
 	if o.used.Swap(true) {
 		return ErrReleased
 	}
+	if err := o.open(); err != nil {
+		_ = o.Release()
+		return err
+	}
 	if _, bounded := ctx.Deadline(); !bounded {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(ctx, awaitTimeout)
 		defer cancel()
 	}
-	if err := o.register(); err != nil {
-		_ = o.Release()
-		return err
-	}
 
-	waited := time.Now()
-	_, waitErr := o.state.wait(ctx, o.rt.stopped)
-	o.rt.tracef("await: wait ended after %s (err=%v)",
-		time.Since(waited).Round(time.Millisecond), waitErr)
-	finishErr := o.finish(waitErr != nil, out)
+	status, waitErr := o.wait(ctx)
+	o.rt.tracef("await: wait ended (status=%s err=%v)", status, waitErr)
+	finishErr := o.finish(waitErr != nil, status, out)
 	releaseErr := o.Release()
 
 	switch {
@@ -78,75 +114,69 @@ func (o *AsyncOperation) Await(ctx context.Context, out Out) error {
 	}
 }
 
-// register subscribes the completion handler on the apartment thread.
-func (o *AsyncOperation) register() error {
-	return o.rt.Do(func() error {
-		ptr := o.obj.ptr()
-		if ptr == 0 {
-			return ErrReleased
-		}
-		o.rt.tracef("await: get_Status begin")
-		status, err := readAsyncStatus(ptr)
+// wait polls the status of the operation until it leaves the started state, the
+// context expires or the runtime closes.
+func (o *AsyncOperation) wait(ctx context.Context) (AsyncStatus, error) {
+	ticker := time.NewTicker(asyncPollInterval)
+	defer ticker.Stop()
+	for {
+		status, err := o.status()
 		if err != nil {
-			o.rt.tracef("await: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
-			return err
+			return status, err
 		}
-		o.rt.tracef("await: get_Status hr=0x00000000 status=%d (%s)", status, status)
 		if status != AsyncStarted {
-			// The operation finished before the handler was registered.
-			o.state.complete(status)
-			return nil
+			return status, nil
 		}
-		handle := o.rt.callbacks.newCompleted(o.rt, o.state, o.rt.Generation())
-		o.rt.tracef("await: put_Completed handler=0x%012x begin", handle.ptr)
-		code := putCompletedCode(ptr, handle)
-		o.rt.tracef("await: put_Completed handler=0x%012x hr=0x%08x", handle.ptr, uint32(code))
-		if err := errorFor(code); err != nil {
-			o.rt.callbacks.drop(handle)
-			return err
+		select {
+		case <-ctx.Done():
+			return AsyncStarted, ctx.Err()
+		case <-ticker.C:
 		}
-		o.mu.Lock()
-		o.cb = handle
-		o.registered = true
-		o.mu.Unlock()
-		return nil
-	})
+	}
 }
 
-// finish removes the handler, reports the outcome and reads the result. An
-// abandoned wait cancels the operation instead of waiting for it.
-func (o *AsyncOperation) finish(abandoned bool, out Out) error {
-	return o.rt.Do(func() error {
-		ptr := o.obj.ptr()
+// status reads the state of the operation on the apartment thread.
+func (o *AsyncOperation) status() (AsyncStatus, error) {
+	status := AsyncStarted
+	err := o.rt.Do(func() error {
+		ptr := o.info.ptr()
 		if ptr == 0 {
 			return ErrReleased
 		}
-		if err := o.detach(); err != nil {
+		value, err := readAsyncStatus(ptr)
+		if err != nil {
+			o.rt.tracef("await: get_Status failed: %v", err)
 			return err
+		}
+		status = value
+		return nil
+	})
+	return status, err
+}
+
+// finish reports the outcome and reads the result. An abandoned wait cancels
+// the operation instead of waiting for it.
+func (o *AsyncOperation) finish(abandoned bool, status AsyncStatus, out Out) error {
+	return o.rt.Do(func() error {
+		info := o.info.ptr()
+		if info == 0 {
+			return ErrReleased
 		}
 		if abandoned {
-			_ = cancelAsync(ptr)
+			o.rt.tracef("finish: get_Status status=%s, cancel begin", status)
+			err := cancelAsync(info)
+			o.rt.tracef("finish: cancel hr=0x%08x", uint32(codeOfError(err)))
+			return nil
 		}
 
-		o.rt.tracef("finish: get_Status begin")
-		status, err := readAsyncStatus(ptr)
-		if err != nil {
-			o.rt.tracef("finish: get_Status hr=0x%08x failed", uint32(codeOfError(err)))
-			return err
-		}
-		o.rt.tracef("finish: get_Status hr=0x00000000 status=%d (%s)", status, status)
-		if !abandoned {
-			o.state.complete(status)
-		}
 		switch status {
 		case AsyncError:
-			o.rt.tracef("finish: get_ErrorCode begin")
-			code, err := readAsyncError(ptr)
+			code, err := readAsyncError(info)
 			if err != nil {
-				o.rt.tracef("finish: get_ErrorCode hr=0x%08x failed", uint32(codeOfError(err)))
+				o.rt.tracef("finish: get_ErrorCode failed: %v", err)
 				return err
 			}
-			o.rt.tracef("finish: get_ErrorCode hr=0x00000000 errorcode=0x%08x", uint32(code))
+			o.rt.tracef("finish: get_ErrorCode errorcode=0x%08x", uint32(code))
 			return fmt.Errorf("%w: %w", ErrFailed, code)
 		case AsyncCanceled:
 			return ErrCanceled
@@ -154,8 +184,11 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 			if out == nil {
 				return nil
 			}
-			o.rt.tracef("finish: GetResults begin")
-			err := callInterface(o.rt, ptr, slotAsyncGetResults, out, nil)
+			operation := o.obj.ptr()
+			if operation == 0 {
+				return ErrReleased
+			}
+			err := callInterface(o.rt, operation, slotAsyncGetResults, out, nil)
 			o.rt.tracef("finish: GetResults hr=0x%08x", uint32(codeOfError(err)))
 			return err
 		case AsyncStarted:
@@ -165,65 +198,31 @@ func (o *AsyncOperation) finish(abandoned bool, out Out) error {
 	})
 }
 
-// Release drops the completion handler and the operation.
+// Release drops the async info view and the operation.
 func (o *AsyncOperation) Release() error {
 	if o == nil {
 		return ErrReleased
 	}
 	o.rt.forgetOperation(o)
-
 	var first error
-	if !o.rt.Closed() {
-		if err := o.rt.Do(o.detach); err != nil && !errors.Is(err, ErrReleased) && !errors.Is(err, ErrClosed) {
+	if o.info.ref != nil {
+		if err := o.info.Release(); err != nil && !errors.Is(err, ErrReleased) && !errors.Is(err, ErrClosed) {
 			first = err
 		}
 	}
 	if err := o.obj.Release(); err != nil && !errors.Is(err, ErrReleased) && !errors.Is(err, ErrClosed) && first == nil {
 		first = err
 	}
-	o.state.close()
 	return first
 }
 
-// detach removes the completion handler on the apartment thread.
+// detach has no completion handler to remove, because Await polls the status.
 func (o *AsyncOperation) detach() error {
-	if o == nil {
-		return nil
-	}
-	o.mu.Lock()
-	handle := o.cb
-	registered := o.registered
-	o.cb = callbackHandle{}
-	o.registered = false
-	o.mu.Unlock()
-	if !registered {
-		return nil
-	}
-
-	var first error
-	// The Completed property of an operation holds one handler, so removing it
-	// sets the property to null instead of using a registration token.
-	o.rt.tracef("await: put_Completed null begin")
-	code := putCompletedCode(o.obj.ptr(), callbackHandle{})
-	o.rt.tracef("await: put_Completed null hr=0x%08x", uint32(code))
-	if err := errorFor(code); err != nil {
-		first = err
-	}
-	o.rt.callbacks.drop(handle)
-	return first
+	return nil
 }
 
-// putCompletedCode sets the completion handler and returns the raw result. A
-// zero handle removes the current handler, because the ABI stores the handler
-// in a property instead of using an add and remove pair.
-func putCompletedCode(ptr uintptr, handle callbackHandle) HResult {
-	if ptr == 0 {
-		return HResultInvalidArg
-	}
-	return interfaceCall(ptr, slotAsyncPutCompleted, []uintptr{handle.ptr})
-}
-
-// readAsyncStatus returns the state of the operation.
+// readAsyncStatus returns the state of the operation. The pointer must be the
+// IAsyncInfo view.
 func readAsyncStatus(ptr uintptr) (AsyncStatus, error) {
 	var status int32
 	code := interfaceCall(ptr, slotAsyncStatus, []uintptr{uintptr(unsafe.Pointer(&status))})
@@ -233,7 +232,8 @@ func readAsyncStatus(ptr uintptr) (AsyncStatus, error) {
 	return AsyncStatus(uint32(status)), nil
 }
 
-// readAsyncError returns the failure code of an operation that failed.
+// readAsyncError returns the failure code of an operation that failed. The
+// pointer must be the IAsyncInfo view.
 func readAsyncError(ptr uintptr) (HResult, error) {
 	var code int32
 	hr := interfaceCall(ptr, slotAsyncErrorCode, []uintptr{uintptr(unsafe.Pointer(&code))})
@@ -243,7 +243,8 @@ func readAsyncError(ptr uintptr) (HResult, error) {
 	return HResult(uint32(code)), nil
 }
 
-// cancelAsync asks the operation to stop.
+// cancelAsync asks the operation to stop. The pointer must be the IAsyncInfo
+// view.
 func cancelAsync(ptr uintptr) error {
 	code := interfaceCall(ptr, slotAsyncCancel, nil)
 	return errorFor(code)

@@ -639,15 +639,22 @@ func runPackaging(ctx context.Context, opts options, logf func(string, ...any)) 
 		return doc, err
 	}
 	defer server.close()
+	initial := server.advertisementResult()
+	if _, scanErr := watchAdvertisement(ctx, rt, 3*time.Second, func(advertisement) bool { return true }); scanErr != nil {
+		logf("watcher: %v", scanErr)
+	}
+	final := server.advertisementResult()
 	doc.Windows.Advertisement = &advertisementResult{
 		IsDiscoverable:        true,
 		IsConnectable:         true,
 		ExtendedAdvertisement: flags.ExtendedAdvertisement,
-		Status:                server.advertisementResult().Status,
+		Status:                final.Status,
+		StatusChanges:         final.StatusChanges,
+		StartedWithoutAllData: final.StartedWithoutAllData,
 	}
-	if _, scanErr := watchAdvertisement(ctx, rt, 3*time.Second, func(advertisement) bool { return true }); scanErr != nil {
-		logf("watcher: %v", scanErr)
-	}
+	doc.Windows.Events = append(doc.Windows.Events,
+		"advertisement_status_initial="+initial.Status,
+		"advertisement_status_final="+final.Status)
 	doc.Windows.Notes = append(doc.Windows.Notes,
 		"this process has no package identity and no manifest capability; provider, advertising and watcher ran without an access error",
 		"the installed NSIS build has no Bluetooth daemon yet, so a packaged comparison belongs to a later run")

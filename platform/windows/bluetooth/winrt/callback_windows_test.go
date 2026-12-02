@@ -96,53 +96,38 @@ func TestCallbackAnswersTheDelegateIdentifier(t *testing.T) {
 		t.Fatal("IUnknown was refused")
 	}
 
+	// A second unknown identifier must not replace the learned delegate,
+	// because the vtable only implements the delegate methods.
+	other := GUID{Data1: 0x12345678, Data2: 0x1111, Data3: 0x2222, Data4: [8]byte{1, 2, 3, 4, 5, 6, 7, 8}}
+	if object.answers(other) {
+		t.Fatal("a second unknown identifier was answered")
+	}
+	if !object.answers(delegate) {
+		t.Fatal("the learned delegate identifier was forgotten")
+	}
+
+	// A COM infrastructure identifier is refused even before a delegate is
+	// learned, because it is never the parameterized delegate.
+	system := GUID{Data1: 0x0000001B, Data4: [8]byte{0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}}
+	fresh := &callbackObject{kind: kindCompleted, rt: rt, gen: rt.Generation(), learn: true}
+	if fresh.answers(system) {
+		t.Fatal("a system identifier was answered")
+	}
+
 	strict := &callbackObject{kind: kindEvent, rt: rt, gen: rt.Generation(), iid: GUID{Data1: 1}}
 	if strict.answers(delegate) {
 		t.Fatal("an object without learning answered an unknown identifier")
 	}
 }
 
-// TestCallbackVtableMatchesADelegate pins the layout of a WinRT delegate: the
-// three IInspectable methods follow IUnknown and Invoke is slot 6. A shorter
-// table sends GetIids into Invoke and an Invoke call past the table, which
-// faults the host instead of returning an error.
+// TestCallbackVtableMatchesADelegate pins the layout of a WinRT delegate. A
+// delegate derives from IUnknown only, so Invoke is the fourth slot; the three
+// IInspectable methods do not exist on this vtable.
 func TestCallbackVtableMatchesADelegate(t *testing.T) {
-	if len(callbackVtable) != 7 {
-		t.Fatalf("callback vtable has %d entries, want 7", len(callbackVtable))
+	if len(callbackVtable) != 4 {
+		t.Fatalf("callback vtable has %d entries, want 4", len(callbackVtable))
 	}
-	if callbackVtable[3] == callbackVtable[6] || callbackVtable[6] == 0 {
-		t.Fatal("Invoke is not at slot 6 of the callback vtable")
-	}
-}
-
-// TestCallbackInspectableAnswers covers the three IInspectable methods that the
-// object answers: an empty interface list, an empty class name and BaseTrust.
-func TestCallbackInspectableAnswers(t *testing.T) {
-	object, _ := newTestCallback(kindCompleted, nil, nil)
-	pointer := uintptr(unsafe.Pointer(object))
-
-	var count uint32 = 7
-	var iids uintptr = 1
-	if code := callbackGetIids(pointer, uintptr(unsafe.Pointer(&count)), uintptr(unsafe.Pointer(&iids))); code != 0 {
-		t.Fatalf("GetIids = 0x%08x", uint32(code))
-	}
-	if count != 0 || iids != 0 {
-		t.Fatalf("GetIids reported %d identifiers at %x", count, iids)
-	}
-
-	var name uintptr = 1
-	if code := callbackGetRuntimeClassName(pointer, uintptr(unsafe.Pointer(&name))); code != 0 {
-		t.Fatalf("GetRuntimeClassName = 0x%08x", uint32(code))
-	}
-	if name != 0 {
-		t.Fatalf("GetRuntimeClassName reported %x", name)
-	}
-
-	var level int32 = -1
-	if code := callbackGetTrustLevel(pointer, uintptr(unsafe.Pointer(&level))); code != 0 {
-		t.Fatalf("GetTrustLevel = 0x%08x", uint32(code))
-	}
-	if level != 0 {
-		t.Fatalf("GetTrustLevel reported %d", level)
+	if callbackVtable[3] == 0 {
+		t.Fatal("Invoke is empty at slot 3 of the callback vtable")
 	}
 }

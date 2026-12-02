@@ -5,6 +5,10 @@ import "errors"
 // ErrNotBorrowed reports a call that expects a reference handed to a callback.
 var ErrNotBorrowed = errors.New("winrt: reference is not borrowed")
 
+// addRef increments a borrowed interface. A test replaces it, because a fake
+// pointer cannot travel through the Windows ABI.
+var addRef = addRefInterface
+
 // Own turns a reference that an event callback received into an owned
 // reference. A borrowed reference lives only for the duration of the callback,
 // so a sink copies it here and hands the owned reference to a queue for the
@@ -29,7 +33,7 @@ func (r *Runtime) OwnAs(o Object, iid GUID) (Interface, error) {
 	if r == nil || r.Closed() {
 		return nil, ErrClosed
 	}
-	addRefInterface(o.borrowed)
+	addRef(o.borrowed)
 	owned := r.retain(o.borrowed, iid)
 	if r.Closed() {
 		owned.ref.release()
