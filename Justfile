@@ -238,7 +238,7 @@ test-bluetooth-e2e-negative:
     echo "ok: the e2e checks reject a duplicate event and a corrupt payload"
 
 # Run the Bluetooth checks that need neither hardware nor a second device.
-test-bluetooth-all: test-bluetooth test-bluetooth-node test-bluetooth-e2e test-bluetooth-e2e-negative
+test-bluetooth-all: test-bluetooth test-bluetooth-node test-bluetooth-e2e test-bluetooth-e2e-negative test-bluetooth-windows
 
 # Fuzz the Bluetooth metadata and fragment parsers for the given time each.
 fuzz-bluetooth time="10s":
@@ -271,6 +271,26 @@ test-bluetooth-linux-smoke:
         exit 0
     fi
     go test -count=1 -v -tags bluetoothsmoke ./platform/linux/bluetooth/
+
+# Run the WinRT backend, the shared lifecycle and the daemon wiring with the race detector.
+test-bluetooth-windows:
+    go test -count=1 -race ./platform/windows/bluetooth ./internal/platformbluetooth
+    {{ if os() == "windows" { "go test -count=1 -race -run 'Bluetooth' ./internal/daemon" } else { "echo 'the Windows daemon package test runs on Windows only'" } }}
+
+# Run the Windows Bluetooth hardware tests against the running adapter (Windows only).
+test-bluetooth-windows-hw:
+    #!/usr/bin/env bash
+    set -eu -o pipefail
+    if [[ $(uname -s) != MINGW* && $(uname -s) != MSYS* && $(uname -s) != CYGWIN* ]]; then
+        echo "the Windows hardware tests run on Windows only"
+        exit 0
+    fi
+    go test -count=1 -v -tags btwindows ./platform/windows/bluetooth/
+
+# Cross-build every Go package for the Windows desktop architectures.
+build-bluetooth-windows:
+    GOOS=windows GOARCH=amd64 go build ./...
+    GOOS=windows GOARCH=arm64 go build ./...
 
 # Build every Go package for the Windows and Linux desktop targets without cgo.
 build-cross:

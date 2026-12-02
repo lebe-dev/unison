@@ -2,10 +2,14 @@
 
 package daemon
 
-import "github.com/lebe-dev/unison/core/ports"
+import (
+	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/platform/windows/bluetooth"
+)
 
-// NewBluetooth returns no radio on this platform. The Windows backend is not
-// wired yet, so the Bluetooth path stays off.
+// NewBluetooth returns the WinRT backend of the daemon. The backend starts its
+// runtime on first use and reports a missing radio as a state, so the daemon
+// always starts and the Bluetooth path stays off.
 func NewBluetooth() ports.Bluetooth {
-	return nil
+	return bluetooth.NewBackend(bluetooth.Config{})
 }
