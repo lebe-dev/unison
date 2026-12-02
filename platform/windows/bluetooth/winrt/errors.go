@@ -89,19 +89,6 @@ var classified = map[HResult]error{
 	HResultClassNotRegistered: ErrClassNotFound,
 }
 
-// codeOfError returns the result code that a failed call carried. A nil error
-// reports success.
-func codeOfError(err error) HResult {
-	if err == nil {
-		return 0
-	}
-	var code HResult
-	if errors.As(err, &code) {
-		return code
-	}
-	return HResultFail
-}
-
 // errorFor converts a result code to an error. Success codes, including
 // S_FALSE, yield a nil error.
 func errorFor(code HResult) error {
