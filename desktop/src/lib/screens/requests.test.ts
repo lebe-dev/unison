@@ -148,10 +148,10 @@ describe("incoming introductions", () => {
     );
 
     render(Requests);
-    const toggle = await screen.findByRole("checkbox", {
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
       name: "Turn on friend discovery for 15 minutes after confirming",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
 
     await fireEvent.click(toggle);
     await fireEvent.click(screen.getByRole("button", { name: "Accept" }));

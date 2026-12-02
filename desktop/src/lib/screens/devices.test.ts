@@ -95,27 +95,27 @@ describe("devices screen", () => {
 
     expect(screen.getAllByRole("checkbox")).toHaveLength(5);
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "This device accepts the clipboard of MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "This device accepts files from MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "MacBook accepts the clipboard of this device without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "MacBook accepts files from this device without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "Allow MacBook to change these settings",
       }),
     ).toBeTruthy();
@@ -174,7 +174,7 @@ describe("devices screen", () => {
 
   it("turns off the files permission of this device", async () => {
     render(Devices);
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "This device accepts files from MacBook without asking",
     });
 
@@ -192,7 +192,7 @@ describe("devices screen", () => {
     render(Devices);
 
     await fireEvent.click(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "MacBook accepts the clipboard of this device without asking",
       }),
     );
@@ -210,7 +210,7 @@ describe("devices screen", () => {
 
     render(Devices);
     await fireEvent.click(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "MacBook accepts files from this device without asking",
       }),
     );
@@ -248,14 +248,14 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const files = screen.getByRole("checkbox", {
+    const files = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "MacBook accepts files from this device without asking",
     });
-    const clipboard = screen.getByRole("checkbox", {
+    const clipboard = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "MacBook accepts the clipboard of this device without asking",
     });
-    expect((files as HTMLInputElement).checked).toBe(false);
-    expect((clipboard as HTMLInputElement).checked).toBe(true);
+    expect(files.checked).toBe(false);
+    expect(clipboard.checked).toBe(true);
   });
 
   it("keeps the flags of an offline device read only", () => {
@@ -268,14 +268,14 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const peer = screen.getByRole("checkbox", {
+    const peer = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "MacBook accepts files from this device without asking",
     });
-    const local = screen.getByRole("checkbox", {
+    const local = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "This device accepts files from MacBook without asking",
     });
-    expect((peer as HTMLInputElement).disabled).toBe(true);
-    expect((local as HTMLInputElement).disabled).toBe(false);
+    expect(peer.disabled).toBe(true);
+    expect(local.disabled).toBe(false);
   });
 
   it("shows the remote permission the device reported", () => {
@@ -288,18 +288,18 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
   });
 
   it("lets the device change these settings", async () => {
     render(Devices);
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
 
     await fireEvent.click(toggle);
 
@@ -317,7 +317,7 @@ describe("devices screen", () => {
     render(Devices);
 
     await fireEvent.click(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "Allow MacBook to change these settings",
       }),
     );
@@ -335,10 +335,10 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).disabled).toBe(false);
+    expect(toggle.disabled).toBe(false);
   });
 
   it("retries a device that is offline", async () => {
@@ -379,7 +379,7 @@ describe("devices screen", () => {
   it("keeps the name typed while the status refreshes", async () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    const input = screen.getByLabelText("New device name");
+    const input = screen.getByLabelText<HTMLInputElement>("New device name");
     await fireEvent.input(input, { target: { value: "Office MacBook" } });
 
     daemon.status = create(GetStatusResponseSchema, {
@@ -390,13 +390,13 @@ describe("devices screen", () => {
     });
     await tick();
 
-    expect((input as HTMLInputElement).value).toBe("Office MacBook");
+    expect(input.value).toBe("Office MacBook");
   });
 
   it("keeps the name typed through a lost connection", async () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    await fireEvent.input(screen.getByLabelText("New device name"), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>("New device name"), {
       target: { value: "Office MacBook" },
     });
 
@@ -458,10 +458,10 @@ describe("introduction of two devices", () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Introduce to another device..." }));
 
-    const personalRole = screen.getByRole("radio", { name: "Personal" });
-    const friendsRole = screen.getByRole("radio", { name: "Friends" });
-    expect((personalRole as HTMLInputElement).disabled).toBe(true);
-    expect((friendsRole as HTMLInputElement).checked).toBe(true);
+    const personalRole = screen.getByRole<HTMLInputElement>("radio", { name: "Personal" });
+    const friendsRole = screen.getByRole<HTMLInputElement>("radio", { name: "Friends" });
+    expect(personalRole.disabled).toBe(true);
+    expect(friendsRole.checked).toBe(true);
     expect(screen.getByText(/Friends only, because Phone is a Friends device/)).toBeTruthy();
 
     await fireEvent.click(screen.getByRole("button", { name: "Introduce" }));

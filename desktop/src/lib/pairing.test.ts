@@ -94,12 +94,12 @@ describe("PairingStore", () => {
     await pairing.open();
 
     expect(pairing.error).toBeNull();
-    expect(pairing.window).toEqual({
+    expect(pairing.window).toMatchObject({
       role: Role.PERSONAL,
       addr: "192.0.2.5:5555",
       expiresAt,
-      openedAt: expect.any(Number) as number,
     });
+    expect(typeof pairing.window?.openedAt).toBe("number");
     expect(pairing.candidates.map((candidate) => candidate.addr)).toEqual(["192.0.2.6:1234"]);
     expect(client.openPairingWindow).toHaveBeenCalledWith({ role: Role.PERSONAL });
     expect(client.getPairingQr).toHaveBeenCalledTimes(1);

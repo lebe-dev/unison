@@ -485,7 +485,10 @@
 
   /** setUpdateInterval changes the interval of the background checks. */
   function setUpdateInterval(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = event.currentTarget.value;
     if (isCheckInterval(value)) {
       void updater.setInterval(value);
     }
@@ -646,14 +649,20 @@
   }
 
   function changeTheme(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = event.currentTarget.value;
     if (value === "system" || value === "light" || value === "dark") {
       theme.set(value);
     }
   }
 
   function changeDashboardLimit(event: Event): void {
-    const value = Number((event.currentTarget as HTMLSelectElement).value);
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = Number(event.currentTarget.value);
     if (isDashboardLimit(value)) {
       dashboard.setLimit(value);
     }

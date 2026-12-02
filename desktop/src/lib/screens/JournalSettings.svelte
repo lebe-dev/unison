@@ -12,7 +12,13 @@
   import { errorText } from "../errors";
   import { t } from "../i18n";
   import Icon from "../Icon.svelte";
-  import { composeExport, recordsFrom, visibleRecords, type DisplayLevel } from "../journal";
+  import {
+    composeExport,
+    isDisplayLevel,
+    recordsFrom,
+    visibleRecords,
+    type DisplayLevel,
+  } from "../journal";
   import Notice from "../Notice.svelte";
   import { systemName } from "../platform";
   import {
@@ -244,7 +250,10 @@
           value={level}
           disabled={busy}
           onchange={(event) => {
-            level = event.currentTarget.value as DisplayLevel;
+            const next = event.currentTarget.value;
+            if (isDisplayLevel(next)) {
+              level = next;
+            }
           }}
         >
           <option value="info">{t("journal.levelInfo")}</option>

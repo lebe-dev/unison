@@ -85,6 +85,10 @@ class PromptStore {
             await requests.decide(id, false);
           }
           break;
+        default: {
+          const _exhaustive: never = action;
+          void _exhaustive;
+        }
       }
     } finally {
       this.answering = this.answering.filter((current) => current !== id);

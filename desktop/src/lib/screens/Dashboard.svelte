@@ -212,7 +212,10 @@
     if (!item.item) {
       return;
     }
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!(event.currentTarget instanceof HTMLElement)) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
     const area = document.documentElement;
     menu = {
       item,

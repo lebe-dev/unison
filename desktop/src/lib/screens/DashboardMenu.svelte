@@ -91,7 +91,8 @@
       return;
     }
     event.preventDefault();
-    const current = entries.indexOf(document.activeElement as HTMLButtonElement);
+    const focused = document.activeElement;
+    const current = focused instanceof HTMLButtonElement ? entries.indexOf(focused) : -1;
     let next = 0;
     if (event.key === "ArrowDown") {
       next = current < 0 ? 0 : (current + 1) % entries.length;

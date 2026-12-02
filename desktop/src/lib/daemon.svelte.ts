@@ -262,6 +262,10 @@ class DaemonStore {
         case "off":
           await client.setPause({ mode: PauseMode.OFF });
           break;
+        default: {
+          const _exhaustive: never = choice;
+          void _exhaustive;
+        }
       }
     } catch (error) {
       this.error = messageOf(error);

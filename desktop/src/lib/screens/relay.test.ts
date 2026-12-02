@@ -135,7 +135,7 @@ describe("relay settings", () => {
   it("stores the relay without sending an empty token", async () => {
     render(RelaySection);
 
-    await fireEvent.input(await screen.findByLabelText(/Relay address/), {
+    await fireEvent.input(await screen.findByLabelText<HTMLInputElement>(/Relay address/), {
       target: { value: "relay.example.com:443" },
     });
     await fireEvent.click(screen.getByRole("button", { name: "Save" }));
@@ -180,7 +180,7 @@ describe("relay settings", () => {
 
     render(RelaySection);
 
-    await fireEvent.input(await screen.findByLabelText(/Relay address/), {
+    await fireEvent.input(await screen.findByLabelText<HTMLInputElement>(/Relay address/), {
       target: { value: " relay.example.org:443 " },
     });
     await fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
@@ -209,7 +209,7 @@ describe("relay settings", () => {
 
     render(RelaySection);
 
-    await fireEvent.input(await screen.findByLabelText(/Access token/), {
+    await fireEvent.input(await screen.findByLabelText<HTMLInputElement>(/Access token/), {
       target: { value: "new-token" },
     });
     await fireEvent.click(screen.getByRole("button", { name: "Check connection" }));
@@ -227,63 +227,65 @@ describe("relay draft", () => {
 
   it("keeps the address typed while the status refreshes", async () => {
     vi.useFakeTimers();
-    const view = await renderLoaded();
+    await renderLoaded();
 
-    await fireEvent.input(view.getByLabelText(/Relay address/), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>(/Relay address/), {
       target: { value: "relay.mine.example:443" },
     });
     await vi.advanceTimersByTimeAsync(5_000);
 
     expect(getRelay).toHaveBeenCalledTimes(2);
-    expect((view.getByLabelText(/Relay address/) as HTMLInputElement).value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>(/Relay address/).value).toBe(
       "relay.mine.example:443",
     );
   });
 
   it("keeps the token typed while the status refreshes", async () => {
     vi.useFakeTimers();
-    const view = await renderLoaded();
+    await renderLoaded();
 
-    await fireEvent.input(view.getByLabelText(/Access token/), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>(/Access token/), {
       target: { value: "fresh-token" },
     });
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect((view.getByLabelText(/Access token/) as HTMLInputElement).value).toBe("fresh-token");
+    expect(screen.getByLabelText<HTMLInputElement>(/Access token/).value).toBe("fresh-token");
   });
 
   it("keeps the files flag while the status refreshes", async () => {
     vi.useFakeTimers();
-    const view = await renderLoaded();
+    await renderLoaded();
 
-    const toggle = view.getByRole("checkbox", { name: /Files over the relay only when I ask/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Files over the relay only when I ask/,
+    });
     await fireEvent.click(toggle);
     await vi.advanceTimersByTimeAsync(5_000);
 
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
   });
 
   it("keeps the typed values when the section is mounted again", async () => {
     vi.useFakeTimers();
     const view = await renderLoaded();
 
-    await fireEvent.input(view.getByLabelText(/Relay address/), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>(/Relay address/), {
       target: { value: "relay.mine.example:443" },
     });
-    await fireEvent.input(view.getByLabelText(/Access token/), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>(/Access token/), {
       target: { value: "fresh-token" },
     });
     view.unmount();
 
-    const again = render(RelaySection);
+    render(RelaySection);
     await tick();
     await vi.advanceTimersByTimeAsync(0);
     await tick();
 
-    expect((again.getByLabelText(/Relay address/) as HTMLInputElement).value).toBe(
+    expect(screen.getByLabelText<HTMLInputElement>(/Relay address/).value).toBe(
       "relay.mine.example:443",
     );
-    expect((again.getByLabelText(/Access token/) as HTMLInputElement).value).toBe("fresh-token");
+    expect(screen.getByLabelText<HTMLInputElement>(/Access token/).value).toBe("fresh-token");
   });
 
   it("shows the transport reported by a later poll", async () => {
@@ -318,14 +320,14 @@ describe("relay draft", () => {
     );
     render(RelaySection);
 
-    const address = await screen.findByLabelText(/Relay address/);
+    const address = await screen.findByLabelText<HTMLInputElement>(/Relay address/);
     await fireEvent.input(address, { target: { value: "relay.saved.example:443" } });
-    await fireEvent.input(screen.getByLabelText(/Access token/), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>(/Access token/), {
       target: { value: "fresh-token" },
     });
     await fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
-    expect((address as HTMLInputElement).value).toBe("relay.saved.example:443");
+    expect(address.value).toBe("relay.saved.example:443");
     expect(screen.getByLabelText<HTMLInputElement>(/Access token/).value).toBe("");
     expect(
       screen.getByRole<HTMLInputElement>("checkbox", {

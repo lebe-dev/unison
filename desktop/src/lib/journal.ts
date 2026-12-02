@@ -15,6 +15,16 @@ export type JournalLevel = (typeof journalLevels)[number];
 /** Level the window shows: INFO hides the debug records. */
 export type DisplayLevel = "info" | "debug";
 
+/** isJournalLevel reports a level a record may carry. */
+export function isJournalLevel(value: string): value is JournalLevel {
+  return journalLevels.some((level) => level === value);
+}
+
+/** isDisplayLevel reports a level the window offers. */
+export function isDisplayLevel(value: string): value is DisplayLevel {
+  return value === "info" || value === "debug";
+}
+
 /** Number of records the window renders, newest first. */
 export const MAX_VISIBLE_RECORDS = 500;
 
@@ -73,7 +83,7 @@ export function redactIdentifiers(text: string): string {
 }
 
 /** Actions of a policy cell by their proto value. */
-const actionNames: Record<number, string> = {
+const actionNames: Partial<Record<number, string>> = {
   [PolicyAction.REJECT]: "reject",
   [PolicyAction.METADATA]: "metadata",
   [PolicyAction.CONFIRM]: "confirm",
@@ -97,7 +107,11 @@ export function parseRecord(line: string): JournalRecord | null {
   if (!match) {
     return null;
   }
-  return { at: match[1], level: match[2] as JournalLevel, message: match[3], text: line };
+  const level = match[2];
+  if (!isJournalLevel(level)) {
+    return null;
+  }
+  return { at: match[1], level, message: match[3], text: line };
 }
 
 /** recordsFrom returns the records of the lines, oldest first. */

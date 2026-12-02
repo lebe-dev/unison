@@ -55,7 +55,7 @@ export type DashboardItems = Record<DashboardKind, HistoryItem[]>;
 
 /** isLimit reports a number of items the settings offer. */
 export function isDashboardLimit(value: number): value is DashboardLimit {
-  return (DASHBOARD_LIMIT_OPTIONS as readonly number[]).includes(value);
+  return DASHBOARD_LIMIT_OPTIONS.some((option) => option === value);
 }
 
 /** dashboardLimitFrom returns the stored number of items, or the default when

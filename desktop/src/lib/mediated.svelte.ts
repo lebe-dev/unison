@@ -23,7 +23,7 @@ export interface MediatedNotice {
 }
 
 /** Labels of the reasons an exchange ended without a new pair. */
-const REASON_LABELS: Record<number, MessageKey> = {
+const REASON_LABELS: Partial<Record<number, MessageKey>> = {
   [MediatedPairCancelReason.USER_REJECTED]: "mediated.reason.userRejected",
   [MediatedPairCancelReason.MEDIATOR_CANCELED]: "mediated.reason.mediatorCanceled",
   [MediatedPairCancelReason.EXPIRED]: "mediated.reason.expired",

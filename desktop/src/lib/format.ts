@@ -12,19 +12,19 @@ import {
 } from "./api/gen/unison/local/v1/local_pb";
 import { getLocale, translate, type MessageKey } from "./i18n";
 
-const ROLE_LABELS: Record<number, MessageKey> = {
+const ROLE_LABELS: Partial<Record<number, MessageKey>> = {
   [Role.PERSONAL]: "format.role.personal",
   [Role.FRIENDS]: "format.role.friends",
 };
 
-const PLATFORM_LABELS: Record<number, string> = {
+const PLATFORM_LABELS: Partial<Record<number, string>> = {
   [Platform.MACOS]: "macOS",
   [Platform.WINDOWS]: "Windows",
   [Platform.ANDROID]: "Android",
   [Platform.LINUX]: "Linux",
 };
 
-const PATH_LABELS: Record<number, MessageKey> = {
+const PATH_LABELS: Partial<Record<number, MessageKey>> = {
   [Path.LAN]: "format.path.lan",
   [Path.RELAY]: "format.path.relay",
   [Path.BLUETOOTH]: "format.path.bluetooth",
@@ -109,13 +109,13 @@ export function formatDateTime(value: bigint | number): string {
   });
 }
 
-const KIND_LABELS: Record<number, MessageKey> = {
+const KIND_LABELS: Partial<Record<number, MessageKey>> = {
   [Kind.TEXT]: "format.kind.text",
   [Kind.IMAGE]: "format.kind.image",
   [Kind.FILES]: "format.kind.files",
 };
 
-const TRANSFER_STATE_LABELS: Record<number, MessageKey> = {
+const TRANSFER_STATE_LABELS: Partial<Record<number, MessageKey>> = {
   [TransferState.PENDING]: "format.transferState.pending",
   [TransferState.OFFERED]: "format.transferState.offered",
   [TransferState.TRANSFERRING]: "format.transferState.transferring",
@@ -125,7 +125,7 @@ const TRANSFER_STATE_LABELS: Record<number, MessageKey> = {
   [TransferState.FAILED]: "format.transferState.failed",
 };
 
-const TRANSFER_DIRECTION_LABELS: Record<number, MessageKey> = {
+const TRANSFER_DIRECTION_LABELS: Partial<Record<number, MessageKey>> = {
   [TransferDirection.OUTGOING]: "format.transferDirection.sent",
   [TransferDirection.INCOMING]: "format.transferDirection.received",
 };

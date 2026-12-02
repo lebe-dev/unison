@@ -95,7 +95,7 @@ export function createDragOut(onError: (error: unknown) => void): DragOut {
       if (!canDragOut() || !canDragItem(item) || event.button !== 0) {
         return;
       }
-      const target = event.currentTarget as HTMLElement | null;
+      const target = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
       if (target && typeof target.setPointerCapture === "function") {
         target.setPointerCapture(event.pointerId);
       }

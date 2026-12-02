@@ -143,6 +143,10 @@
       case "send_files":
         void transfers.send(action.paths, [action.deviceId]);
         break;
+      default: {
+        const _exhaustive: never = action;
+        void _exhaustive;
+      }
     }
   }
 

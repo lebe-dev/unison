@@ -72,12 +72,16 @@ export function ttlRequest(
   historyTtlFilesSeconds?: bigint;
 } {
   switch (kind) {
+    case "text":
+      return { historyTtlTextSeconds: seconds };
     case "image":
       return { historyTtlImageSeconds: seconds };
     case "files":
       return { historyTtlFilesSeconds: seconds };
-    default:
-      return { historyTtlTextSeconds: seconds };
+    default: {
+      const _exhaustive: never = kind;
+      return _exhaustive;
+    }
   }
 }
 

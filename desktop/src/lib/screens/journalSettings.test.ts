@@ -124,13 +124,15 @@ describe("application log page", () => {
 
     render(JournalSettings, { props: { onback: vi.fn() } });
 
-    const toggle = screen.getByRole("checkbox", { name: /Record the application log/ });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Record the application log/,
+    });
+    expect(toggle.checked).toBe(false);
     expect(screen.getByText(/no new records are written/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy to clipboard" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share as a file" })).toBeTruthy();
     expect(await screen.findByText(INFO)).toBeTruthy();
-    await waitFor(() => expect((toggle as HTMLInputElement).disabled).toBe(false));
+    await waitFor(() => expect(toggle.disabled).toBe(false));
 
     await fireEvent.click(toggle);
 
@@ -189,13 +191,15 @@ describe("application log page", () => {
 
     render(JournalSettings, { props: { onback: vi.fn() } });
 
-    const toggle = screen.getByRole("checkbox", { name: /Record the application log/ });
-    expect((toggle as HTMLInputElement).disabled).toBe(true);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Record the application log/,
+    });
+    expect(toggle.disabled).toBe(true);
     expect(screen.getByText(/The daemon is offline/)).toBeTruthy();
     expect(screen.getByLabelText("Show")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Copy to clipboard" })).toBeTruthy();
     expect(await screen.findByText(INFO)).toBeTruthy();
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
     expect(screen.getByText(/no new records are written/)).toBeTruthy();
   });
 
@@ -205,9 +209,11 @@ describe("application log page", () => {
 
     render(JournalSettings, { props: { onback: vi.fn() } });
 
-    const toggle = screen.getByRole("checkbox", { name: /Record the application log/ });
-    await waitFor(() => expect((toggle as HTMLInputElement).checked).toBe(true));
-    expect((toggle as HTMLInputElement).disabled).toBe(true);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Record the application log/,
+    });
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(toggle.disabled).toBe(true);
     expect(screen.queryByText(/no new records are written/)).toBeNull();
     expect(await screen.findByText(INFO)).toBeTruthy();
   });
