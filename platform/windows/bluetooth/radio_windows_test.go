@@ -27,7 +27,7 @@ func TestRadioSlotsMatchTheWindowsLayout(t *testing.T) {
 		{"BluetoothAdapter.IsCentralRoleSupported", radioSlotAdapterCentral, 11},
 		{"IVectorView.GetAt", radioSlotVectorAt, 6},
 		{"IVectorView.Size", radioSlotVectorSize, 7},
-		{"DeviceInformationStatics.CreateWatcher", radioSlotCreateWatcher, 13},
+		{"DeviceInformationStatics.CreateWatcherAqsFilter", radioSlotCreateWatcher, 14},
 		{"DeviceWatcher.add_Added", radioSlotAddAdded, 6},
 		{"DeviceWatcher.remove_Added", radioSlotRemoveAdded, 7},
 		{"DeviceWatcher.add_Removed", radioSlotAddRemoved, 10},
