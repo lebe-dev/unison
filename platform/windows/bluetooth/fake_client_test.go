@@ -133,11 +133,11 @@ func (p *fakePlatform) LocalAddress(context.Context) (uint64, error) {
 // Close frees nothing.
 func (p *fakePlatform) Close() error { return nil }
 
-// probes returns the number of probes and the probed addresses.
-func (p *fakePlatform) probes() (int, []uint64) {
+// probes returns the number of probes.
+func (p *fakePlatform) probes() int {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.probeCalls, append([]uint64(nil), p.probeAddresses...)
+	return p.probeCalls
 }
 
 // fakeClientLink is one GATT link of the fake platform.
@@ -223,13 +223,6 @@ func (l *fakeClientLink) setMTU(mtu int) {
 	l.mtu = mtu
 	l.mu.Unlock()
 	l.mtuChanges <- mtu
-}
-
-// setWriteErr makes the next writes fail.
-func (l *fakeClientLink) setWriteErr(err error) {
-	l.mu.Lock()
-	l.writeErr = err
-	l.mu.Unlock()
 }
 
 // written returns the uplink and control values.

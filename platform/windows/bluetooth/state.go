@@ -27,8 +27,6 @@ var (
 	// errRadioWinRT reports a Windows radio call that did not map to a port
 	// error. Its text never carries a native value.
 	errRadioWinRT = errors.New("bluetooth: a Windows radio call failed")
-	// errRadioNoResult reports a radio call without a result.
-	errRadioNoResult = errors.New("bluetooth: the radio call returned no result")
 )
 
 // stateFromSnapshot maps one plain read to the port state. The check order is

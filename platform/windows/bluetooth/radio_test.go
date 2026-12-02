@@ -150,7 +150,7 @@ func TestRadioStateChange(t *testing.T) {
 	}
 	drainSignal(radio.StateChanged())
 
-	source.setRadioState(0, RadioStateOff)
+	source.setRadioState(RadioStateOff)
 	source.fire()
 	state := waitRadioState(t, radio, func(state ports.BluetoothState) bool {
 		return state.Adapter == ports.AdapterOff
@@ -160,7 +160,7 @@ func TestRadioStateChange(t *testing.T) {
 	}
 	waitSignal(t, radio.StateChanged())
 
-	source.setRadioState(0, RadioStateOn)
+	source.setRadioState(RadioStateOn)
 	source.fire()
 	state = waitRadioState(t, radio, func(state ports.BluetoothState) bool {
 		return state.Adapter == ports.AdapterOn
@@ -221,7 +221,7 @@ func TestRadioStateChangedCoalesced(t *testing.T) {
 		t.Fatal("a notification blocked")
 	}
 
-	source.setRadioState(0, RadioStateOff)
+	source.setRadioState(RadioStateOff)
 	source.fire()
 	waitRadioState(t, radio, func(state ports.BluetoothState) bool {
 		return state.Adapter == ports.AdapterOff

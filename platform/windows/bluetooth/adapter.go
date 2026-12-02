@@ -108,12 +108,3 @@ func radioRank(state RadioState) int {
 		return 0
 	}
 }
-
-// closeDevices releases every device of a graph.
-func closeDevices(devices []Device) {
-	for _, device := range devices {
-		if device != nil {
-			_ = device.Close()
-		}
-	}
-}

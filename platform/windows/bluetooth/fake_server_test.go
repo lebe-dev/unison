@@ -236,7 +236,7 @@ func (f *fakeServerPlatform) raiseRead(ref clientRef, offset, length int) ([]byt
 }
 
 // raiseWrite delivers one write request.
-func (f *fakeServerPlatform) raiseWrite(ref clientRef, kind Characteristic, value []byte, offset int, withResponse bool) writeOutcome {
+func (f *fakeServerPlatform) raiseWrite(ref clientRef, kind Characteristic, value []byte, offset int, withResponse bool) WriteOutcome {
 	return f.events.Write(ref, kind, value, offset, withResponse)
 }
 

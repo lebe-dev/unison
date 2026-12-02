@@ -185,11 +185,11 @@ func TestGATTServerMetadataUpdate(t *testing.T) {
 
 // TestGATTServerMetadataAtomic checks that a concurrent update is never torn.
 func TestGATTServerMetadataAtomic(t *testing.T) {
-	max := make([]byte, 200)
-	for i := range max {
-		max[i] = 'A'
+	maxMetadata := make([]byte, 200)
+	for i := range maxMetadata {
+		maxMetadata[i] = 'A'
 	}
-	peripheral, fake := newServer(t, PeripheralConfig{Metadata: max, Advertise: false})
+	peripheral, fake := newServer(t, PeripheralConfig{Metadata: maxMetadata, Advertise: false})
 	ref := testRef("device-atomic", 1)
 
 	next := make([]byte, 200)
@@ -201,7 +201,7 @@ func TestGATTServerMetadataAtomic(t *testing.T) {
 		defer close(done)
 		for i := range 200 {
 			if i%2 == 0 {
-				_ = peripheral.SetMetadata(max)
+				_ = peripheral.SetMetadata(maxMetadata)
 			} else {
 				_ = peripheral.SetMetadata(next)
 			}
@@ -212,7 +212,7 @@ func TestGATTServerMetadataAtomic(t *testing.T) {
 		if err != nil {
 			t.Fatalf("read: %v", err)
 		}
-		if !bytes.Equal(value, max) && !bytes.Equal(value, next) {
+		if !bytes.Equal(value, maxMetadata) && !bytes.Equal(value, next) {
 			t.Fatal("read returned a torn metadata record")
 		}
 	}

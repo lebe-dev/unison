@@ -76,7 +76,7 @@ func TestDiscoveryFilterMiss(t *testing.T) {
 
 	platform.watcher.emit(advertisement{address: 0x3333, service: false})
 	expectNoCandidate(t, events)
-	if probes, _ := platform.probes(); probes != 0 {
+	if probes := platform.probes(); probes != 0 {
 		t.Fatalf("probes = %d, want 0", probes)
 	}
 
@@ -100,7 +100,7 @@ func TestDiscoveryDuplicateAdvertisements(t *testing.T) {
 	if candidate.ID != "peer-1" {
 		t.Fatalf("candidate ID = %q", candidate.ID)
 	}
-	if probes, _ := platform.probes(); probes != 1 {
+	if probes := platform.probes(); probes != 1 {
 		t.Fatalf("probes = %d, want 1", probes)
 	}
 
@@ -161,7 +161,7 @@ func TestCentralCandidateCacheLimit(t *testing.T) {
 		platform.watcher.emit(advertisement{address: 0x5000 + uint64(i), service: true})
 	}
 	pollUntil(t, func() bool {
-		probes, _ := platform.probes()
+		probes := platform.probes()
 		central.cacheMu.Lock()
 		size := len(central.cache)
 		central.cacheMu.Unlock()
@@ -256,7 +256,7 @@ func TestCentralIgnoresLocalAndDialed(t *testing.T) {
 
 	platform.watcher.emit(advertisement{address: local, service: true})
 	expectNoCandidate(t, events)
-	if probes, _ := platform.probes(); probes != 0 {
+	if probes := platform.probes(); probes != 0 {
 		t.Fatalf("local adapter probe = %d", probes)
 	}
 

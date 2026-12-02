@@ -717,7 +717,7 @@ func TestBackendAdapterOff(t *testing.T) {
 		t.Fatal("no session was built")
 	}
 
-	src.setRadioState(0, RadioStateOff)
+	src.setRadioState(RadioStateOff)
 	src.fire()
 	waitLong(t, "adapter off", func() bool { return backend.State().Adapter == ports.AdapterOff })
 	waitLong(t, "session stopped", func() bool { return serverClosed(build.server) })
@@ -728,7 +728,7 @@ func TestBackendAdapterOff(t *testing.T) {
 		t.Fatalf("accept after the adapter went off = %v", err)
 	}
 
-	src.setRadioState(0, RadioStateOn)
+	src.setRadioState(RadioStateOn)
 	src.fire()
 	waitLong(t, "adapter on", func() bool { return backend.State().Adapter == ports.AdapterOn })
 	if err := backend.Start(context.Background(), cfg); err != nil {

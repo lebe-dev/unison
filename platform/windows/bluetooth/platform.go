@@ -145,7 +145,7 @@ func (p *windowsPlatform) Open(ctx context.Context, cfg platformbluetooth.Config
 }
 
 // openRoles builds the peripheral and the central over the runtime of the radio.
-func (p *windowsPlatform) openRoles(ctx context.Context, cfg platformbluetooth.Config) (sessionRoles, error) {
+func (p *windowsPlatform) openRoles(_ context.Context, cfg platformbluetooth.Config) (sessionRoles, error) {
 	central := NewCentral(p.radio)
 	central.SetLogger(p.logger())
 	rt, err := radioRuntime(p.radio)

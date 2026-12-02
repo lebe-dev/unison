@@ -133,23 +133,19 @@ func (f *fakeSource) setDevices(devices ...Device) {
 	f.mu.Unlock()
 }
 
-// setRadioState changes one radio of the graph.
-func (f *fakeSource) setRadioState(index int, state RadioState) {
+// setRadioState changes the first radio of the graph.
+func (f *fakeSource) setRadioState(state RadioState) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	position := 0
 	for _, device := range f.devices {
 		if device == nil {
 			continue
 		}
 		for _, radio := range device.Radios() {
-			if position == index {
-				if value, ok := radio.(*fakeRadio); ok {
-					value.state = state
-				}
-				return
+			if value, ok := radio.(*fakeRadio); ok {
+				value.state = state
 			}
-			position++
+			return
 		}
 	}
 }

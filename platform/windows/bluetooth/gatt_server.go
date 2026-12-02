@@ -32,9 +32,6 @@ const (
 	propertyIndicate         uint32 = 0x20
 )
 
-// protocolErrorCode is the ATT error that a rejected read or write reports.
-const protocolErrorCode uint8 = 0x0d
-
 // characteristicSpec describes one characteristic of the fixed service tree.
 type characteristicSpec struct {
 	// ID is the process-local characteristic kind.
@@ -84,9 +81,6 @@ func (c Characteristic) String() string {
 	}
 }
 
-// readable reports whether a central may read the characteristic.
-func (c Characteristic) readable() bool { return c == CharacteristicMetadata }
-
 // writable reports whether a central may write the characteristic.
 func (c Characteristic) writable() bool {
 	return c == CharacteristicUplink || c == CharacteristicControl
@@ -104,9 +98,9 @@ const (
 	writeRejected
 )
 
-// writeOutcome tells the platform how to answer a write request. A write
+// WriteOutcome tells the platform how to answer a write request. A write
 // without response is never answered, even when it is rejected.
-type writeOutcome struct {
+type WriteOutcome struct {
 	status  writeStatus
 	respond bool
 }
@@ -125,7 +119,7 @@ type serverEvents interface {
 	// Read returns the metadata slice for one read request.
 	Read(client clientRef, offset, length int) ([]byte, error)
 	// Write accepts one write request and reports how to answer it.
-	Write(client clientRef, kind Characteristic, value []byte, offset int, withResponse bool) writeOutcome
+	Write(client clientRef, kind Characteristic, value []byte, offset int, withResponse bool) WriteOutcome
 	// Subscribed reports that a client subscribed to or unsubscribed from the
 	// downlink and carries the current notification size.
 	Subscribed(client clientRef, subscribed bool, maxNotification int)

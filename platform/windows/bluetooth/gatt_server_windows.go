@@ -14,6 +14,9 @@ import (
 	"github.com/lebe-dev/unison/platform/windows/bluetooth/winrt"
 )
 
+// protocolErrorCode is the ATT error that a rejected read or write reports.
+const protocolErrorCode uint8 = 0x0d
+
 // Runtime classes used by the GATT server.
 const (
 	gattClassProvider          = "Windows.Devices.Bluetooth.GenericAttributeProfile.GattServiceProvider"

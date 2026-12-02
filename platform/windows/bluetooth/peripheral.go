@@ -271,8 +271,8 @@ func (p *Peripheral) Read(client clientRef, offset, length int) ([]byte, error) 
 
 // Write accepts one write of the uplink or the control characteristic. A write
 // supports the metadata record update and the control MTU report.
-func (p *Peripheral) Write(client clientRef, kind Characteristic, value []byte, offset int, withResponse bool) writeOutcome {
-	outcome := writeOutcome{respond: withResponse}
+func (p *Peripheral) Write(client clientRef, kind Characteristic, value []byte, offset int, withResponse bool) WriteOutcome {
+	outcome := WriteOutcome{respond: withResponse}
 	c, err := p.lookupClient(client, true)
 	if err != nil {
 		outcome.status = writeRejected

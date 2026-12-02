@@ -11,6 +11,18 @@ import (
 	"github.com/lebe-dev/unison/platform/windows/bluetooth/winrt"
 )
 
+// closeDevices releases every device of a graph.
+func closeDevices(devices []Device) {
+	for _, device := range devices {
+		if device != nil {
+			_ = device.Close()
+		}
+	}
+}
+
+// errRadioNoResult reports a radio call without a result.
+var errRadioNoResult = errors.New("bluetooth: the radio call returned no result")
+
 // Runtime classes used by the radio layer.
 const (
 	radioClassAdapter    = "Windows.Devices.Bluetooth.BluetoothAdapter"
