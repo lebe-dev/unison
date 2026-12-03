@@ -127,9 +127,11 @@ private fun ImageTile(
         DashboardItemMenu(
             expanded = menuOpen,
             devices = actions.devices,
+            showFolderOption = true,
             onDismiss = { menuOpen = false },
             onSend = { deviceId -> actions.onSend(entry, deviceId) },
             onCopy = { actions.onCopy(entry) },
+            onShowInFolder = { actions.onShowInFolder(entry) },
             onDelete = { actions.onDelete(entry) },
         )
     }
@@ -273,9 +275,11 @@ private fun DashboardItemCard(
         DashboardItemMenu(
             expanded = menuOpen,
             devices = actions.devices,
+            showFolderOption = item.kind != Local.Kind.KIND_TEXT,
             onDismiss = { menuOpen = false },
             onSend = { deviceId -> actions.onSend(entry, deviceId) },
             onCopy = { actions.onCopy(entry) },
+            onShowInFolder = { actions.onShowInFolder(entry) },
             onDelete = { actions.onDelete(entry) },
         )
     }

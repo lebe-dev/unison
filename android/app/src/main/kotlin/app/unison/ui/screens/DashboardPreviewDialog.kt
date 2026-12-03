@@ -2,7 +2,8 @@ package app.unison.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,7 @@ import app.unison.ui.sizeUnits
 import unison.local.v1.Local
 
 /** Preview of one dashboard item with its actions. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DashboardPreviewDialog(
     entry: Local.HistoryItem,
@@ -35,6 +37,7 @@ internal fun DashboardPreviewDialog(
     onClose: () -> Unit,
     onCopy: () -> Unit,
     onDownload: () -> Unit,
+    onShowInFolder: () -> Unit = {},
     onApply: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -45,7 +48,7 @@ internal fun DashboardPreviewDialog(
         text = {
             Column(modifier = Modifier.testTag(PREVIEW_TAG)) {
                 PreviewBody(entry = entry, maskSensitive = maskSensitive)
-                Row(
+                FlowRow(
                     modifier =
                         Modifier
                             .fillMaxWidth()
@@ -66,6 +69,13 @@ internal fun DashboardPreviewDialog(
                             modifier = Modifier.testTag(PREVIEW_DOWNLOAD_TAG),
                         ) {
                             Text(text = stringResource(R.string.action_download))
+                        }
+                        TextButton(
+                            onClick = onShowInFolder,
+                            enabled = !busy,
+                            modifier = Modifier.testTag(PREVIEW_SHOW_IN_FOLDER_TAG),
+                        ) {
+                            Text(text = stringResource(R.string.dashboard_show_in_folder))
                         }
                     }
                     if (held) {
@@ -169,6 +179,9 @@ internal const val PREVIEW_COPY_TAG = "dashboard.preview.copy"
 
 /** Tag of the download action of the preview. */
 internal const val PREVIEW_DOWNLOAD_TAG = "dashboard.preview.download"
+
+/** Tag of the show-in-folder action of the preview. */
+internal const val PREVIEW_SHOW_IN_FOLDER_TAG = "dashboard.preview.show_in_folder"
 
 /** Tag of the apply action of the preview. */
 internal const val PREVIEW_APPLY_TAG = "dashboard.preview.apply"

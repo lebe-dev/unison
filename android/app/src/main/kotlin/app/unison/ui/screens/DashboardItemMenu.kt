@@ -24,14 +24,16 @@ private enum class MenuStep {
     DEVICES,
 }
 
-/** Context menu of one dashboard item: Send, Copy and Delete. */
+/** Context menu of one dashboard item: Send, Copy, Show in folder and Delete. */
 @Composable
 internal fun DashboardItemMenu(
     expanded: Boolean,
     devices: List<Local.Device>,
+    showFolderOption: Boolean = false,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
     onCopy: () -> Unit,
+    onShowInFolder: () -> Unit = {},
     onDelete: () -> Unit,
 ) {
     var step by remember { mutableStateOf(MenuStep.ACTIONS) }
@@ -58,6 +60,17 @@ internal fun DashboardItemMenu(
                     },
                     modifier = Modifier.testTag(MENU_COPY_TAG),
                 )
+                if (showFolderOption) {
+                    DropdownMenuItem(
+                        text = { Text(text = stringResource(R.string.dashboard_show_in_folder)) },
+                        onClick = {
+                            step = MenuStep.ACTIONS
+                            onDismiss()
+                            onShowInFolder()
+                        },
+                        modifier = Modifier.testTag(MENU_SHOW_IN_FOLDER_TAG),
+                    )
+                }
                 DropdownMenuItem(
                     text = {
                         Text(
@@ -115,6 +128,9 @@ internal const val MENU_SEND_TAG = "dashboard.menu.send"
 
 /** Tag of the copy entry of the context menu. */
 internal const val MENU_COPY_TAG = "dashboard.menu.copy"
+
+/** Tag of the show-in-folder entry of the context menu. */
+internal const val MENU_SHOW_IN_FOLDER_TAG = "dashboard.menu.show_in_folder"
 
 /** Tag of the delete entry of the context menu. */
 internal const val MENU_DELETE_TAG = "dashboard.menu.delete"

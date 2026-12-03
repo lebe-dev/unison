@@ -376,6 +376,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "dashboard.copyFailed": "Не удалось скопировать элемент.",
   "dashboard.downloading": "Скачивание...",
   "dashboard.downloadFailed": "Не удалось скачать элемент.",
+  "dashboard.showInFolder": "Показать в папке",
+  "dashboard.showInFolderFailed": "Не удалось показать элемент в папке.",
   "dashboard.dragFailed": "Не удалось перетащить элемент.",
   "dashboard.dragHint": "Перетащите элемент из окна, чтобы передать его другому приложению.",
   "dashboard.previewAria": "Просмотр элемента",

@@ -3,13 +3,13 @@
   export const MENU_WIDTH = 260;
 
   /** Approximate height of the menu, used to keep it inside the window. */
-  export const MENU_HEIGHT = 220;
+  export const MENU_HEIGHT = 250;
 </script>
 
 <script lang="ts">
   import { tick } from "svelte";
   import { client } from "../api/client";
-  import type { Device, HistoryItem } from "../api/gen/unison/local/v1/local_pb";
+  import { Kind, type Device, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import { dashboard } from "../dashboard.svelte";
   import { stageItem } from "../dragOut";
@@ -125,6 +125,14 @@
     return runBusy(() => dashboard.copy(info.id));
   }
 
+  function revealItem(): Promise<void> {
+    const info = item.item;
+    if (!info || info.kind === Kind.TEXT) {
+      return Promise.resolve();
+    }
+    return runBusy(() => dashboard.showInFolder(info.id));
+  }
+
   function sendItem(device: Device): Promise<void> {
     if (!item.item) {
       return Promise.resolve();
@@ -208,6 +216,17 @@
     >
       {t("dashboard.menuCopy")}
     </button>
+    {#if item.item?.kind !== Kind.TEXT}
+      <button
+        class="menu-item"
+        type="button"
+        role="menuitem"
+        disabled={busy}
+        onclick={() => void revealItem()}
+      >
+        {t("dashboard.showInFolder")}
+      </button>
+    {/if}
     <div class="menu-separator"></div>
     <button
       class="menu-item danger"

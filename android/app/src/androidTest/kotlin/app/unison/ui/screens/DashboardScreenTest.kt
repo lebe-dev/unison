@@ -419,6 +419,50 @@ class DashboardScreenTest {
     }
 
     @Test
+    fun filePreviewOffersShowInFolder() {
+        var revealed: Local.HistoryItem? = null
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    files = listOf(entry(id = "1", kind = Local.Kind.KIND_FILES)),
+                ),
+            onShowInFolder = { revealed = it },
+        )
+
+        selectTab(DashboardTab.FILES)
+        compose.onNodeWithTag(itemTag(file(id = "1"))).performClick()
+        compose.onNodeWithTag(PREVIEW_SHOW_IN_FOLDER_TAG).performClick()
+
+        assertEquals("1", revealed?.item?.id)
+    }
+
+    @Test
+    fun contextMenuOffersShowInFolderForFilesOnly() {
+        var revealed: Local.HistoryItem? = null
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    files = listOf(entry(id = "file-1", kind = Local.Kind.KIND_FILES)),
+                    text = listOf(entry(id = "text-1", kind = Local.Kind.KIND_TEXT)),
+                ),
+            onShowInFolder = { revealed = it },
+        )
+
+        selectTab(DashboardTab.TEXT)
+        compose.onNodeWithTag(itemTag(text(id = "text-1"))).performTouchInput { longClick() }
+        compose.onNodeWithTag(MENU_SHOW_IN_FOLDER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(MENU_COPY_TAG).performClick()
+
+        selectTab(DashboardTab.FILES)
+        compose.onNodeWithTag(itemTag(file(id = "file-1"))).performTouchInput { longClick() }
+        compose.onNodeWithTag(MENU_SHOW_IN_FOLDER_TAG).performClick()
+
+        assertEquals("file-1", revealed?.item?.id)
+    }
+
+    @Test
     fun heldItemIsAppliedFromThePreview() {
         var applied: Local.HistoryItem? = null
         setContent(
@@ -494,6 +538,7 @@ class DashboardScreenTest {
         onSend: (Local.HistoryItem, String) -> Unit = { _, _ -> },
         onApply: (Local.HistoryItem) -> Unit = {},
         onDownload: (Local.HistoryItem) -> Unit = {},
+        onShowInFolder: (Local.HistoryItem) -> Unit = {},
         onDelete: (Local.HistoryItem) -> Unit = {},
     ) {
         compose.setContent {
@@ -509,6 +554,7 @@ class DashboardScreenTest {
                             onSend = onSend,
                             onApply = onApply,
                             onDownload = onDownload,
+                            onShowInFolder = onShowInFolder,
                             onDelete = onDelete,
                         ),
                     held = held,

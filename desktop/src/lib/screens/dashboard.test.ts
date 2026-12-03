@@ -160,6 +160,12 @@ describe("dashboard tabs", () => {
 
     await fireEvent.click(screen.getByRole("button", { name: "Download" }));
     expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "files-1", path: "" });
+    await screen.findByText(/\/tmp\/report\.pdf/);
+
+    await fireEvent.click(screen.getByRole("button", { name: "Show in folder" }));
+    await vi.waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("show_in_folder", { paths: ["/tmp/report.pdf"] }),
+    );
 
     await fireEvent.click(screen.getByRole("button", { name: "Item actions" }));
     expect(screen.getByRole("menu")).toBeTruthy();
@@ -432,10 +438,27 @@ describe("dashboard menu", () => {
     await fireEvent.click(await screen.findByRole("tab", { name: "Text" }));
 
     await fireEvent.contextMenu(await screen.findByRole("button", { name: /hello world/ }));
+    expect(screen.queryByRole("menuitem", { name: "Show in folder" })).toBeNull();
     await fireEvent.click(screen.getByRole("menuitem", { name: "Copy" }));
 
     expect(mocks.copyHistoryItem).toHaveBeenCalledWith({ id: "text-1" });
     expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
+  });
+
+  it("shows an image in the folder from the context menu", async () => {
+    mocks.getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, { settings: { downloadsDir: "/downloads" } }),
+    );
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/shot.png"] }),
+    );
+    render(Dashboard);
+
+    await fireEvent.contextMenu(await screen.findByRole("button", { name: "Image - 128 B" }));
+    await fireEvent.click(screen.getByRole("menuitem", { name: "Show in folder" }));
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "image-1", path: "/downloads" });
+    expect(mocks.invoke).toHaveBeenCalledWith("show_in_folder", { paths: ["/downloads/shot.png"] });
   });
 
   it("asks before it deletes the item", async () => {

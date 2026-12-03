@@ -960,6 +960,48 @@ class AppStateTest {
         }
 
     @Test
+    fun showInFolderSavesOnceAndOpensDownloads() =
+        runTest {
+            val core = FakeCore()
+            val saver = FakeSaver(saved = 1)
+            var opened = 0
+            val state =
+                appState(
+                    core = core,
+                    saver = saver,
+                    openDownloadsFolder = {
+                        opened++
+                        true
+                    },
+                )
+
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+
+            assertEquals(listOf("item"), saver.ids)
+            assertEquals(2, opened)
+        }
+
+    @Test
+    fun failedShowInFolderEmitsNotice() =
+        runTest {
+            val core = FakeCore()
+            val saver = FakeSaver(saved = 1)
+            val state = appState(core = core, saver = saver, openDownloadsFolder = { false })
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+
+            assertEquals(R.string.dashboard_show_in_folder_failed, notices.last())
+            collector.cancel()
+        }
+
+    @Test
     fun sendStagesTheEntryAndReloadsTheDashboard() =
         runTest {
             val core = FakeCore()
@@ -2334,6 +2376,7 @@ class AppStateTest {
         sender: HistorySender = FakeSender(),
         held: HeldItems = HeldItems(),
         dashboardLimit: Int = DashboardLimit.DEFAULT,
+        openDownloadsFolder: () -> Boolean = { false },
     ): AppState =
         AppState(
             core = core,
@@ -2343,6 +2386,7 @@ class AppStateTest {
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             held = held,
             dashboardLimit = dashboardLimit,
+            openDownloadsFolder = openDownloadsFolder,
         )
 
     /** One call of setDeviceConfirmation. */

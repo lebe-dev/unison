@@ -98,6 +98,7 @@ fun DashboardScreen(
             onClose = { previewId = null },
             onCopy = { panel.onCopy(entry) },
             onDownload = { panel.onDownload(entry) },
+            onShowInFolder = { panel.onShowInFolder(entry) },
             onApply = { panel.onApply(entry) },
             onDelete = { deletingId = entry.item.id },
         )
@@ -198,6 +199,7 @@ private fun DashboardTabContent(
             onOpen = if (tab.isImage) onOpenViewer else onOpenPreview,
             onCopy = panel.onCopy,
             onSend = panel.onSend,
+            onShowInFolder = panel.onShowInFolder,
             onDelete = onRequestDelete,
         )
     when (tab) {
@@ -232,6 +234,7 @@ internal data class DashboardItemActions(
     val onOpen: (Local.HistoryItem) -> Unit,
     val onCopy: (Local.HistoryItem) -> Unit,
     val onSend: (Local.HistoryItem, String) -> Unit,
+    val onShowInFolder: (Local.HistoryItem) -> Unit = {},
     val onDelete: (Local.HistoryItem) -> Unit,
 )
 
@@ -246,6 +249,7 @@ data class DashboardPanel(
     val onSend: (Local.HistoryItem, String) -> Unit = { _, _ -> },
     val onApply: (Local.HistoryItem) -> Unit,
     val onDownload: (Local.HistoryItem) -> Unit,
+    val onShowInFolder: (Local.HistoryItem) -> Unit = {},
     val onDelete: (Local.HistoryItem) -> Unit,
     val updates: UpdatePanel? = null,
 )

@@ -357,6 +357,14 @@
                     {isDownloading ? t("dashboard.downloading") : t("common.download")}
                   </button>
                   <button
+                    class="button small"
+                    type="button"
+                    disabled={isDownloading}
+                    onclick={() => void dashboard.showInFolder(info.id)}
+                  >
+                    {t("dashboard.showInFolder")}
+                  </button>
+                  <button
                     class="icon-button file-more"
                     type="button"
                     aria-label={t("dashboard.menuAria")}
@@ -425,6 +433,14 @@
             )}
         >
           {t("common.download")}
+        </button>
+        <button
+          class="button small"
+          type="button"
+          disabled={dashboard.downloading.includes(info.id)}
+          onclick={() => void dashboard.showInFolder(info.id)}
+        >
+          {t("dashboard.showInFolder")}
         </button>
       {/if}
     {/snippet}

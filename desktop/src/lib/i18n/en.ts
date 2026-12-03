@@ -375,6 +375,8 @@ export const en = {
   "dashboard.copyFailed": "The item could not be copied.",
   "dashboard.downloading": "Downloading...",
   "dashboard.downloadFailed": "The item could not be downloaded.",
+  "dashboard.showInFolder": "Show in folder",
+  "dashboard.showInFolderFailed": "The item could not be shown in the folder.",
   "dashboard.dragFailed": "The item could not be dragged out.",
   "dashboard.dragHint": "Drag an item out of the window to hand it to another app.",
   "dashboard.previewAria": "Item preview",

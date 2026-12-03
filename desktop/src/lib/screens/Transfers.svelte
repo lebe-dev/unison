@@ -7,7 +7,8 @@
   } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
-  import { pickFiles } from "../files";
+  import { errorText } from "../errors";
+  import { pickFiles, showInFolder } from "../files";
   import {
     formatBytes,
     formatDateTime,
@@ -80,6 +81,17 @@
    * carries no path of its own. */
   function peerPath(transfer: Transfer): string {
     return peerPathLabel(daemon.devices, transfer.deviceId);
+  }
+
+  async function revealPaths(paths: string[]): Promise<void> {
+    try {
+      await showInFolder(paths);
+    } catch (error) {
+      transfers.notice = {
+        kind: "error",
+        text: errorText(error, t("dashboard.showInFolderFailed")),
+      };
+    }
   }
 </script>
 
@@ -268,6 +280,15 @@
                     <span class="mono">{path}</span>
                   {/each}
                 </p>
+                <div class="toolbar">
+                  <button
+                    class="button small"
+                    type="button"
+                    onclick={() => void revealPaths(transfer.paths)}
+                  >
+                    {t("dashboard.showInFolder")}
+                  </button>
+                </div>
               {/if}
               {#if transfer.error}
                 <Notice kind="error" text={transfer.error} />

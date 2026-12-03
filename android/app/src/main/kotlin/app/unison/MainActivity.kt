@@ -54,6 +54,7 @@ import app.unison.service.UnisonService
 import app.unison.service.UnisonSettings
 import app.unison.settingsfile.SettingsFile
 import app.unison.settingsfile.SettingsFileTransfer
+import app.unison.storage.Downloads
 import app.unison.storage.DownloadsFolder
 import app.unison.ui.BottomBarItems
 import app.unison.ui.Destination
@@ -160,6 +161,7 @@ class MainActivity : ComponentActivity() {
                 sender = outbox,
                 localAddresses = LocalAddresses(this)::ipv4,
                 dashboardLimit = dashboardLimit,
+                openDownloadsFolder = { Downloads.openFolder(this) },
             )
         onboarded = UnisonSettings.onboarded(this)
         deviceName = UnisonSettings.deviceName(this)
@@ -214,6 +216,7 @@ class MainActivity : ComponentActivity() {
                                 onSend = { entry, deviceId -> appState.sendHistoryItem(entry.item.id, deviceId) },
                                 onApply = { appState.applyHistoryItem(it.item.id) },
                                 onDownload = { appState.downloadHistoryItem(it.item.id) },
+                                onShowInFolder = { appState.showHistoryItemInFolder(it.item.id) },
                                 onDelete = { appState.deleteHistoryItem(it.item.id) },
                                 updates = updatePanel,
                             ),

@@ -47,7 +47,9 @@ class AppState(
     private val localAddresses: () -> List<String> = { emptyList() },
     private val held: HeldItems = HeldItems.shared,
     dashboardLimit: Int = DashboardLimit.DEFAULT,
+    private val openDownloadsFolder: () -> Boolean = { false },
 ) {
+    private val savedHistoryIds = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(CoreState())
 
     /** What the devices screen renders. */
@@ -296,9 +298,25 @@ class AppState(
             if (saver.save(itemId) <= 0) {
                 throw IllegalStateException("nothing was saved")
             }
+            savedHistoryIds.add(itemId)
             mutableNotices.tryEmit(R.string.history_downloaded)
             refreshHistory()
             refreshDashboard()
+        }
+
+    /** Ensures the payloads are saved to Downloads and opens the downloads folder. */
+    fun showHistoryItemInFolder(itemId: String) =
+        runHistoryAction(
+            itemId = itemId,
+            failure = R.string.dashboard_show_in_folder_failed,
+        ) {
+            if (itemId !in savedHistoryIds) {
+                check(saver.save(itemId) > 0) { "nothing was saved" }
+                savedHistoryIds.add(itemId)
+                refreshHistory()
+                refreshDashboard()
+            }
+            check(openDownloadsFolder()) { "cannot open the downloads folder" }
         }
 
     /** Offers the payloads of an entry to one device as files. */
@@ -321,6 +339,7 @@ class AppState(
             failure = R.string.history_delete_failed,
         ) {
             core.deleteHistoryItem(itemId)
+            savedHistoryIds.remove(itemId)
             mutableNotices.tryEmit(R.string.history_deleted)
             refreshHistory()
             refreshDashboard()

@@ -1,7 +1,10 @@
 package app.unison.storage
 
+import android.app.DownloadManager
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
@@ -125,6 +128,47 @@ object Downloads {
     }
 
     private fun collection(): Uri = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+
+    /**
+     * Opens the folder where received and downloaded files live. Uses the
+     * picked SAF folder when set, or the system Downloads viewer otherwise.
+     */
+    fun openFolder(context: Context): Boolean {
+        val picked = DownloadsFolder.current(context)
+        if (picked != null) {
+            val folder =
+                DocumentsContract.buildDocumentUriUsingTree(
+                    picked,
+                    DocumentsContract.getTreeDocumentId(picked),
+                )
+            val intent =
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(folder, DocumentsContract.Document.MIME_TYPE_DIR)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            if (launchActivity(context, intent)) {
+                return true
+            }
+        }
+        val downloads =
+            Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return launchActivity(context, downloads)
+    }
+
+    private fun launchActivity(
+        context: Context,
+        intent: Intent,
+    ): Boolean {
+        if (intent.resolveActivity(context.packageManager) == null) {
+            return false
+        }
+        return try {
+            context.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        }
+    }
 
     private fun values(
         name: String,

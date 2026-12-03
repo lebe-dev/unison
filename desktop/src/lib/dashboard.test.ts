@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => {
     getSettings: vi.fn(),
     copyHistoryItem: vi.fn(),
     fetchHistoryItem: vi.fn(),
+    showInFolder: vi.fn(),
     onEvent(handler: (event: unknown) => void) {
       handlers.push(handler);
       return () => {
@@ -41,6 +42,10 @@ vi.mock("./api/client", () => ({
 
 vi.mock("./daemon.svelte", () => ({
   daemon: { onEvent: mocks.onEvent },
+}));
+
+vi.mock("./files", () => ({
+  showInFolder: mocks.showInFolder,
 }));
 
 import {
@@ -64,6 +69,7 @@ beforeEach(() => {
   mocks.handlers.length = 0;
   mocks.getSettings.mockResolvedValue(create(GetSettingsResponseSchema, {}));
   mocks.listHistory.mockResolvedValue(create(ListHistoryResponseSchema, {}));
+  mocks.showInFolder.mockResolvedValue(undefined);
 });
 
 describe("dashboard preferences", () => {
@@ -198,6 +204,48 @@ describe("dashboard actions", () => {
 
     expect(dashboard.notice?.kind).toBe("error");
     expect(dashboard.notice?.text).toBe("the device is offline");
+  });
+
+  it("reveals an item in the folder after saving it to downloads", async () => {
+    dashboard.downloadsDir = "/downloads";
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/report.pdf"] }),
+    );
+
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "a", path: "/downloads" });
+    expect(mocks.showInFolder).toHaveBeenCalledWith(["/downloads/report.pdf"]);
+    expect(dashboard.notice).toBeNull();
+  });
+
+  it("reuses downloaded file paths and re-fetches if revealing cached paths fails", async () => {
+    dashboard.downloadsDir = "/downloads";
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/report.pdf"] }),
+    );
+
+    await dashboard.download("a");
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledTimes(1);
+    expect(mocks.showInFolder).toHaveBeenCalledWith(["/downloads/report.pdf"]);
+
+    mocks.showInFolder.mockRejectedValueOnce(new Error("missing"));
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledTimes(2);
+    expect(mocks.showInFolder).toHaveBeenCalledTimes(3);
+    expect(dashboard.notice).toBeNull();
+  });
+
+  it("reports an error when no files are available to reveal", async () => {
+    mocks.fetchHistoryItem.mockResolvedValue(create(FetchHistoryItemResponseSchema, { files: [] }));
+
+    await dashboard.showInFolder("a");
+
+    expect(mocks.showInFolder).not.toHaveBeenCalled();
+    expect(dashboard.notice?.kind).toBe("error");
   });
 });
 
