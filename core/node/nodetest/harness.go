@@ -197,21 +197,46 @@ func (h *Harness) NewNode(name string) *Node {
 // stops it when the test ends.
 func (h *Harness) NewNodeWithPlatform(name string, platform model.Platform) *Node {
 	h.t.Helper()
+	return h.newNode(name, platform, h.t.TempDir(), fake.NewKeystore(), h.t.TempDir())
+}
+
+// Restart stops old and starts a replacement with the same name, platform,
+// identity, data directory and keystore, so the device keeps its state across
+// the restart. The test uses the returned node in place of old.
+func (h *Harness) Restart(old *Node) *Node {
+	h.t.Helper()
+
+	old.close()
+	replacement := h.newNode(old.name, old.platform, old.dataDir, old.keystore, old.shareDownloads)
+	h.mu.Lock()
+	for i, n := range h.nodes {
+		if n == old {
+			h.nodes[i] = replacement
+			break
+		}
+	}
+	h.mu.Unlock()
+	return replacement
+}
+
+// newNode starts a node with the given persistent storage.
+func (h *Harness) newNode(name string, platform model.Platform, dataDir string, keystore *fake.Keystore, shareDownloads string) *Node {
+	h.t.Helper()
 
 	clipboard := fake.NewClipboard()
 	sockets := newSockets(h.net, h.ports)
 	host, err := node.New(node.Config{
-		DataDir:        h.t.TempDir(),
+		DataDir:        dataDir,
 		Name:           name,
 		Platform:       platform,
-		Keystore:       fake.NewKeystore(),
+		Keystore:       keystore,
 		Clipboard:      clipboard,
 		Discovery:      h.bus.Discovery(),
 		Clock:          h.clock,
 		Logger:         h.log,
 		Limits:         h.limits,
 		Transport:      h.transport,
-		ShareDownloads: h.t.TempDir(),
+		ShareDownloads: shareDownloads,
 		ListenPacket:   sockets.listenPacket,
 	})
 	if err != nil {
@@ -225,15 +250,18 @@ func (h *Harness) NewNodeWithPlatform(name string, platform model.Platform) *Nod
 	}
 
 	n := &Node{
-		Node:      host,
-		harness:   h,
-		name:      name,
-		platform:  platform,
-		clipboard: clipboard,
-		sockets:   sockets,
-		sessions:  newSessionLog(),
-		notify:    make(chan struct{}),
-		done:      make(chan struct{}),
+		Node:           host,
+		harness:        h,
+		name:           name,
+		platform:       platform,
+		dataDir:        dataDir,
+		keystore:       keystore,
+		shareDownloads: shareDownloads,
+		clipboard:      clipboard,
+		sockets:        sockets,
+		sessions:       newSessionLog(),
+		notify:         make(chan struct{}),
+		done:           make(chan struct{}),
 	}
 	if err := host.AddSessionHook(n.trackSession); err != nil {
 		h.t.Fatalf("node %q: register the session hook: %v", name, err)

@@ -55,7 +55,7 @@ func Listen(path string) (net.Listener, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("localconn: create the endpoint directory: %w", err)
 	}
-	if err := os.Chmod(dir, dirMode); err != nil {
+	if err := os.Chmod(dir, dirMode); err != nil { //nolint:gosec // The endpoint directory is intentionally owner only.
 		return nil, fmt.Errorf("localconn: secure the endpoint directory: %w", err)
 	}
 

@@ -25,13 +25,16 @@ const settleDelay = 500 * time.Millisecond
 type Node struct {
 	*node.Node
 
-	harness   *Harness
-	name      string
-	platform  model.Platform
-	clipboard *fake.Clipboard
-	sockets   *sockets
-	sessions  *sessionLog
-	sub       *node.Subscriber
+	harness        *Harness
+	name           string
+	platform       model.Platform
+	dataDir        string
+	keystore       *fake.Keystore
+	shareDownloads string
+	clipboard      *fake.Clipboard
+	sockets        *sockets
+	sessions       *sessionLog
+	sub            *node.Subscriber
 
 	mu     sync.Mutex
 	events []node.Event
