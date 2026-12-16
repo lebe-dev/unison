@@ -253,6 +253,15 @@
     });
   }
 
+  /** restore clears the inactivity restriction and reloads the device state. */
+  async function restore(device: Device): Promise<void> {
+    await runBusy(t("devices.restoreFailed"), async () => {
+      await client.restoreDevice({ deviceId: device.deviceId });
+      await daemon.refresh();
+      return t("devices.restored", { name: device.name || t("common.theDeviceGenitive") });
+    });
+  }
+
   /** Devices this one can be introduced to: online and able to take part. */
   function partnersOf(device: Device): Device[] {
     return daemon.devices.filter(
@@ -379,12 +388,17 @@
                           })}{/if}
                       </span>
                     </span>
-                    <span
-                      class="status"
-                      class:online={device.online}
-                      class:unreachable={device.unreachable && !device.online}
-                    >
-                      {statusText(device)}
+                    <span class="entry-side">
+                      {#if device.restricted}
+                        <span class="badge confirm">{t("devices.restricted")}</span>
+                      {/if}
+                      <span
+                        class="status"
+                        class:online={device.online}
+                        class:unreachable={device.unreachable && !device.online}
+                      >
+                        {statusText(device)}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -466,6 +480,27 @@
           {#if protocolIssue}
             <NetworkIssue summary={protocolIssue.summary} hint={protocolIssue.hint} />
           {/if}
+        {/if}
+
+        {#if device.restricted}
+          <div class="panel restricted">
+            <h3>{t("devices.restrictedTitle")}</h3>
+            <p>
+              {t("devices.restrictedHint", {
+                name: device.name || t("common.theDevice"),
+              })}
+            </p>
+            <div class="toolbar">
+              <button
+                class="button primary"
+                type="button"
+                onclick={() => void restore(device)}
+                disabled={busy}
+              >
+                {t("devices.restore")}
+              </button>
+            </div>
+          </div>
         {/if}
 
         {#if introducing && introducingDevice}
@@ -804,6 +839,14 @@
     white-space: nowrap;
   }
 
+  .entry-side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
   .status {
     flex: none;
     font-size: 11px;
@@ -911,5 +954,14 @@
 
   .revoke p {
     margin: 0;
+  }
+
+  .restricted h3 {
+    color: var(--warn);
+  }
+
+  .restricted p {
+    margin: 0;
+    color: var(--secondary);
   }
 </style>

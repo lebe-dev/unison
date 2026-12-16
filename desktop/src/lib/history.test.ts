@@ -283,6 +283,7 @@ describe("tray entries", () => {
         bluetoothEnabled: false,
         bluetoothPreferText: true,
         bluetoothMaxSizeBytes: 65536n,
+        inactivityThresholdDays: 7n,
       },
     });
 

@@ -195,6 +195,14 @@ export const en = {
     "Copies sent to {name} replace its clipboard automatically. When off, they stay in its history only.",
   "devices.automaticClipboardUpdateFailed":
     "The automatic clipboard update setting could not be changed.",
+  "devices.restricted": "Restricted",
+  "devices.restrictedTitle": "Automatic exchange is restricted",
+  "devices.restrictedHint":
+    "Automatic clipboard, history and file exchange with {name} is paused after a long inactivity. Incoming items wait for your confirmation. Restore trust to resume exchange with your saved settings.",
+  "devices.restore": "Restore trust",
+  "devices.restored":
+    "Trust is restored for {name}. Automatic exchange resumes with your saved settings.",
+  "devices.restoreFailed": "The trust could not be restored.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Introduce to another device...",
@@ -594,6 +602,15 @@ export const en = {
   "settings.allowRemote": "Allow paired devices to change these settings",
   "settings.allowRemoteHint":
     "Each device can also be allowed or refused on its card on the Devices screen.",
+  "settings.inactivityThreshold": "Restrict inactive Personal devices after",
+  "settings.inactivityThresholdAria": "Inactivity threshold in days",
+  "settings.inactivityThresholdHint":
+    "A Personal device that returns after this many days without contact is restricted until you restore trust on the Devices screen. A new value applies to later connections; existing restrictions stay.",
+  "settings.inactivityThresholdUnit": "days",
+  "settings.badInactivityThreshold": "Use a whole number of days from 1 to 106751.",
+  "settings.inactivityThresholdSaved": "The inactivity threshold is saved.",
+  "settings.inactivityThresholdFailed": "The inactivity threshold could not be saved.",
+  "settings.saveInactivityThreshold": "Save inactivity threshold",
   "settings.nameFooter": "Peers see this name. They learn it the next time they connect.",
   "settings.receivedFiles": "Received Files",
   "settings.saveTo": "Save to",

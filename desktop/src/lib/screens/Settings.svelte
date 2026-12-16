@@ -84,6 +84,8 @@
 
   let name = $state("");
   let downloadsDir = $state("");
+  let inactivityThreshold = $state(7n);
+  let inactivityThresholdDraft = $state("7");
   let requireConfirmation = $state(false);
   let requireFileConfirmation = $state(false);
   let allowRemoteSettings = $state(true);
@@ -212,6 +214,9 @@
     try {
       const response = await client.getSettings({});
       name = response.settings?.deviceName ?? "";
+      const threshold = response.settings?.inactivityThresholdDays ?? 0n;
+      inactivityThreshold = threshold > 0n ? threshold : 7n;
+      inactivityThresholdDraft = String(inactivityThreshold);
       requireConfirmation = response.settings?.requireConfirmation ?? false;
       requireFileConfirmation = response.settings?.requireFileConfirmation ?? false;
       allowRemoteSettings = response.settings?.allowRemoteSettings ?? true;
@@ -381,6 +386,48 @@
       "settings.bluetoothFailed",
       () => daemon.refresh(),
     );
+  }
+
+  /** Longest inactivity threshold the daemon accepts, in days. */
+  const maxInactivityThresholdDays = 106751n;
+
+  /** parseInactivityThreshold accepts positive whole days within the daemon limit. */
+  function parseInactivityThreshold(value: string): bigint | null {
+    const text = value.trim();
+    if (!/^\d+$/.test(text)) {
+      return null;
+    }
+    const days = BigInt(text);
+    if (days <= 0n || days > maxInactivityThresholdDays) {
+      return null;
+    }
+    return days;
+  }
+
+  /** saveInactivityThreshold stores the days after which a returning Personal device is restricted. */
+  async function saveInactivityThreshold(): Promise<void> {
+    const days = parseInactivityThreshold(inactivityThresholdDraft);
+    if (days === null) {
+      notice = { kind: "error", text: t("settings.badInactivityThreshold") };
+      inactivityThresholdDraft = String(inactivityThreshold);
+      return;
+    }
+    busy = true;
+    notice = null;
+    try {
+      const response = await client.updateSettings({ inactivityThresholdDays: days });
+      inactivityThreshold = response.settings?.inactivityThresholdDays ?? days;
+      inactivityThresholdDraft = String(inactivityThreshold);
+      notice = { kind: "info", text: t("settings.inactivityThresholdSaved") };
+    } catch (error) {
+      notice = {
+        kind: "error",
+        text: errorText(error, t("settings.inactivityThresholdFailed")),
+      };
+      inactivityThresholdDraft = String(inactivityThreshold);
+    } finally {
+      busy = false;
+    }
   }
 
   /** Stores the folder of the received files; an empty path means the default one. */
@@ -1208,6 +1255,37 @@
                   <small>{t("settings.allowRemoteHint")}</small>
                 </span>
               </label>
+              <div class="form-row">
+                <label class="label" for="inactivity-threshold">
+                  {t("settings.inactivityThreshold")}
+                  <small>{t("settings.inactivityThresholdHint")}</small>
+                </label>
+                <input
+                  id="inactivity-threshold"
+                  class="short"
+                  type="number"
+                  min="1"
+                  max="106751"
+                  step="1"
+                  aria-label={t("settings.inactivityThresholdAria")}
+                  value={inactivityThresholdDraft}
+                  disabled={busy || !loaded}
+                  oninput={(event) => (inactivityThresholdDraft = event.currentTarget.value)}
+                  onkeydown={(event) => {
+                    if (event.key === "Enter") void saveInactivityThreshold();
+                  }}
+                />
+                <span class="muted">{t("settings.inactivityThresholdUnit")}</span>
+                <button
+                  class="button"
+                  type="button"
+                  aria-label={t("settings.saveInactivityThreshold")}
+                  onclick={() => void saveInactivityThreshold()}
+                  disabled={busy || !loaded}
+                >
+                  {t("common.save")}
+                </button>
+              </div>
             </div>
           </section>
 

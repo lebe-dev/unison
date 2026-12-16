@@ -167,6 +167,7 @@ function settings(): SettingsMessage {
     allowRemoteSettings: true,
     bluetoothEnabled: false,
     bluetoothPreferText: true,
+    inactivityThresholdDays: 7n,
   });
 }
 
@@ -637,6 +638,66 @@ describe("settings screen", () => {
     expect(toggle.checked).toBe(true);
     expect(getSettings).toHaveBeenCalledTimes(loads);
     subscribe.mockRestore();
+  });
+
+  it("shows the stored inactivity threshold", async () => {
+    getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...settings(), inactivityThresholdDays: 14n },
+      }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+    await waitFor(() => expect(input.value).toBe("14"));
+  });
+
+  it("saves the inactivity threshold and shows the value of the response", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), inactivityThresholdDays: 21n },
+      }),
+    );
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+
+    await fireEvent.input(input, { target: { value: "14" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save inactivity threshold" }));
+
+    expect(updateSettings).toHaveBeenCalledWith({ inactivityThresholdDays: 14n });
+    await waitFor(() => expect(input.value).toBe("21"));
+    expect(await screen.findByText("The inactivity threshold is saved.")).toBeTruthy();
+  });
+
+  it("refuses an invalid inactivity threshold without saving", async () => {
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+    const save = screen.getByRole("button", { name: "Save inactivity threshold" });
+
+    for (const value of ["0", "-3", "1.5", "soon", "106752", ""]) {
+      await fireEvent.input(input, { target: { value } });
+      await fireEvent.click(save);
+
+      expect(screen.getByText("Use a whole number of days from 1 to 106751.")).toBeTruthy();
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(input.value).toBe("7");
+    }
+  });
+
+  it("restores the stored inactivity threshold when saving fails", async () => {
+    updateSettings.mockRejectedValue(new Error("the daemon is busy"));
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+
+    await fireEvent.input(input, { target: { value: "14" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save inactivity threshold" }));
+
+    expect(await screen.findByText("the daemon is busy")).toBeTruthy();
+    expect(input.value).toBe("7");
   });
 
   it("shows the policy table of the daemon", async () => {
