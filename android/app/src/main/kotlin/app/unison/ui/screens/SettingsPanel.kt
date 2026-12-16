@@ -29,6 +29,7 @@ data class ClipboardSettingsPanel(
     val maskSensitive: Boolean = true,
     val onPause: (PauseRequest) -> Unit = {},
     val onSelfConfirmationChange: (Local.ConfirmationScope, Boolean) -> Unit = { _, _ -> },
+    val onInactivityThresholdChange: (Long) -> Unit = {},
     val onAllowRemoteSettingsChange: (Boolean) -> Unit = {},
     val onStripTrackingChange: (Boolean) -> Unit = {},
     val onMaskSensitiveChange: (Boolean) -> Unit = {},

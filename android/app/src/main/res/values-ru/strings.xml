@@ -103,6 +103,12 @@
     <string name="devices_rename_hint">Имя на этом устройстве</string>
     <string name="devices_renamed">Устройство переименовано</string>
     <string name="devices_rename_failed">Не удалось переименовать устройство</string>
+    <string name="devices_restricted">Ограничено</string>
+    <string name="devices_restricted_title">Автоматический обмен с %1$s ограничен</string>
+    <string name="devices_restricted_body">Автоматический обмен буфером обмена и историей приостановлен после долгого перерыва. Входящее содержимое ждет вашего подтверждения, пока вы не восстановите доверие.</string>
+    <string name="devices_restore_action">Восстановить доверие</string>
+    <string name="devices_restored">Доверие восстановлено</string>
+    <string name="devices_restore_failed">Не удалось восстановить доверие</string>
     <string name="device_path_lan">Локальная сеть</string>
     <string name="device_path_relay">Ретранслятор</string>
     <string name="device_path_bluetooth">Bluetooth</string>
@@ -141,6 +147,12 @@
     <string name="settings_file_confirmation_hint">Файлы не скачиваются, пока вы их не примете.</string>
     <string name="settings_confirmation_saved">Настройка подтверждения сохранена</string>
     <string name="settings_confirmation_failed">Не удалось изменить настройку подтверждения</string>
+    <string name="settings_section_inactivity">Ограничение по неактивности</string>
+    <string name="settings_inactivity_hint">Личные устройства, вернувшиеся после стольких дней без связи, приостанавливают автоматический обмен и ждут вашего подтверждения.</string>
+    <string name="settings_inactivity_days">Дней</string>
+    <string name="settings_inactivity_invalid">Введите положительное целое число дней.</string>
+    <string name="settings_inactivity_threshold_saved">Порог неактивности сохранен</string>
+    <string name="settings_inactivity_threshold_failed">Не удалось сохранить порог неактивности</string>
     <string name="settings_section_remote">Удаленные настройки</string>
     <string name="settings_allow_remote">Разрешить сопряженным устройствам менять эти настройки</string>
     <string name="settings_allow_remote_hint">Разрешение для отдельного устройства можно изменить на его карточке на экране Устройства.</string>

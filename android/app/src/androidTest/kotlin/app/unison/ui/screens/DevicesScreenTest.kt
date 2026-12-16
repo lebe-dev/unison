@@ -259,6 +259,58 @@ class DevicesScreenTest {
     }
 
     @Test
+    fun restrictedDeviceIsMarkedAndCanBeRestored() {
+        val state =
+            CoreState(
+                loading = false,
+                status =
+                    Local.GetStatusResponse
+                        .newBuilder()
+                        .setDeviceName("Pixel")
+                        .addDevices(
+                            device("Mac", Local.Role.ROLE_PERSONAL, Local.Path.PATH_LAN, online = true)
+                                .toBuilder()
+                                .setRestricted(true)
+                                .build(),
+                        ).build(),
+            )
+        var restored: Local.Device? = null
+        setContent(state, onRestore = { restored = it })
+
+        compose.onNodeWithText(testString(R.string.devices_restricted)).assertIsDisplayed()
+        compose.onNodeWithText("Mac").performClick()
+        compose
+            .onNodeWithText(testString(R.string.devices_restricted_title, "Mac"))
+            .performScrollTo()
+            .assertIsDisplayed()
+        compose.onNodeWithText(testString(R.string.devices_restore_action)).performScrollTo().performClick()
+
+        assertEquals("Mac", restored?.name)
+        compose
+            .onNodeWithText(testString(R.string.devices_restricted_title, "Mac"))
+            .assertIsDisplayed()
+    }
+
+    @Test
+    fun unrestrictedDeviceHasNoRestoreAction() {
+        val state =
+            CoreState(
+                loading = false,
+                status =
+                    Local.GetStatusResponse
+                        .newBuilder()
+                        .setDeviceName("Pixel")
+                        .addDevices(device("Mac", Local.Role.ROLE_PERSONAL, Local.Path.PATH_LAN, online = true))
+                        .build(),
+            )
+        setContent(state)
+
+        compose.onNodeWithText("Mac").performClick()
+        compose.onNodeWithText(testString(R.string.devices_restricted_title, "Mac")).assertDoesNotExist()
+        compose.onNodeWithText(testString(R.string.devices_restore_action)).assertDoesNotExist()
+    }
+
+    @Test
     fun removalAsksForConfirmation() {
         val state =
             CoreState(
@@ -297,7 +349,10 @@ class DevicesScreenTest {
         assertEquals("Mac", removed?.name)
     }
 
-    private fun setContent(state: CoreState) {
+    private fun setContent(
+        state: CoreState,
+        onRestore: (Local.Device) -> Unit = {},
+    ) {
         compose.setContent {
             UnisonTheme(dynamicColor = false) {
                 DevicesScreen(
@@ -310,6 +365,7 @@ class DevicesScreenTest {
                     onSetRemoteSettings = { _, _ -> },
                     onRename = { _, _ -> },
                     onRevoke = {},
+                    onRestore = onRestore,
                 )
             }
         }

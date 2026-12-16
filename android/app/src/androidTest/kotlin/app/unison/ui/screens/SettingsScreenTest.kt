@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -236,6 +237,39 @@ class SettingsScreenTest {
     }
 
     @Test
+    fun inactivityThresholdIsShownAndSaved() {
+        var saved: Long? = null
+        setContent(
+            settings =
+                Local.Settings
+                    .newBuilder()
+                    .setInactivityThresholdDays(14)
+                    .build(),
+            onInactivityThresholdChange = { saved = it },
+        )
+
+        open(SettingsPage.CLIPBOARD)
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performScrollTo().assertTextContains("14")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performTextReplacement("30")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_SAVE_TAG).performScrollTo().performClick()
+
+        assertEquals(30L, saved)
+    }
+
+    @Test
+    fun unusableInactivityThresholdIsRefused() {
+        var saved: Long? = null
+        setContent(onInactivityThresholdChange = { saved = it })
+
+        open(SettingsPage.CLIPBOARD)
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performScrollTo().performTextReplacement("0")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_SAVE_TAG).performScrollTo().performClick()
+
+        compose.onNodeWithText(testString(R.string.settings_inactivity_invalid)).performScrollTo().assertIsDisplayed()
+        assertEquals(null, saved)
+    }
+
+    @Test
     fun diagnosticsReportingIsOffered() {
         var enabled: Boolean? = null
         setContent(onDiagnosticsChange = { enabled = it })
@@ -401,6 +435,7 @@ class SettingsScreenTest {
         downloadsFolder: String? = null,
         onDownloadsFolderReset: () -> Unit = {},
         onSelfConfirmationChange: (Local.ConfirmationScope, Boolean) -> Unit = { _, _ -> },
+        onInactivityThresholdChange: (Long) -> Unit = {},
         onAllowRemoteSettingsChange: (Boolean) -> Unit = {},
         onLeaveGroup: () -> Unit = {},
         diagnosticsEnabled: Boolean = false,
@@ -435,6 +470,7 @@ class SettingsScreenTest {
                                     stripTracking = stripTracking,
                                     onPause = onPause,
                                     onSelfConfirmationChange = onSelfConfirmationChange,
+                                    onInactivityThresholdChange = onInactivityThresholdChange,
                                     onAllowRemoteSettingsChange = onAllowRemoteSettingsChange,
                                     onStripTrackingChange = onStripTrackingChange,
                                 ),

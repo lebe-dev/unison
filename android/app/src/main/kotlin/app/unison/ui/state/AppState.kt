@@ -700,6 +700,39 @@ class AppState(
         }
     }
 
+    /**
+     * Clears the inactivity restriction of a paired Personal device. The local
+     * device state changes only after the core confirms the restore.
+     */
+    fun restoreDevice(deviceId: String) {
+        if (deviceId.isEmpty()) {
+            return
+        }
+        scope.launch {
+            try {
+                val restored = core.restoreDevice(deviceId)
+                mutableState.update { state ->
+                    val status = state.status ?: return@update state
+                    val devices = status.devicesList.map { if (it.deviceId == deviceId) restored else it }
+                    state.copy(
+                        status =
+                            status
+                                .toBuilder()
+                                .clearDevices()
+                                .addAllDevices(devices)
+                                .build(),
+                    )
+                }
+                mutableNotices.tryEmit(R.string.devices_restored)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.devices_restore_failed)
+            }
+        }
+    }
+
     /** Leaves the group: the other devices stop syncing with this one. */
     fun leaveGroup() {
         val own =
@@ -807,6 +840,25 @@ class AppState(
                 throw e
             } catch (e: Exception) {
                 mutableNotices.tryEmit(R.string.settings_confirmation_failed)
+            }
+        }
+    }
+
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    fun setInactivityThresholdDays(days: Long) {
+        if (days !in 1..InactivityThreshold.MAX_DAYS) {
+            return
+        }
+        scope.launch {
+            try {
+                val settings = core.setInactivityThresholdDays(days)
+                mutableState.update { it.copy(settings = settings) }
+                mutableNotices.tryEmit(R.string.settings_inactivity_threshold_saved)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.settings_inactivity_threshold_failed)
             }
         }
     }

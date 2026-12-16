@@ -205,6 +205,66 @@ class CoreClientTest {
         }
 
     @Test
+    fun inactivityThresholdUpdatesTheSettings() =
+        runBlocking {
+            val settings =
+                Local.Settings
+                    .newBuilder()
+                    .setInactivityThresholdDays(14)
+                    .build()
+            val transport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.UpdateSettingsResponse
+                                .newBuilder()
+                                .setSettings(settings)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            val response = CoreClient(transport).setInactivityThresholdDays(14)
+
+            assertEquals("UpdateSettings", transport.lastRequest?.method)
+            val request = Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload)
+            assertTrue(request.hasInactivityThresholdDays())
+            assertEquals(14L, request.inactivityThresholdDays)
+            assertEquals(14L, response.inactivityThresholdDays)
+        }
+
+    @Test
+    fun restoreDeviceSendsTheDeviceId() =
+        runBlocking {
+            val device =
+                Local.Device
+                    .newBuilder()
+                    .setDeviceId("abcd")
+                    .setRestricted(false)
+                    .build()
+            val transport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.RestoreDeviceResponse
+                                .newBuilder()
+                                .setDevice(device)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            val response = CoreClient(transport).restoreDevice("abcd")
+
+            assertEquals("RestoreDevice", transport.lastRequest?.method)
+            assertEquals("abcd", Local.RestoreDeviceRequest.parseFrom(transport.lastRequest?.payload).deviceId)
+            assertEquals("abcd", response.deviceId)
+            assertFalse(response.restricted)
+        }
+
+    @Test
     fun deviceRemoteSettingsAreSent() =
         runBlocking {
             val transport = FakeTransport { null }

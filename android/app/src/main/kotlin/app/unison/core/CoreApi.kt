@@ -15,6 +15,9 @@ interface CoreApi {
     /** Current settings of the core. */
     suspend fun settings(): Local.Settings
 
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    suspend fun setInactivityThresholdDays(days: Long): Local.Settings
+
     /** Mirrors the consent to report errors to the developer. */
     suspend fun setSentryEnabled(enabled: Boolean): Local.Settings
 
@@ -94,6 +97,9 @@ interface CoreApi {
 
     /** Removes a device from the group; the ID of this device leaves the group. */
     suspend fun revokeDevice(deviceId: String)
+
+    /** Clears the inactivity restriction of a Personal device and resumes exchange. */
+    suspend fun restoreDevice(deviceId: String): Local.Device
 
     /** Changes the local name of a device, or the name this device announces. */
     suspend fun renameDevice(
@@ -234,6 +240,11 @@ class RunningCore(
         return client.settings()
     }
 
+    override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+        ensureRunning()
+        return client.setInactivityThresholdDays(days)
+    }
+
     suspend fun exportSettings(appSettings: String): Local.ExportSettingsResponse {
         ensureRunning()
         return client.exportSettings(appSettings)
@@ -330,6 +341,11 @@ class RunningCore(
     override suspend fun revokeDevice(deviceId: String) {
         ensureRunning()
         client.revokeDevice(deviceId)
+    }
+
+    override suspend fun restoreDevice(deviceId: String): Local.Device {
+        ensureRunning()
+        return client.restoreDevice(deviceId)
     }
 
     override suspend fun renameDevice(

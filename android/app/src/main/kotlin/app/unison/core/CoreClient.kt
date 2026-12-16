@@ -199,6 +199,22 @@ class CoreClient(
         return response.settings
     }
 
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setInactivityThresholdDays(days)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
     /** The settings of the core as a JSON document the user can keep. */
     suspend fun exportSettings(appSettings: String): Local.ExportSettingsResponse =
         call(
@@ -451,6 +467,22 @@ class CoreClient(
             request = request,
             parse = { Local.RevokeDeviceResponse.parseFrom(it) },
         )
+    }
+
+    /** Clears the inactivity restriction of a Personal device and resumes exchange. */
+    override suspend fun restoreDevice(deviceId: String): Local.Device {
+        val request =
+            Local.RestoreDeviceRequest
+                .newBuilder()
+                .setDeviceId(deviceId)
+                .build()
+        val response =
+            call(
+                method = "RestoreDevice",
+                request = request,
+                parse = { Local.RestoreDeviceResponse.parseFrom(it) },
+            )
+        return response.device
     }
 
     /** Changes the local name of a device, or the name this device announces. */

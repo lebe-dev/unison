@@ -100,6 +100,7 @@ fun DevicesScreen(
     onRename: (Local.Device, String) -> Unit,
     onRevoke: (Local.Device) -> Unit,
     modifier: Modifier = Modifier,
+    onRestore: (Local.Device) -> Unit = {},
     onPause: (PauseRequest) -> Unit = {},
     onAdd: () -> Unit = {},
     mediated: MediatedState = MediatedState(),
@@ -127,6 +128,7 @@ fun DevicesScreen(
             onRename = startRename,
             onRemove = { revokeTarget = it },
             onIntroduce = { introduceTarget = it },
+            onRestore = onRestore,
             modifier = modifier,
         )
     } else {
@@ -573,6 +575,13 @@ private fun DeviceSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (device.restricted) {
+                        Text(
+                            text = stringResource(R.string.devices_restricted),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                     if (NetworkIssues.hasProtocolMismatch(device)) {
                         InlineProtocolWarning(device = device)
                     }
@@ -597,6 +606,7 @@ private fun DeviceDetail(
     onRename: (Local.Device) -> Unit,
     onRemove: (Local.Device) -> Unit,
     onIntroduce: (Local.Device) -> Unit,
+    onRestore: (Local.Device) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -644,7 +654,15 @@ private fun DeviceDetail(
                 DetailChip(text = statusLabel(device), dot = statusColor(device), highlighted = true)
                 roleLabel(device.role)?.let { DetailChip(text = it) }
                 DetailChip(text = detailLabel(device))
+                if (device.restricted) {
+                    DetailChip(text = stringResource(R.string.devices_restricted))
+                }
             }
+        }
+
+        if (device.restricted) {
+            Spacer(modifier = Modifier.height(16.dp))
+            RestrictedCard(name = displayName(device), onRestore = { onRestore(device) })
         }
 
         if (NetworkIssues.isUnreachable(device)) {
@@ -733,6 +751,40 @@ private fun DeviceDetail(
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+/** Explains the inactivity restriction of a Personal device and restores trust. */
+@Composable
+private fun RestrictedCard(
+    name: String,
+    onRestore: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.devices_restricted_title, name),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        Text(
+            text = stringResource(R.string.devices_restricted_body, name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        FilledTonalButton(
+            onClick = onRestore,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(text = stringResource(R.string.devices_restore_action))
+        }
     }
 }
 

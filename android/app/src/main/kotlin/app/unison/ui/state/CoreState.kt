@@ -42,6 +42,10 @@ data class CoreState(
     val allowsRemoteSettings: Boolean
         get() = settings?.allowRemoteSettings ?: true
 
+    /** Inactivity threshold of Personal devices, in positive whole days. */
+    val inactivityThresholdDays: Long
+        get() = InactivityThreshold.days(settings)
+
     /** This device reports errors to the developer. */
     val reportsErrors: Boolean
         get() = settings?.sentryEnabled == true

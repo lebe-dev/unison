@@ -214,6 +214,19 @@ the device name under `device.name`. The core reads the network conditions from 
 | `confirmations` | high | a held clipboard item |
 | `clipboard` | low, silent | an item that only arrived as metadata |
 
+## Inactivity restriction
+
+Settings > Clipboard has the inactivity threshold of Personal devices, a positive whole number of
+days with a default of 7. The screen reads it with `GetSettings` and saves it with
+`UpdateSettings`; the field shows the value returned by the core, refuses empty, fractional,
+negative and zero input before a call, and a failed save keeps the stored value and shows a notice.
+
+The Devices screen marks restricted Personal devices, and the device page explains the restriction
+and offers `Restore trust`, which calls `RestoreDevice`. The restriction shown always comes from the
+local `Device.restricted` state of the core. The app changes it only after a successful response,
+then reloads the status; a failed restore keeps the device marked as restricted. A device update
+event reloads the list.
+
 ## Clipboard
 
 The system allows an app to write the clipboard in the background but not to read it, so the two

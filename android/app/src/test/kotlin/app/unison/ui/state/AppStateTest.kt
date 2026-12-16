@@ -149,6 +149,16 @@ class AppStateTest {
 
         override suspend fun settings(): Local.Settings = settings
 
+        val inactivityThresholds = mutableListOf<Long>()
+        var inactivityThresholdFailure: Exception? = null
+
+        override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+            inactivityThresholds += days
+            inactivityThresholdFailure?.let { throw it }
+            settings = settings.toBuilder().setInactivityThresholdDays(days).build()
+            return settings
+        }
+
         override suspend fun setSentryEnabled(enabled: Boolean): Local.Settings {
             sentrySettings += enabled
             settings = settings.toBuilder().setSentryEnabled(enabled).build()
@@ -273,6 +283,28 @@ class AppStateTest {
         override suspend fun revokeDevice(deviceId: String) {
             revokeFailure?.let { throw it }
             revoked += deviceId
+        }
+
+        val restored = mutableListOf<String>()
+        var restoreFailure: Exception? = null
+
+        override suspend fun restoreDevice(deviceId: String): Local.Device {
+            restored += deviceId
+            restoreFailure?.let { throw it }
+            val current =
+                response.devicesList.firstOrNull { it.deviceId == deviceId }
+                    ?: Local.Device
+                        .newBuilder()
+                        .setDeviceId(deviceId)
+                        .build()
+            val cleared = current.toBuilder().setRestricted(false).build()
+            response =
+                response
+                    .toBuilder()
+                    .clearDevices()
+                    .addAllDevices(response.devicesList.map { if (it.deviceId == deviceId) cleared else it })
+                    .build()
+            return cleared
         }
 
         override suspend fun renameDevice(
@@ -1336,6 +1368,118 @@ class AppStateTest {
             assertTrue(state.state.value.requiresFileConfirmation)
             assertTrue(!state.state.value.requiresConfirmation)
             assertTrue(R.string.settings_confirmation_saved in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun inactivityThresholdIsSaved() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setInactivityThresholdDays(14)
+            advanceUntilIdle()
+
+            assertEquals(listOf(14L), core.inactivityThresholds)
+            assertEquals(14L, state.state.value.inactivityThresholdDays)
+            assertTrue(R.string.settings_inactivity_threshold_saved in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun inactivityThresholdFailureKeepsTheStoredValue() =
+        runTest {
+            val core = FakeCore()
+            core.settings =
+                Local.Settings
+                    .newBuilder()
+                    .setInactivityThresholdDays(7)
+                    .build()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            core.inactivityThresholdFailure = CoreException(CoreException.CODE_INVALID_ARGUMENT, "invalid threshold")
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setInactivityThresholdDays(0)
+            state.setInactivityThresholdDays(21)
+            advanceUntilIdle()
+
+            assertEquals(listOf(21L), core.inactivityThresholds)
+            assertEquals(listOf(R.string.settings_inactivity_threshold_failed), notices)
+            assertEquals(7L, state.state.value.inactivityThresholdDays)
+            collector.cancel()
+        }
+
+    @Test
+    fun restoreDeviceClearsTheRestrictionOnSuccess() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "local",
+                    device("abcd").toBuilder().setRestricted(true).build(),
+                )
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val restricted =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertTrue(restricted == true)
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.restoreDevice("abcd")
+            advanceUntilIdle()
+
+            val cleared =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertEquals(listOf("abcd"), core.restored)
+            assertFalse(cleared ?: true)
+            assertTrue(R.string.devices_restored in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun failedRestoreKeepsTheRestriction() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "local",
+                    device("abcd").toBuilder().setRestricted(true).build(),
+                )
+            core.restoreFailure = CoreException(CoreException.CODE_UNAVAILABLE, "device offline")
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.restoreDevice("abcd")
+            advanceUntilIdle()
+
+            val restricted =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertEquals(listOf("abcd"), core.restored)
+            assertEquals(listOf(R.string.devices_restore_failed), notices)
+            assertTrue(restricted == true)
             collector.cancel()
         }
 

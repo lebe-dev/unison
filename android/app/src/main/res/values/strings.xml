@@ -101,6 +101,12 @@
     <string name="devices_rename_hint">Name on this device</string>
     <string name="devices_renamed">Device renamed</string>
     <string name="devices_rename_failed">Cannot rename the device</string>
+    <string name="devices_restricted">Restricted</string>
+    <string name="devices_restricted_title">Automatic exchange with %1$s is restricted</string>
+    <string name="devices_restricted_body">Automatic clipboard and history exchange is paused after a long pause. Incoming content waits for your confirmation until you restore trust.</string>
+    <string name="devices_restore_action">Restore trust</string>
+    <string name="devices_restored">Trust restored</string>
+    <string name="devices_restore_failed">Cannot restore trust</string>
     <string name="device_path_lan">LAN</string>
     <string name="device_path_relay">Relay</string>
     <string name="device_path_bluetooth">Bluetooth</string>
@@ -139,6 +145,12 @@
     <string name="settings_file_confirmation_hint">Nothing is downloaded until you accept the files.</string>
     <string name="settings_confirmation_saved">Confirmation setting saved</string>
     <string name="settings_confirmation_failed">Cannot change the confirmation setting</string>
+    <string name="settings_section_inactivity">Inactivity restriction</string>
+    <string name="settings_inactivity_hint">Personal devices that reconnect after this many days without contact pause automatic exchange and wait for your confirmation.</string>
+    <string name="settings_inactivity_days">Days</string>
+    <string name="settings_inactivity_invalid">Enter a positive whole number of days.</string>
+    <string name="settings_inactivity_threshold_saved">Inactivity threshold saved</string>
+    <string name="settings_inactivity_threshold_failed">Cannot save the inactivity threshold</string>
     <string name="settings_section_remote">Remote settings</string>
     <string name="settings_allow_remote">Allow paired devices to change these settings</string>
     <string name="settings_allow_remote_hint">Each device can also be allowed or refused on its card on the Devices screen.</string>
