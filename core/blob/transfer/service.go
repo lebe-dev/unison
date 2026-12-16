@@ -23,6 +23,10 @@ type ServiceOptions struct {
 	Blobs *blob.Store
 	// Share authorizes share blobs by their transfer ID.
 	Share ShareAuthorizer
+	// Restricted reports whether a peer is restricted by inactivity. A
+	// restricted peer cannot query blob availability or fetch history blobs.
+	// An error treats the peer as restricted. Without it no peer is restricted.
+	Restricted func(ctx context.Context, peer model.DeviceID) (bool, error)
 	// FrameTimeout bounds one frame the service writes. DefaultFrameTimeout is
 	// used when zero.
 	FrameTimeout time.Duration
@@ -52,11 +56,12 @@ type Served struct {
 
 // Service serves blobs to peers.
 type Service struct {
-	blobs   *blob.Store
-	share   ShareAuthorizer
-	timeout time.Duration
-	log     *slog.Logger
-	served  func(Served)
+	blobs      *blob.Store
+	share      ShareAuthorizer
+	restricted func(ctx context.Context, peer model.DeviceID) (bool, error)
+	timeout    time.Duration
+	log        *slog.Logger
+	served     func(Served)
 }
 
 // NewService prepares a blob service.
@@ -65,11 +70,12 @@ func NewService(opts ServiceOptions) (*Service, error) {
 		return nil, errors.New("transfer: blob store is required")
 	}
 	s := &Service{
-		blobs:   opts.Blobs,
-		share:   opts.Share,
-		timeout: opts.FrameTimeout,
-		log:     opts.Logger,
-		served:  opts.Served,
+		blobs:      opts.Blobs,
+		share:      opts.Share,
+		restricted: opts.Restricted,
+		timeout:    opts.FrameTimeout,
+		log:        opts.Logger,
+		served:     opts.Served,
 	}
 	if s.timeout <= 0 {
 		s.timeout = DefaultFrameTimeout
@@ -115,14 +121,16 @@ func (s *Service) HandleHaveBlob(ctx context.Context, peer model.DeviceID, sende
 	copy(hash[:], msg.GetHash())
 
 	resp := &wirev1.HaveBlobResp{Hash: hash[:]}
-	info, err := s.blobs.Stat(ctx, hash)
-	switch {
-	case errors.Is(err, blob.ErrNotFound):
-	case err != nil:
-		return err
-	case !info.Partial:
-		resp.Have = true
-		resp.Chunks = uint32(info.Chunks)
+	if !s.peerRestricted(ctx, peer) {
+		info, err := s.blobs.Stat(ctx, hash)
+		switch {
+		case errors.Is(err, blob.ErrNotFound):
+		case err != nil:
+			return err
+		case !info.Partial:
+			resp.Have = true
+			resp.Chunks = uint32(info.Chunks)
+		}
 	}
 
 	s.log.Debug("answered a blob query", "peer", peer, "hash", hashHex(hash), "have", resp.Have)
@@ -204,10 +212,13 @@ func (s *Service) HandleRequest(ctx context.Context, peer model.DeviceID, stream
 	return nil
 }
 
-// authorize checks the share a request belongs to. A request without a transfer
-// ID is a blob of the history, which the session already allowed.
+// authorize checks the share a request belongs to or the inactivity
+// restriction of the requester for a blob of the history.
 func (s *Service) authorize(ctx context.Context, peer model.DeviceID, req request) error {
 	if req.transfer == "" {
+		if s.peerRestricted(ctx, peer) {
+			return fmt.Errorf("%w: restricted peer", ErrDenied)
+		}
 		return nil
 	}
 	if s.share == nil {
@@ -239,6 +250,20 @@ func (s *Service) write(ctx context.Context, stream *session.Request, msg proto.
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 	return stream.Write(ctx, msg)
+}
+
+// peerRestricted reports whether peer is restricted by inactivity. A read
+// failure treats the peer as restricted.
+func (s *Service) peerRestricted(ctx context.Context, peer model.DeviceID) bool {
+	if s.restricted == nil {
+		return false
+	}
+	restricted, err := s.restricted(ctx, peer)
+	if err != nil {
+		s.log.Warn("reading the blob restriction failed", "peer", peer, "error", err)
+		return true
+	}
+	return restricted
 }
 
 // count reports one served chunk.

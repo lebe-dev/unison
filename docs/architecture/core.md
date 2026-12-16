@@ -247,6 +247,12 @@ already recorded in history are not applied retroactively.
 A pause silences both directions: nothing is captured or announced, and an incoming item is dropped
 without being recorded.
 
+While a Personal peer is restricted by inactivity, automatic captures are not announced to it,
+including history-only announcements, and its incoming history-only announcements are deferred to
+catch-up after restoration. Incoming clipboard items of a restricted peer use the confirmation flow
+for every item, while explicit submissions keep their normal path. Approving an item leaves the peer
+restricted.
+
 ## Policy
 
 `core/policy` maps the role of the peer, the network condition and the size of the item to an
@@ -292,6 +298,11 @@ work. A fetch carries the size the item or the offer announced as `MaxSize`; a s
 tree describes a larger blob is dropped with `ErrSize` before anything is stored, so a peer cannot
 pass the size limits of the policy by announcing a small item.
 
+A restricted peer is left out of the sources of a background fetch, and availability answers from it
+are ignored. A restricted requester gets no availability and no history payload: `have-blob` reports
+no blob and `blob.request` streams without a transfer ID are denied. Share payloads stay under the
+transfer ID and share authorizer checks.
+
 ## History
 
 `core/history` is the log of the device: one row per origin device and origin sequence number, plus
@@ -317,6 +328,11 @@ entries the peer misses, oldest first, up to 64 entries or 512 KiB per batch and
 sequences the sender no longer holds after expiry cleanup, while an entry recorded from a live
 announcement leaves the gap open so the next exchange still requests the missed entries.
 
+While a Personal peer is restricted by inactivity, the exchange is paused in both directions: no
+version vector is sent or answered, no missing entries are sent and no batch is recorded. Stored
+entries and the version vector stay intact, and the exchange resumes on the connected session once
+the local user restores trust.
+
 ## Share
 
 `core/share` sends files the user picked. The sender stores the files in the blob store and offers
@@ -331,6 +347,12 @@ A transfer pulls its files over the blob protocol with the `share.request` paylo
 transfer ID of the offer, so an interrupted transfer continues from the chunks that are already
 stored. The sender serves those requests only while it tracks the transfer as offered, accepted or
 transferring, which the `transfer.ShareAuthorizer` of the share service checks.
+
+While a Personal peer is restricted by inactivity, every incoming file offer waits for the local
+decision, with policy denials and blob size limits still applied. An explicit offer the user sends
+or accepts still completes under the existing peer, transfer ID and payload checks: the sender
+serves `share.request` for the authorized transfer even while restricted. Accepting an offer leaves
+the peer restricted.
 
 | Limit | Value |
 |-------|-------|

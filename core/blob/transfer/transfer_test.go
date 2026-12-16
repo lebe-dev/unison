@@ -13,6 +13,7 @@ import (
 	"github.com/lebe-dev/unison/core/blob"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/session"
+	wirev1 "github.com/lebe-dev/unison/proto/unison/wire/v1"
 )
 
 // testTimeout bounds one integration test.
@@ -390,5 +391,110 @@ func TestFetchRefusesBlobAboveMaxSize(t *testing.T) {
 	}
 	if res.Info.Size != int64(len(data)) {
 		t.Fatalf("fetched %d bytes, want %d", res.Info.Size, len(data))
+	}
+}
+
+// TestRestrictedPeerDeniedBlobAccess checks that a restricted requester gets
+// no blob availability and no history payload from the source, while an
+// authorized share transfer still completes and a foreign share stays denied.
+func TestRestrictedPeerDeniedBlobAccess(t *testing.T) {
+	h := newTestNetwork(t)
+	src := h.newNodeWith(1, shareAllow{"share-1": true})
+	fl := h.newNode(2)
+
+	historyData := randomBytes(t, blob.ChunkSize)
+	history := put(t, src.blobs, historyData)
+	shareData := randomBytes(t, blob.ChunkSize+17)
+	shared := put(t, src.blobs, shareData)
+
+	h.connect(fl, src)
+	src.setRestricted(fl.DeviceID(), true)
+
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+
+	if _, err := fetch(t, fl, history.Hash, src); !errors.Is(err, ErrNoSource) {
+		t.Fatalf("fetch from a restricted source = %v, want %v", err, ErrNoSource)
+	}
+	if _, err := fl.fetch.Fetch(ctx, FetchRequest{
+		Hash:    history.Hash,
+		Peers:   []Peer{fl.sessionTo(src)},
+		Trusted: true,
+	}); !errors.Is(err, ErrDenied) {
+		t.Fatalf("history payload request = %v, want %v", err, ErrDenied)
+	}
+	if has, err := fl.blobs.Has(ctx, history.Hash); err != nil || has {
+		t.Fatalf("a denied history payload left a stored blob: %v, %v", has, err)
+	}
+
+	if _, err := fl.fetch.Fetch(ctx, FetchRequest{
+		Hash:       shared.Hash,
+		Peers:      []Peer{fl.sessionTo(src)},
+		TransferID: "share-2",
+		Trusted:    true,
+	}); !errors.Is(err, ErrDenied) {
+		t.Fatalf("foreign share request = %v, want %v", err, ErrDenied)
+	}
+	if _, err := fl.fetch.Fetch(ctx, FetchRequest{
+		Hash:       shared.Hash,
+		Peers:      []Peer{fl.sessionTo(src)},
+		TransferID: "share-1",
+		Trusted:    true,
+	}); err != nil {
+		t.Fatalf("authorized share request: %v", err)
+	}
+	if got := content(t, fl.blobs, shared.Hash); !bytes.Equal(got, shareData) {
+		t.Fatalf("the shared file differs from the source")
+	}
+}
+
+// TestFetcherSkipsRestrictedPeers checks that a restricted peer is left out of
+// a history fetch and that its availability answer is ignored, while clearing
+// the restriction resumes the fetch.
+func TestFetcherSkipsRestrictedPeers(t *testing.T) {
+	h := newTestNetwork(t)
+	src := h.newNode(1)
+	fl := h.newNode(2)
+
+	data := randomBytes(t, blob.ChunkSize)
+	info := put(t, src.blobs, data)
+	h.connect(fl, src)
+	fl.setRestricted(src.DeviceID(), true)
+
+	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
+	defer cancel()
+	if _, err := fetch(t, fl, info.Hash, src); !errors.Is(err, ErrNoSource) {
+		t.Fatalf("fetch from a restricted peer = %v, want %v", err, ErrNoSource)
+	}
+	if has, err := fl.blobs.Has(ctx, info.Hash); err != nil || has {
+		t.Fatalf("the restricted fetch stored a blob: %v, %v", has, err)
+	}
+
+	waiter := make(chan bool, 1)
+	fl.fetch.watch(info.Hash, src.DeviceID(), waiter)
+	defer fl.fetch.unwatch(info.Hash, waiter)
+	fl.fetch.answer(ctx, src.DeviceID(), &wirev1.HaveBlobResp{Hash: info.Hash[:], Have: true, Chunks: 1})
+	select {
+	case have := <-waiter:
+		t.Fatalf("the restricted peer answer was accepted: %t", have)
+	default:
+	}
+
+	fl.setRestricted(src.DeviceID(), false)
+	fl.fetch.answer(ctx, src.DeviceID(), &wirev1.HaveBlobResp{Hash: info.Hash[:], Have: true, Chunks: 1})
+	select {
+	case have := <-waiter:
+		if !have {
+			t.Fatal("the unrestricted answer reported no blob")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("the unrestricted answer was not delivered")
+	}
+	fl.fetch.unwatch(info.Hash, waiter)
+	if _, err := fetch(t, fl, info.Hash, src); err != nil {
+		t.Fatalf("fetch after the restriction was cleared: %v", err)
+	}
+	if got := content(t, fl.blobs, info.Hash); !bytes.Equal(got, data) {
+		t.Fatal("the fetched content differs from the source")
 	}
 }
