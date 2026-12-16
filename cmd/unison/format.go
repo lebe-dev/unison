@@ -65,7 +65,7 @@ func (a *app) writeEventJSON(event *localv1.Event) error {
 // writeTable writes the devices as a table.
 func (a *app) writeTable(devices []*localv1.Device) error {
 	rows := make([][]string, 0, len(devices)+1)
-	rows = append(rows, []string{"FINGERPRINT", "NAME", "ROLE", "PLATFORM", "STATE", "ASK CLIP", "ASK FILES", "PEER ASKS CLIP", "PEER ASKS FILES", "AUTO CLIP"})
+	rows = append(rows, []string{"FINGERPRINT", "NAME", "ROLE", "PLATFORM", "STATE", "RESTRICTED", "ASK CLIP", "ASK FILES", "PEER ASKS CLIP", "PEER ASKS FILES", "AUTO CLIP"})
 	for _, device := range devices {
 		rows = append(rows, []string{
 			fingerprintOf(device.GetDeviceId()),
@@ -73,6 +73,7 @@ func (a *app) writeTable(devices []*localv1.Device) error {
 			roleText(device.GetRole()),
 			platformText(device.GetPlatform()),
 			deviceState(device),
+			yesNo(device.GetRestricted()),
 			onOff(device.GetRequireConfirmation()),
 			onOff(device.GetRequireFileConfirmation()),
 			yesNo(device.GetPeerRequireConfirmation()),

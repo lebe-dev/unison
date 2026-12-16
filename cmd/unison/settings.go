@@ -34,6 +34,8 @@ func (a *app) settings(ctx context.Context, args []string) error {
 		return a.showSettings(ctx)
 	case "ttl":
 		return a.settingsTTL(ctx, rest)
+	case "inactivity":
+		return a.settingsInactivity(ctx, rest)
 	case "remote":
 		return a.settingsRemote(ctx, rest)
 	case "bluetooth":
@@ -70,7 +72,72 @@ func (a *app) showSettings(ctx context.Context) error {
 	a.field("bluetooth", onOff(settings.GetBluetoothEnabled()))
 	a.field("bluetooth text", bluetoothPreferText(settings.GetBluetoothPreferText()))
 	a.field("bluetooth limit", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
+	a.field("inactivity threshold", inactivityText(settings.GetInactivityThresholdDays()))
 	return a.writeTTLs(settings)
+}
+
+// settingsInactivity prints or changes the inactivity threshold of Personal
+// devices in positive whole days.
+func (a *app) settingsInactivity(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("settings inactivity")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) > 1 {
+		return a.usageError("settings inactivity takes at most one threshold in days")
+	}
+	var days int64
+	if len(positional) == 1 {
+		days, err = parseInactivityThreshold(positional[0])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	if len(positional) == 0 {
+		response, err := client.GetSettings(ctx, connect.NewRequest(&localv1.GetSettingsRequest{}))
+		if err != nil {
+			return fmt.Errorf("read the settings: %w", err)
+		}
+		if a.json {
+			return a.writeJSON(response.Msg)
+		}
+		a.info("inactivity threshold is %s", inactivityText(response.Msg.GetSettings().GetInactivityThresholdDays()))
+		return nil
+	}
+	response, err := client.UpdateSettings(ctx, connect.NewRequest(&localv1.UpdateSettingsRequest{
+		InactivityThresholdDays: &days,
+	}))
+	if err != nil {
+		return fmt.Errorf("change the inactivity threshold: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(response.Msg)
+	}
+	a.info("inactivity threshold is %s", inactivityText(response.Msg.GetSettings().GetInactivityThresholdDays()))
+	return nil
+}
+
+// parseInactivityThreshold parses a positive whole number of days.
+func parseInactivityThreshold(value string) (int64, error) {
+	count, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || count <= 0 {
+		return 0, fmt.Errorf("invalid inactivity threshold %q, use a positive whole number of days", value)
+	}
+	return count, nil
+}
+
+// inactivityText renders the threshold in days.
+func inactivityText(days int64) string {
+	if days == 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf("%d days", days)
 }
 
 // settingsBluetooth prints or changes the Bluetooth settings.

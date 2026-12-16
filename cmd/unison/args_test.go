@@ -84,6 +84,18 @@ func TestCommandFlagsInAnyPosition(t *testing.T) {
 			[]string{"devices", "auto", "phone", "--json", "on", "--endpoint", endpoint},
 		},
 		{
+			"devices restore after the arguments",
+			[]string{"devices", "restore", "phone", "--json", "--endpoint", endpoint},
+		},
+		{
+			"devices restore before the arguments",
+			[]string{"--json", "--endpoint", endpoint, "devices", "restore", "phone"},
+		},
+		{
+			"devices restore around the arguments",
+			[]string{"devices", "--json", "restore", "phone", "--endpoint", endpoint},
+		},
+		{
 			"devices revoke after the arguments",
 			[]string{"devices", "revoke", "phone", "--yes", "--endpoint", endpoint},
 		},
@@ -204,6 +216,18 @@ func TestCommandFlagsInAnyPosition(t *testing.T) {
 			[]string{"friends", "search", "--off", "--json", "--endpoint", endpoint},
 		},
 		{
+			"settings inactivity after the arguments",
+			[]string{"settings", "inactivity", "14", "--json", "--endpoint", endpoint},
+		},
+		{
+			"settings inactivity before the arguments",
+			[]string{"--json", "--endpoint", endpoint, "settings", "inactivity", "14"},
+		},
+		{
+			"settings inactivity around the arguments",
+			[]string{"settings", "--json", "inactivity", "14", "--endpoint", endpoint},
+		},
+		{
 			"settings ttl after the arguments",
 			[]string{"settings", "ttl", "text", "7d", "--json", "--endpoint", endpoint},
 		},
@@ -254,6 +278,8 @@ func TestCommandMissingArguments(t *testing.T) {
 		{[]string{"devices", "auto"}, "needs a device and on or off"},
 		{[]string{"devices", "auto", "phone"}, "needs a device and on or off"},
 		{[]string{"devices", "auto", "phone", "on", "off"}, "needs a device and on or off"},
+		{[]string{"devices", "restore"}, "needs one device"},
+		{[]string{"devices", "restore", "one", "two"}, "needs one device"},
 		{[]string{"devices", "revoke"}, "needs one device"},
 		{[]string{"devices", "revoke", "--yes"}, "needs one device"},
 		{[]string{"history", "fetch", "--json"}, "takes one item id"},
@@ -271,6 +297,7 @@ func TestCommandMissingArguments(t *testing.T) {
 		{[]string{"send", "/tmp/report.txt"}, "needs at least one --to"},
 		{[]string{"transfers", "cancel", "--json"}, "takes one transfer id"},
 		{[]string{"settings", "ttl", "text"}, "settings ttl takes"},
+		{[]string{"settings", "inactivity", "7", "8"}, "takes at most one"},
 	}
 	for _, test := range cases {
 		args := append([]string{"--endpoint", endpoint}, test.args...)
@@ -302,6 +329,7 @@ func TestCommandHelpAfterArguments(t *testing.T) {
 		{[]string{"devices", "rename", "phone", "work", "-h"}, "devices rename"},
 		{[]string{"devices", "confirm", "phone", "on", "-h"}, "devices confirm"},
 		{[]string{"devices", "auto", "phone", "on", "-h"}, "devices auto"},
+		{[]string{"devices", "restore", "phone", "-h"}, "devices restore"},
 		{[]string{"devices", "revoke", "phone", "--yes", "-h"}, "devices revoke"},
 		{[]string{"history", "fetch", "0123", "-o", "out", "-h"}, "history fetch"},
 		{[]string{"history", "apply", "0123", "--help"}, "history apply"},
@@ -315,6 +343,7 @@ func TestCommandHelpAfterArguments(t *testing.T) {
 		{[]string{"transfers", "cancel", "0123", "-h"}, "transfers cancel"},
 		{[]string{"friends", "search", "--off", "-h"}, "friends search"},
 		{[]string{"settings", "ttl", "text", "7d", "-h"}, "settings ttl"},
+		{[]string{"settings", "inactivity", "14", "-h"}, "settings inactivity"},
 		{[]string{"pause", "5m", "-h"}, "pause"},
 	}
 	for _, test := range cases {
