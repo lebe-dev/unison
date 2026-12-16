@@ -64,6 +64,12 @@ The node owns:
 transfer, the share service and gossip attach to the protocol. Handlers must be registered before
 the session opens, because the peer may send messages right after its Hello.
 
+`session.Open` runs the post-handshake admission step before it starts serving control messages,
+request streams or transfer streams. The admission hook of the node evaluates the peer record,
+persists the inactivity decision and records contact. Handlers learn the admitted state, the
+restriction state and the authenticated transport path from the session. A session whose admission
+state cannot be read or saved closes before any application message is dispatched.
+
 `Subscribe` returns a subscriber with an event queue of its own, so a slow reader misses events
 instead of holding up the core. The events include `peer-online`, `peer-offline`, `clipboard`,
 `clip-download`, `clip-apply`, `peer-incompatible`, `transfer`, `history` and the pairing events.
@@ -121,6 +127,7 @@ Settings are typed values addressed by key. The keys that core reads:
 | `bluetooth.enabled`, `bluetooth.prefer_text` | the Bluetooth path and the preference of text over the relay |
 | `clip.pause.active`, `clip.pause.until` | the clipboard pause |
 | `clipboard.strip_tracking` | remove advertising parameters from the URLs in text |
+| `trust.inactivity_threshold_days` | the inactivity threshold of Personal devices in days, 7 by default |
 | `sentry.enabled` | consent to report errors |
 
 ## Identity and trust
@@ -132,9 +139,24 @@ them only when both verify; signature types separate the domains of different me
 
 `core/trust` records which devices are trusted and what each may do. A peer record holds the
 identity, the role assigned at pairing, the local confirmation flags, the local automatic clipboard
-preference, the address cache and the time the device was last seen. A revoked device stays in the table as a deny-list entry against
+preference, the inactivity restriction, the last confirmed contact, the address cache and the time
+the device was last seen. A revoked device stays in the table as a deny-list entry against
 unsolicited connections and stale introductions until it is explicitly paired again. Public keys and
 the filtering columns are plaintext, the profile and the address cache are sealed.
+
+The inactivity threshold is stored in `trust.inactivity_threshold_days` as a positive whole number of
+days with a default of 7. A Personal peer is restricted when it connects after the last confirmed
+contact has reached the threshold, and an unusable or future contact restricts it as well. Admission
+compares the prior contact before recording the new one and persists a newly applicable restriction
+together with the contact in one transaction. A live authenticated Personal session checkpoints
+contact at a bounded interval and records the end of the last active session, and a live session
+that bridges a transport handover keeps the peer continuous. Discovery, failed handshakes and
+contact reported by another device do not refresh contact. Admission and restoration are serialized
+per peer, and a superseded connection cannot overwrite the current contact or restriction. If the
+admission state cannot be read or saved, the session closes before any application message is
+handled. The restriction stays in force across later contact and confirmation flag changes until
+the local user restores trust. The trust migration adds these fields to existing records and seeds
+contact from the stored last seen time while leaving the threshold unset.
 
 The Personal group shares its secrets through `group_secrets`: the discovery key of the group and
 the rendezvous key of each pair. Introductions spread a new Personal device to the rest of the

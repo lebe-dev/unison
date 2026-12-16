@@ -35,7 +35,7 @@ const (
 )
 
 // peerColumns lists the columns of a peer row in the scan order.
-const peerColumns = "device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, profile, addrs"
+const peerColumns = "device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, last_contact_at, restricted, profile, addrs"
 
 // Queries that read one peer by its unique keys.
 const (
@@ -120,6 +120,9 @@ func (s *Store) preparePeer(ctx context.Context, peer *Peer, verb string) error 
 	if peer.LastSeenAt.IsZero() {
 		peer.LastSeenAt = peer.AddedAt
 	}
+	if peer.LastContactAt.IsZero() {
+		peer.LastContactAt = peer.LastSeenAt
+	}
 	if peer.Role == model.RolePersonal && !peer.Confirm.Any() {
 		defaults, err := s.SelfConfirmations(ctx)
 		if err != nil {
@@ -152,6 +155,7 @@ func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer 
 
 	peer.Revoked = false
 	peer.LastAddrs = boundAddrs(peer.LastAddrs)
+	normalizeContact(&peer)
 	sealedProfile, err := sealPeerProfile(sealer, peer)
 	if err != nil {
 		return err
@@ -163,7 +167,8 @@ func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer 
 
 	const query = `UPDATE peers SET
 		ed25519_pub = ?, mldsa_pub = ?, role = ?, revoked = 0,
-		added_at = ?, last_seen_at = ?, profile = ?, addrs = ?
+		added_at = ?, last_seen_at = ?, last_contact_at = ?, restricted = ?,
+		profile = ?, addrs = ?
 		WHERE device_id = ?`
 	args := []any{
 		peer.Public.Ed25519,
@@ -171,6 +176,8 @@ func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer 
 		int(peer.Role),
 		unixMilli(peer.AddedAt),
 		unixMilli(peer.LastSeenAt),
+		unixMilli(peer.LastContactAt),
+		peer.Restricted,
 		sealedProfile,
 		sealedAddrs,
 		peer.Public.DeviceID.Bytes(),
@@ -184,6 +191,7 @@ func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer 
 // insertPeer stores a validated peer that passed the deny-list check.
 func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer) error {
 	peer.LastAddrs = boundAddrs(peer.LastAddrs)
+	normalizeContact(&peer)
 
 	sealedProfile, err := sealPeerProfile(sealer, peer)
 	if err != nil {
@@ -195,8 +203,9 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 	}
 
 	const query = `INSERT INTO peers
-		(device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, profile, addrs)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		(device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at,
+		 last_contact_at, restricted, profile, addrs)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		peer.Public.DeviceID.Bytes(),
 		peer.Public.Ed25519,
@@ -205,6 +214,8 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 		peer.Revoked,
 		unixMilli(peer.AddedAt),
 		unixMilli(peer.LastSeenAt),
+		unixMilli(peer.LastContactAt),
+		peer.Restricted,
 		sealedProfile,
 		sealedAddrs,
 	}
@@ -212,6 +223,21 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 		return fmt.Errorf("trust: add peer: %w", err)
 	}
 	return nil
+}
+
+// normalizeContact gives a peer without a confirmed contact a starting point
+// from the other local timestamps of the record.
+func normalizeContact(peer *Peer) {
+	if !peer.LastContactAt.IsZero() {
+		return
+	}
+	if !peer.LastSeenAt.IsZero() {
+		peer.LastContactAt = peer.LastSeenAt
+		return
+	}
+	if !peer.AddedAt.IsZero() {
+		peer.LastContactAt = peer.AddedAt
+	}
 }
 
 // Get returns the peer with the given device ID, including a revoked one.
@@ -529,9 +555,12 @@ func scanPeer(scanner rowScanner, sealer *store.Sealer) (Peer, error) {
 		role                       int64
 		revoked                    bool
 		addedAt, lastSeenAt        int64
+		lastContactAt              int64
+		restricted                 bool
 		sealedProfile, sealedAddrs []byte
 	)
-	if err := scanner.Scan(&deviceID, &edPub, &mldsaPub, &role, &revoked, &addedAt, &lastSeenAt, &sealedProfile, &sealedAddrs); err != nil {
+	if err := scanner.Scan(&deviceID, &edPub, &mldsaPub, &role, &revoked, &addedAt, &lastSeenAt,
+		&lastContactAt, &restricted, &sealedProfile, &sealedAddrs); err != nil {
 		return Peer{}, err
 	}
 
@@ -571,8 +600,10 @@ func scanPeer(scanner rowScanner, sealer *store.Sealer) (Peer, error) {
 		},
 		RemoteSettingsDenied:       profile.RemoteSettingsDenied,
 		ClipboardAutoApplyDisabled: profile.ClipboardAutoApplyDisabled,
+		Restricted:                 restricted,
 		AddedAt:                    timeFromMilli(addedAt),
 		LastSeenAt:                 timeFromMilli(lastSeenAt),
+		LastContactAt:              timeFromMilli(lastContactAt),
 		LastAddrs:                  addrs,
 		Revoked:                    revoked,
 	}

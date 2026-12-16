@@ -1099,7 +1099,9 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	local := n.identity.DeviceID()
 	path := pathOf(conn.RemoteAddr())
 	l := n.startLink(peer)
+	unlockPeer := n.lockPeer(l.id)
 	gen, wasOnline, _, err := l.takeConnection(local, conn, incoming, path, release)
+	unlockPeer()
 	if err != nil {
 		_ = conn.Close()
 		if release != nil {
@@ -1108,7 +1110,7 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 		return nil, err
 	}
 
-	sess, err := n.openSession(ctx, conn)
+	sess, err := n.openSession(ctx, conn, path, gen)
 	if err != nil {
 		current := l.drop(gen)
 		_ = conn.Close()
@@ -1241,18 +1243,47 @@ func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming
 	if n.gossip != nil {
 		n.gossip.Opened(sess)
 	}
+	if peer.Role == model.RolePersonal {
+		if runCtx := n.runContext(); runCtx != nil {
+			n.spawn(func() { n.trackContact(runCtx, l, sess, gen) })
+		}
+	}
 	n.spawn(func() { n.watchSession(l, sess, gen) })
 	return sess, nil
 }
 
-// watchSession waits for the session to end and marks the peer offline.
+// watchSession waits for the session to end, records the last contact of a
+// Personal peer and marks the peer offline.
 func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 	<-sess.Done()
 	err := sess.Err()
 
+	unlockPeer := n.lockPeer(l.id)
 	l.mu.Lock()
 	if l.gen != gen {
 		l.mu.Unlock()
+		unlockPeer()
+		return
+	}
+	peer := l.peer
+	path := l.path
+	offAt := n.clock.Now()
+	l.mu.Unlock()
+
+	// A newer connection waits for the peer lock, so this callback cannot
+	// write contact after a replacement session took over.
+	if peer.Role == model.RolePersonal {
+		writeCtx, cancel := context.WithTimeout(context.Background(), contactWriteTimeout)
+		if err := n.trust.CheckpointContact(writeCtx, l.id, offAt); err != nil {
+			n.log.Debug("recording the last peer contact failed", "peer", l.id, "error", err)
+		}
+		cancel()
+	}
+
+	l.mu.Lock()
+	if l.gen != gen {
+		l.mu.Unlock()
+		unlockPeer()
 		return
 	}
 	l.sess = nil
@@ -1260,11 +1291,9 @@ func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 	l.online = false
 	l.incoming = false
 	l.published = model.PathUnknown
-	l.offline = n.clock.Now()
+	l.offline = offAt
 	release := l.release
 	l.release = nil
-	peer := l.peer
-	path := l.path
 	btBytes := uint64(0)
 	btElapsed := time.Duration(0)
 	if path == model.PathBluetooth {
@@ -1276,6 +1305,7 @@ func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 		l.btTextBytes = 0
 	}
 	l.mu.Unlock()
+	unlockPeer()
 
 	if release != nil {
 		release()
@@ -1315,15 +1345,19 @@ func (n *Node) peerOffline(l *link, peer trust.Peer, err error, path model.Path)
 }
 
 // openSession creates the session, lets the hooks register their handlers and
-// runs the handshake.
-func (n *Node) openSession(ctx context.Context, conn *transport.Conn) (*session.Session, error) {
+// runs the handshake and admission.
+func (n *Node) openSession(ctx context.Context, conn *transport.Conn, path model.Path, gen uint64) (*session.Session, error) {
 	sess, err := session.New(conn, session.Config{
 		Name:         n.Name(),
 		Platform:     n.cfg.Platform,
 		Capabilities: n.cfg.Capabilities,
 		Trust:        n.announcedTrust(),
-		Clock:        n.clock,
-		Logger:       n.log,
+		Path:         path,
+		Admit: func(ctx context.Context, sess *session.Session) (bool, error) {
+			return n.admitSession(ctx, sess, gen)
+		},
+		Clock:  n.clock,
+		Logger: n.log,
 	})
 	if err != nil {
 		return nil, err
