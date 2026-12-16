@@ -206,20 +206,26 @@ fn alive(pid: u32) -> bool {
 fn swap(target: &Path, staged: &Path) -> Result<(), String> {
     let backup = sibling(target, "bak");
     let _ = fs::remove_dir_all(&backup);
-    fs::rename(target, &backup).map_err(|err| {
-        format!(
+    if let Err(err) = fs::rename(target, &backup) {
+        let _ = fs::remove_dir_all(staged);
+        return Err(format!(
             "cannot move the installed app {} aside: {err}",
             target.display()
-        )
-    })?;
+        ));
+    }
     if let Err(err) = fs::rename(staged, target) {
-        return Err(match fs::rename(&backup, target) {
-            Ok(()) => format!("cannot put the new app in place: {err}"),
+        let message = match fs::rename(&backup, target) {
+            Ok(()) => {
+                let _ = fs::remove_dir_all(staged);
+                format!("cannot put the new app in place: {err}")
+            }
             Err(restore) => format!(
-                "cannot put the new app in place: {err}; the previous app waits at {}: {restore}",
-                backup.display()
+                "cannot put the new app in place: {err}; the previous app waits at {} and the update at {}: {restore}",
+                backup.display(),
+                staged.display()
             ),
-        });
+        };
+        return Err(message);
     }
     let _ = fs::remove_dir_all(&backup);
     Ok(())
@@ -453,6 +459,19 @@ mod tests {
             b"0.2.0"
         );
         assert!(!sibling(&target, "bak").exists(), "the backup stayed");
+    }
+
+    #[test]
+    fn a_failed_swap_removes_the_staged_bundle() {
+        let dir = TempDir::new();
+        let target = dir.join("Unison.app");
+        let staged = dir.join(".Unison.app.new");
+        fs::create_dir_all(&staged).expect("create the staged bundle");
+        fs::write(staged.join("version"), b"0.2.1").expect("write the staged bundle");
+
+        let err = swap(&target, &staged).expect_err("a missing installed app");
+        assert!(err.contains("cannot move the installed app"), "{err}");
+        assert!(!staged.exists(), "the staged bundle stayed");
     }
 
     #[test]
