@@ -155,8 +155,11 @@ contact reported by another device do not refresh contact. Admission and restora
 per peer, and a superseded connection cannot overwrite the current contact or restriction. If the
 admission state cannot be read or saved, the session closes before any application message is
 handled. The restriction stays in force across later contact and confirmation flag changes until
-the local user restores trust. The trust migration adds these fields to existing records and seeds
-contact from the stored last seen time while leaving the threshold unset.
+the local user restores trust. Restoring trust through the local device action commits the
+unrestricted state before the live link and subscribers see it, publishes the device update and
+resumes history exchange on the connected session; a session admitted after the restore starts the
+exchange with the committed state. The trust migration adds these fields to existing records and
+seeds contact from the stored last seen time while leaving the threshold unset.
 
 The Personal group shares its secrets through `group_secrets`: the discovery key of the group and
 the rendezvous key of each pair. Introductions spread a new Personal device to the rest of the

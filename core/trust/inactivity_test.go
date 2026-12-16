@@ -359,6 +359,20 @@ func TestAdmitThreshold(t *testing.T) {
 		if !got.Restricted {
 			t.Fatal("the custom threshold did not restrict the peer")
 		}
+
+		if err := ts.SetInactivityThresholdDays(ctx, 30); err != nil {
+			t.Fatalf("change the threshold: %v", err)
+		}
+		stored, err := ts.Get(ctx, atThreshold.DeviceID())
+		if err != nil {
+			t.Fatalf("get the restricted peer: %v", err)
+		}
+		if !stored.Restricted {
+			t.Fatal("changing the threshold removed the existing restriction")
+		}
+		if got, err = ts.Admit(ctx, atThreshold.DeviceID(), t0.Add(15*24*time.Hour), false); err != nil || !got.Restricted {
+			t.Fatalf("admit below the new threshold: restricted %t, error %v, want restricted", got.Restricted, err)
+		}
 	})
 
 	t.Run("invalid threshold fails closed", func(t *testing.T) {
@@ -510,6 +524,57 @@ func TestCheckpointAndRestoreTrust(t *testing.T) {
 	}
 	if err := ts.CheckpointContact(ctx, id, time.Time{}); !errors.Is(err, ErrInvalidPeer) {
 		t.Fatalf("checkpoint without a time: got %v, want ErrInvalidPeer", err)
+	}
+}
+
+// TestRemoteConfirmationsKeepRestriction checks that signed policy updates,
+// reported peer flags and local flag changes do not remove an inactivity
+// restriction.
+func TestRemoteConfirmationsKeepRestriction(t *testing.T) {
+	ctx := context.Background()
+	ts := openTestStore(t)
+	local, issuer := policyPeers(t)
+	t0 := time.UnixMilli(1_700_000_000_000)
+
+	peer := Peer{
+		Public:        issuer.Public(),
+		Name:          "issuer",
+		Platform:      model.PlatformMacOS,
+		Role:          model.RolePersonal,
+		Restricted:    true,
+		AddedAt:       t0,
+		LastSeenAt:    t0,
+		LastContactAt: t0,
+	}
+	if err := ts.Add(ctx, peer); err != nil {
+		t.Fatalf("add restricted peer: %v", err)
+	}
+	id := peer.DeviceID()
+
+	if changed, err := ts.SetConfirmRemote(ctx, id, Confirmations{Clipboard: true, Files: true}); err != nil || !changed {
+		t.Fatalf("update the reported flags: changed %t, error %v", changed, err)
+	}
+	at := time.Now().Add(-time.Minute).Truncate(time.Millisecond)
+	policy, err := NewSetPeerPolicy(issuer, local.DeviceID(), ScopeClipboard, true, at)
+	if err != nil {
+		t.Fatalf("create policy: %v", err)
+	}
+	if changed, err := ts.ApplySetPeerPolicy(ctx, local.DeviceID(), id, policy); err != nil || !changed {
+		t.Fatalf("apply the signed policy: changed %t, error %v", changed, err)
+	}
+	if changed, err := ts.SetRequireConfirmation(ctx, id, ScopeFiles, true); err != nil || !changed {
+		t.Fatalf("update the local flags: changed %t, error %v", changed, err)
+	}
+
+	stored, err := ts.Get(ctx, id)
+	if err != nil {
+		t.Fatalf("get the peer: %v", err)
+	}
+	if !stored.Restricted {
+		t.Fatal("a confirmation update removed the restriction")
+	}
+	if !stored.Confirm.Clipboard || !stored.Confirm.Files || !stored.ConfirmRemote.Clipboard || !stored.ConfirmRemote.Files {
+		t.Fatalf("the confirmation updates were not kept: %+v", stored)
 	}
 }
 

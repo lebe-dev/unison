@@ -99,8 +99,8 @@ enum EventKind {
   EVENT_KIND_TRANSFER = 12;
   // The history changed: an entry was recorded, deleted or expired.
   EVENT_KIND_HISTORY = 13;
-  // The confirmation flags of a paired device changed, on this device or on
-  // that one.
+  // The confirmation flags or restriction state of a paired device changed, on
+  // this device or on that one.
   EVENT_KIND_DEVICE_UPDATED = 14;
   // An offline paired device stopped answering on its known addresses. The
   // error field lists the addresses and the failures.
@@ -200,6 +200,9 @@ service UnisonService {
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   rpc RenameDevice(RenameDeviceRequest) returns (RenameDeviceResponse);
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+  // Clear the inactivity restriction of a Personal device and resume exchange
+  // under its saved settings.
+  rpc RestoreDevice(RestoreDeviceRequest) returns (RestoreDeviceResponse);
   rpc SetDeviceConfirmation(SetDeviceConfirmationRequest) returns (SetDeviceConfirmationResponse);
   // Permission of a paired device to change the confirmation flags of this
   // device remotely.
@@ -384,6 +387,9 @@ message Device {
   // This device updates the clipboard of the device automatically with
   // captured items. Enabled by default.
   bool automatic_clipboard_update_enabled = 24;
+  // Automatic exchange with the device is restricted after prolonged
+  // inactivity until the local user restores trust.
+  bool restricted = 25;
 }
 
 // State of the clipboard pause.
@@ -597,6 +603,8 @@ message Settings {
   bool bluetooth_prefer_text = 19;
   // Largest text item transferred over Bluetooth, in bytes.
   int64 bluetooth_max_size_bytes = 20;
+  // Inactivity threshold of Personal devices in positive whole days.
+  int64 inactivity_threshold_days = 21;
 }
 
 message GetStatusRequest {}
@@ -664,6 +672,16 @@ message RevokeDeviceRequest {
 }
 
 message RevokeDeviceResponse {}
+
+message RestoreDeviceRequest {
+  // Device ID in lowercase hex.
+  string device_id = 1;
+}
+
+message RestoreDeviceResponse {
+  // The device after the restriction was cleared.
+  Device device = 1;
+}
 
 message SetDeviceConfirmationRequest {
   // Device ID in lowercase hex. Empty when self is set.
@@ -1062,6 +1080,8 @@ message UpdateSettingsRequest {
   optional bool bluetooth_prefer_text = 21;
   // Largest text item transferred over Bluetooth, in bytes.
   optional int64 bluetooth_max_size_bytes = 22;
+  // Inactivity threshold of Personal devices in positive whole days.
+  optional int64 inactivity_threshold_days = 23;
 }
 
 message UpdateSettingsResponse {

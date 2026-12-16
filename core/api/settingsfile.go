@@ -117,6 +117,7 @@ func coreOfSettings(settings *localv1.Settings) *settingsfile.Core {
 		BluetoothEnabled:        protoPtr(settings.GetBluetoothEnabled()),
 		BluetoothPreferText:     protoPtr(settings.GetBluetoothPreferText()),
 		BluetoothMaxSizeBytes:   protoPtr(settings.GetBluetoothMaxSizeBytes()),
+		InactivityThresholdDays: protoPtr(settings.GetInactivityThresholdDays()),
 		HistoryTTL: &settingsfile.HistoryTTL{
 			Text:  protoPtr(settings.GetHistoryTtlTextSeconds()),
 			Image: protoPtr(settings.GetHistoryTtlImageSeconds()),
@@ -179,6 +180,7 @@ func updateRequestOf(core *settingsfile.Core) (*localv1.UpdateSettingsRequest, *
 		BluetoothEnabled:        core.BluetoothEnabled,
 		BluetoothPreferText:     core.BluetoothPreferText,
 		BluetoothMaxSizeBytes:   core.BluetoothMaxSizeBytes,
+		InactivityThresholdDays: core.InactivityThresholdDays,
 	}
 	if ttl := core.HistoryTTL; ttl != nil {
 		req.HistoryTtlTextSeconds = ttl.Text

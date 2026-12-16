@@ -47,6 +47,9 @@ const (
 	// UnisonServiceRevokeDeviceProcedure is the fully-qualified name of the UnisonService's
 	// RevokeDevice RPC.
 	UnisonServiceRevokeDeviceProcedure = "/unison.local.v1.UnisonService/RevokeDevice"
+	// UnisonServiceRestoreDeviceProcedure is the fully-qualified name of the UnisonService's
+	// RestoreDevice RPC.
+	UnisonServiceRestoreDeviceProcedure = "/unison.local.v1.UnisonService/RestoreDevice"
 	// UnisonServiceSetDeviceConfirmationProcedure is the fully-qualified name of the UnisonService's
 	// SetDeviceConfirmation RPC.
 	UnisonServiceSetDeviceConfirmationProcedure = "/unison.local.v1.UnisonService/SetDeviceConfirmation"
@@ -190,6 +193,9 @@ type UnisonServiceClient interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	RenameDevice(context.Context, *connect.Request[v1.RenameDeviceRequest]) (*connect.Response[v1.RenameDeviceResponse], error)
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// Clear the inactivity restriction of a Personal device and resume exchange
+	// under its saved settings.
+	RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error)
 	SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error)
 	// Permission of a paired device to change the confirmation flags of this
 	// device remotely.
@@ -321,6 +327,12 @@ func NewUnisonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+UnisonServiceRevokeDeviceProcedure,
 			connect.WithSchema(unisonServiceMethods.ByName("RevokeDevice")),
+			connect.WithClientOptions(opts...),
+		),
+		restoreDevice: connect.NewClient[v1.RestoreDeviceRequest, v1.RestoreDeviceResponse](
+			httpClient,
+			baseURL+UnisonServiceRestoreDeviceProcedure,
+			connect.WithSchema(unisonServiceMethods.ByName("RestoreDevice")),
 			connect.WithClientOptions(opts...),
 		),
 		setDeviceConfirmation: connect.NewClient[v1.SetDeviceConfirmationRequest, v1.SetDeviceConfirmationResponse](
@@ -615,6 +627,7 @@ type unisonServiceClient struct {
 	listDevices                       *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
 	renameDevice                      *connect.Client[v1.RenameDeviceRequest, v1.RenameDeviceResponse]
 	revokeDevice                      *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
+	restoreDevice                     *connect.Client[v1.RestoreDeviceRequest, v1.RestoreDeviceResponse]
 	setDeviceConfirmation             *connect.Client[v1.SetDeviceConfirmationRequest, v1.SetDeviceConfirmationResponse]
 	setDeviceRemoteSettings           *connect.Client[v1.SetDeviceRemoteSettingsRequest, v1.SetDeviceRemoteSettingsResponse]
 	setDeviceAutomaticClipboardUpdate *connect.Client[v1.SetDeviceAutomaticClipboardUpdateRequest, v1.SetDeviceAutomaticClipboardUpdateResponse]
@@ -687,6 +700,11 @@ func (c *unisonServiceClient) RenameDevice(ctx context.Context, req *connect.Req
 // RevokeDevice calls unison.local.v1.UnisonService.RevokeDevice.
 func (c *unisonServiceClient) RevokeDevice(ctx context.Context, req *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error) {
 	return c.revokeDevice.CallUnary(ctx, req)
+}
+
+// RestoreDevice calls unison.local.v1.UnisonService.RestoreDevice.
+func (c *unisonServiceClient) RestoreDevice(ctx context.Context, req *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error) {
+	return c.restoreDevice.CallUnary(ctx, req)
 }
 
 // SetDeviceConfirmation calls unison.local.v1.UnisonService.SetDeviceConfirmation.
@@ -936,6 +954,9 @@ type UnisonServiceHandler interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	RenameDevice(context.Context, *connect.Request[v1.RenameDeviceRequest]) (*connect.Response[v1.RenameDeviceResponse], error)
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// Clear the inactivity restriction of a Personal device and resume exchange
+	// under its saved settings.
+	RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error)
 	SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error)
 	// Permission of a paired device to change the confirmation flags of this
 	// device remotely.
@@ -1063,6 +1084,12 @@ func NewUnisonServiceHandler(svc UnisonServiceHandler, opts ...connect.HandlerOp
 		UnisonServiceRevokeDeviceProcedure,
 		svc.RevokeDevice,
 		connect.WithSchema(unisonServiceMethods.ByName("RevokeDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
+	unisonServiceRestoreDeviceHandler := connect.NewUnaryHandler(
+		UnisonServiceRestoreDeviceProcedure,
+		svc.RestoreDevice,
+		connect.WithSchema(unisonServiceMethods.ByName("RestoreDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
 	unisonServiceSetDeviceConfirmationHandler := connect.NewUnaryHandler(
@@ -1359,6 +1386,8 @@ func NewUnisonServiceHandler(svc UnisonServiceHandler, opts ...connect.HandlerOp
 			unisonServiceRenameDeviceHandler.ServeHTTP(w, r)
 		case UnisonServiceRevokeDeviceProcedure:
 			unisonServiceRevokeDeviceHandler.ServeHTTP(w, r)
+		case UnisonServiceRestoreDeviceProcedure:
+			unisonServiceRestoreDeviceHandler.ServeHTTP(w, r)
 		case UnisonServiceSetDeviceConfirmationProcedure:
 			unisonServiceSetDeviceConfirmationHandler.ServeHTTP(w, r)
 		case UnisonServiceSetDeviceRemoteSettingsProcedure:
@@ -1480,6 +1509,10 @@ func (UnimplementedUnisonServiceHandler) RenameDevice(context.Context, *connect.
 
 func (UnimplementedUnisonServiceHandler) RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.RevokeDevice is not implemented"))
+}
+
+func (UnimplementedUnisonServiceHandler) RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.RestoreDevice is not implemented"))
 }
 
 func (UnimplementedUnisonServiceHandler) SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error) {

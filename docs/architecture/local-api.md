@@ -174,7 +174,7 @@ call is not implemented, and the daemon passes the clipboard pipeline of the nod
 | Group | Methods |
 |-------|---------|
 | Status | `GetStatus`, `WatchEvents` |
-| Devices | `ListDevices`, `RenameDevice`, `RevokeDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetDeviceAutomaticClipboardUpdate`, `SetPeerAddress`, `RetryDevice` |
+| Devices | `ListDevices`, `RenameDevice`, `RevokeDevice`, `RestoreDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetDeviceAutomaticClipboardUpdate`, `SetPeerAddress`, `RetryDevice` |
 | Pairing | `OpenPairingWindow`, `ExtendPairingWindow`, `ClosePairingWindow`, `ListPairingCandidates`, `StartSas`, `ConfirmSas`, `RejectSas` |
 | Pairing by QR | `GetPairingQr`, `ScanPairingQr` |
 | Introductions | `StartMediatedPair`, `ConfirmMediatedPair`, `RejectMediatedPair`, `CancelMediatedPair`, `ListMediatedPairs` |
@@ -187,8 +187,9 @@ call is not implemented, and the daemon passes the clipboard pipeline of the nod
 | Relay | `GetRelay`, `SetRelay`, `RelayOff`, `TestRelay` |
 
 `WatchEvents` carries the events of the node bus: a peer that comes online or goes offline, a
-clipboard item, a peer that has to be updated, a change of the Bluetooth state and the pairing events
-with the address of a candidate and the short code. The mediated pair events carry the snapshot of an
+clipboard item, a peer that has to be updated, a device update when confirmation flags or the
+restriction state change, a change of the Bluetooth state and the pairing events with the address of
+a candidate and the short code. The mediated pair events carry the snapshot of an
 introduction through a trusted device. The response of a server stream arrives with the first event,
 so a client opens the stream before it needs the events.
 
@@ -199,10 +200,18 @@ instead of only reporting a version number.
 Device IDs are lowercase hex and times are unix milliseconds. `GetClip` returns the latest clipboard
 item. Each Personal device reports whether this device automatically updates its clipboard with
 captured items; the preference is local to this device, enabled by default and can be changed while
-the device is offline. The settings hold the device name, the confirmation flags of the local device, the blob store
-limit, the downloads directory, the lifetimes, the Bluetooth path and the network policy; a change
-applies at once. `ExportSettings` writes them as a JSON document and `ImportSettings` applies one,
-with the keys the document carries and the stored values for the rest; see
+the device is offline. A Personal device also reports `restricted` while prolonged inactivity keeps
+its automatic exchange paused. `RestoreDevice` clears that restriction for a paired non-revoked
+Personal device, leaves the saved confirmation flags unchanged, publishes
+`EVENT_KIND_DEVICE_UPDATED` and starts history sync on the connected session under the saved
+settings; a session that opens later starts with the restored state. Remote confirmation updates
+cannot remove the restriction. The settings hold the device name, the confirmation flags of the
+local device, the blob store limit, the downloads directory, the lifetimes, the Bluetooth path, the
+network policy and `inactivity_threshold_days`, the inactivity threshold of Personal devices in
+positive whole days, 7 by default; a change applies at once. A new threshold applies to later
+admissions and keeps existing restrictions, and an invalid value is refused with
+`invalid_argument`. `ExportSettings` writes them as a JSON document and `ImportSettings` applies
+one, with the keys the document carries and the stored values for the rest; see
 [Settings file](settings-file.md). The relay settings are reported as a URL, a change time and
 whether a token is stored, never as the token itself. The status names the clipboard backend and the
 reason of the manual mode, and the keystore backend; see [Linux session](#linux-session).

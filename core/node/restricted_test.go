@@ -508,3 +508,184 @@ func TestShareRestrictedPeerExplicitSendCompletes(t *testing.T) {
 		t.Fatal("the explicit send restored the peer")
 	}
 }
+
+// TestNodesRestoreResumesHistoryAndPublishesState checks that restoring trust
+// clears the restriction, keeps the saved confirmation flags, publishes the
+// device update, resumes history sync on the connected session and applies the
+// saved confirmation flag to later clipboard items.
+func TestNodesRestoreResumesHistoryAndPublishesState(t *testing.T) {
+	a, b := clipNodes(t, 45500)
+	ctx := ctxOf(t)
+	if _, err := b.Trust().SetRequireConfirmation(ctx, a.DeviceID(), trust.ScopeClipboard, true); err != nil {
+		t.Fatalf("set the saved confirmation flag: %v", err)
+	}
+	if _, err := b.Trust().SetConfirmRemote(ctx, a.DeviceID(), trust.Confirmations{Files: true}); err != nil {
+		t.Fatalf("set the saved reported flag: %v", err)
+	}
+	restrictPeer(t, b, a.DeviceID())
+	restricted, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if l := b.lookup(a.DeviceID()); l != nil {
+		l.setPeer(restricted)
+	}
+
+	item := announcedItem(
+		a.DeviceID(), clipID(220), 1, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("history from the inactive period")},
+	)
+	if err := a.History().Append(ctx, item); err != nil {
+		t.Fatalf("record the missed history item: %v", err)
+	}
+	if _, err := b.History().Get(ctx, item.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the restricted peer already holds the item: %v", err)
+	}
+
+	events := b.subscribe(t)
+	restored, err := b.RestoreDeviceTrust(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("restore trust: %v", err)
+	}
+	if restored.Restricted {
+		t.Fatal("the restored peer is still restricted")
+	}
+	stored, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restored peer: %v", err)
+	}
+	if stored.Restricted {
+		t.Fatal("the stored peer is still restricted")
+	}
+	if !stored.Confirm.Clipboard || !stored.ConfirmRemote.Files {
+		t.Fatalf("restoring changed the confirmation flags: %+v", stored)
+	}
+	l := b.lookup(a.DeviceID())
+	if l == nil {
+		t.Fatal("the node has no link to the restored peer")
+	}
+	l.mu.Lock()
+	linkPeer := l.peer
+	l.mu.Unlock()
+	if linkPeer.Restricted {
+		t.Fatal("the link kept the restriction")
+	}
+
+	event := waitEvent(t, events, EventDeviceUpdated, a.DeviceID())
+	if event.Peer != a.DeviceID() {
+		t.Fatalf("the device event names %s, want %s", event.Peer, a.DeviceID())
+	}
+	waitHistoryItem(t, b, item.ID)
+
+	// The saved confirmation flag still holds incoming clipboard items.
+	a.clipboard.Emit(textSnapshot("held after restoration"))
+	held := waitEvent(t, events, EventClipApply, a.DeviceID())
+	if content, ok := b.clipboard.LastWrite(); ok {
+		for _, rep := range content.Representations {
+			if rep.MIME == clip.MIMETextPlain && string(rep.Data) == "held after restoration" {
+				t.Fatal("the item of the restored peer reached the clipboard without confirmation")
+			}
+		}
+	}
+	if err := b.Clip().ApplyHistory(ctx, held.Item); err != nil {
+		t.Fatalf("apply the held item: %v", err)
+	}
+	waitClipboard(t, b.clipboard, "held after restoration")
+	stored, err = b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restored peer after apply: %v", err)
+	}
+	if !stored.Confirm.Clipboard || !stored.ConfirmRemote.Files || stored.Restricted {
+		t.Fatalf("the saved flags or restriction changed after apply: %+v", stored)
+	}
+}
+
+// TestNodesRestoreDuringSessionChangeResumesHistory checks that a transport
+// change during restoration does not keep the restriction and that the next
+// admitted session starts the history exchange with the committed state.
+func TestNodesRestoreDuringSessionChangeResumesHistory(t *testing.T) {
+	a, b := clipNodes(t, 47500)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	item := announcedItem(
+		a.DeviceID(), clipID(221), 2, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("history across the transport change")},
+	)
+	if err := a.History().Append(ctx, item); err != nil {
+		t.Fatalf("record the missed history item: %v", err)
+	}
+
+	before := b.generation(a.DeviceID())
+	events := b.subscribe(t)
+	unlock := b.lockPeer(a.DeviceID())
+	type restoreResult struct {
+		peer trust.Peer
+		err  error
+	}
+	result := make(chan restoreResult, 1)
+	go func() {
+		peer, err := b.RestoreDeviceTrust(ctx, a.DeviceID())
+		result <- restoreResult{peer: peer, err: err}
+	}()
+	time.Sleep(20 * time.Millisecond)
+	b.closeSessions()
+	unlock()
+
+	restored := <-result
+	if restored.err != nil {
+		t.Fatalf("restore trust during the session change: %v", restored.err)
+	}
+	if restored.peer.Restricted {
+		t.Fatal("the restored peer is still restricted")
+	}
+	waitNewSession(t, b, a.DeviceID(), before)
+	waitHistoryItem(t, b, item.ID)
+	waitEvent(t, events, EventDeviceUpdated, a.DeviceID())
+
+	stored, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restored peer: %v", err)
+	}
+	if stored.Restricted {
+		t.Fatal("the new session restricted the peer again")
+	}
+	l := b.lookup(a.DeviceID())
+	if l == nil {
+		t.Fatal("the node has no link to the restored peer")
+	}
+	l.mu.Lock()
+	linkPeer := l.peer
+	l.mu.Unlock()
+	if linkPeer.Restricted {
+		t.Fatal("the new session kept the restriction")
+	}
+}
+
+// TestNodesRemoteConfirmationsKeepRestriction checks that signed confirmation
+// requests and reported peer flags cannot remove an inactivity restriction.
+func TestNodesRemoteConfirmationsKeepRestriction(t *testing.T) {
+	a, b := clipNodes(t, 48500)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	if err := a.RequestPeerConfirmation(ctx, b.DeviceID(), trust.ScopeClipboard, true); err != nil {
+		t.Fatalf("request the confirmation flag: %v", err)
+	}
+	waitPeerFlags(t, b, a.DeviceID(), false, trust.Confirmations{Clipboard: true})
+	if err := a.SetConfirmation(ctx, b.DeviceID(), trust.ScopeFiles, true); err != nil {
+		t.Fatalf("set and report the files flag: %v", err)
+	}
+	waitPeerFlags(t, b, a.DeviceID(), true, trust.Confirmations{Files: true})
+
+	stored, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !stored.Restricted {
+		t.Fatal("a confirmation update removed the restriction")
+	}
+	if !stored.Confirm.Clipboard || !stored.ConfirmRemote.Files {
+		t.Fatalf("the confirmation updates were not recorded: %+v", stored)
+	}
+}

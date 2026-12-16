@@ -8,6 +8,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/session"
+	"github.com/lebe-dev/unison/core/trust"
 )
 
 const (
@@ -40,6 +41,43 @@ func (n *Node) peerRestricted(ctx context.Context, id model.DeviceID) (bool, err
 		return false, fmt.Errorf("node: read peer %s: %w", id, err)
 	}
 	return peer.Restricted, nil
+}
+
+// RestoreDeviceTrust clears the inactivity restriction of a Personal peer and
+// records contact at the current time. The change is committed before the link
+// observes it; the device update is published first and the history exchange
+// then resumes on the connected session.
+func (n *Node) RestoreDeviceTrust(ctx context.Context, id model.DeviceID) (trust.Peer, error) {
+	if err := n.usable(); err != nil {
+		return trust.Peer{}, err
+	}
+	if id.IsZero() {
+		return trust.Peer{}, fmt.Errorf("%w: empty device id", trust.ErrInvalidPeer)
+	}
+	if id == n.DeviceID() {
+		return trust.Peer{}, fmt.Errorf("%w: this device is not a paired device", trust.ErrInvalidPeer)
+	}
+
+	unlock := n.lockPeer(id)
+	defer unlock()
+
+	restored, err := n.trust.RestoreTrust(ctx, id, n.clock.Now())
+	if err != nil {
+		return trust.Peer{}, fmt.Errorf("node: restore peer trust: %w", err)
+	}
+	n.log.Info("inactivity restriction cleared", "peer", id)
+
+	l := n.lookup(id)
+	if l != nil {
+		l.setPeer(restored)
+	}
+	n.publishDeviceUpdated(restored)
+	if l != nil {
+		if sess, _, ok := l.onlineSession(); ok {
+			n.startHistorySync(sess)
+		}
+	}
+	return restored, nil
 }
 
 // admitSession evaluates and persists the admission state of an

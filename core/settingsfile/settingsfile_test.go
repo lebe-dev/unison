@@ -28,9 +28,10 @@ func sample() Document {
 				Image: ptr(int64(172800)),
 				Files: ptr(int64(259200)),
 			},
-			BluetoothEnabled:      ptr(true),
-			BluetoothPreferText:   ptr(false),
-			BluetoothMaxSizeBytes: ptr(int64(32 << 10)),
+			BluetoothEnabled:        ptr(true),
+			BluetoothPreferText:     ptr(false),
+			BluetoothMaxSizeBytes:   ptr(int64(32 << 10)),
+			InactivityThresholdDays: ptr(int64(14)),
 			Policy: &Policy{
 				RelayMaxSizeBytes: ptr(int64(64 << 20)),
 				Unmetered: &PolicyRow{
@@ -91,6 +92,9 @@ func TestEncodeDecodeRoundTrip(t *testing.T) {
 	}
 	if *core.BluetoothMaxSizeBytes != 32<<10 {
 		t.Errorf("Bluetooth limit %d", *core.BluetoothMaxSizeBytes)
+	}
+	if *core.InactivityThresholdDays != 14 {
+		t.Errorf("inactivity threshold %d", *core.InactivityThresholdDays)
 	}
 	if *core.Policy.RelayMaxSizeBytes != 64<<20 {
 		t.Errorf("relay limit %d", *core.Policy.RelayMaxSizeBytes)
@@ -348,15 +352,18 @@ func TestDecodeTooLarge(t *testing.T) {
 // anything is applied.
 func TestDecodeValidation(t *testing.T) {
 	cases := map[string]string{
-		"blob limit":         `{"core": {"blob_max_size_bytes": 0}}`,
-		"ttl zero":           `{"core": {"history_ttl": {"text": 0}}}`,
-		"ttl too long":       `{"core": {"history_ttl": {"files": 100000000}}}`,
-		"relay limit":        `{"core": {"policy": {"relay_max_size_bytes": -1}}}`,
-		"action":             `{"core": {"policy": {"metered": {"text": {"action": "maybe"}}}}}`,
-		"auto no limit":      `{"core": {"policy": {"metered": {"text": {"action": "auto", "max_size_bytes": 0}}}}}`,
-		"negative limit":     `{"core": {"policy": {"metered": {"image": {"max_size_bytes": -5}}}}}`,
-		"bluetooth zero":     `{"core": {"bluetooth_max_size_bytes": 0}}`,
-		"bluetooth negative": `{"core": {"bluetooth_max_size_bytes": -1}}`,
+		"blob limit":          `{"core": {"blob_max_size_bytes": 0}}`,
+		"ttl zero":            `{"core": {"history_ttl": {"text": 0}}}`,
+		"ttl too long":        `{"core": {"history_ttl": {"files": 100000000}}}`,
+		"relay limit":         `{"core": {"policy": {"relay_max_size_bytes": -1}}}`,
+		"action":              `{"core": {"policy": {"metered": {"text": {"action": "maybe"}}}}}`,
+		"auto no limit":       `{"core": {"policy": {"metered": {"text": {"action": "auto", "max_size_bytes": 0}}}}}`,
+		"negative limit":      `{"core": {"policy": {"metered": {"image": {"max_size_bytes": -5}}}}}`,
+		"bluetooth zero":      `{"core": {"bluetooth_max_size_bytes": 0}}`,
+		"bluetooth negative":  `{"core": {"bluetooth_max_size_bytes": -1}}`,
+		"threshold zero":      `{"core": {"inactivity_threshold_days": 0}}`,
+		"threshold negative":  `{"core": {"inactivity_threshold_days": -1}}`,
+		"threshold too large": `{"core": {"inactivity_threshold_days": 106752}}`,
 	}
 	for name, body := range cases {
 		input := `{"schema": "unison-settings", "format_version": 1, ` + body[1:]
