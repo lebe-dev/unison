@@ -15,6 +15,7 @@ import {
   MediatedPairState,
   Path,
   Platform,
+  RestoreDeviceResponseSchema,
   RetryDeviceResponseSchema,
   RevokeDeviceResponseSchema,
   Role,
@@ -35,6 +36,7 @@ vi.mock("../api/client", () => ({
   client: {
     getStatus: vi.fn(),
     retryDevice: vi.fn(),
+    restoreDevice: vi.fn(),
     setDeviceAutomaticClipboardUpdate: vi.fn(),
     setDeviceConfirmation: vi.fn(),
     setDeviceRemoteSettings: vi.fn(),
@@ -50,6 +52,7 @@ const setDeviceConfirmation = vi.mocked(client.setDeviceConfirmation);
 const setDeviceRemoteSettings = vi.mocked(client.setDeviceRemoteSettings);
 const revokeDevice = vi.mocked(client.revokeDevice);
 const retryDevice = vi.mocked(client.retryDevice);
+const restoreDevice = vi.mocked(client.restoreDevice);
 const startMediatedPair = vi.mocked(client.startMediatedPair);
 const cancelMediatedPair = vi.mocked(client.cancelMediatedPair);
 
@@ -90,6 +93,9 @@ beforeEach(() => {
   setDeviceRemoteSettings.mockResolvedValue(create(SetDeviceRemoteSettingsResponseSchema, {}));
   revokeDevice.mockResolvedValue(create(RevokeDeviceResponseSchema, {}));
   retryDevice.mockResolvedValue(create(RetryDeviceResponseSchema, {}));
+  restoreDevice.mockResolvedValue(
+    create(RestoreDeviceResponseSchema, { device: personal("device-1") }),
+  );
   startMediatedPair.mockResolvedValue(create(StartMediatedPairResponseSchema, {}));
   cancelMediatedPair.mockResolvedValue(create(CancelMediatedPairResponseSchema, {}));
   daemon.status = create(GetStatusResponseSchema, {
@@ -456,6 +462,105 @@ describe("devices screen", () => {
     ).toBeNull();
   });
 
+  it("shows a restricted Personal device and offers to restore trust", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { restricted: true })],
+    });
+
+    render(Devices);
+
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByText("Automatic exchange is restricted")).toBeTruthy();
+    expect(
+      screen.getByText(/Automatic clipboard, history and file exchange with MacBook is paused/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" })).toBeTruthy();
+  });
+
+  it("does not offer to restore trust for an unrestricted device", () => {
+    render(Devices);
+
+    expect(screen.queryByText("Restricted")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restore trust" })).toBeNull();
+  });
+
+  it("keeps a device restricted until the restore succeeds", async () => {
+    const status = (restricted: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [personal("device-1", { restricted })],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+    let finish!: (response: Awaited<ReturnType<typeof restoreDevice>>) => void;
+    restoreDevice.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    render(Devices);
+    await fireEvent.click(screen.getByRole("button", { name: "Restore trust" }));
+
+    expect(restoreDevice).toHaveBeenCalledWith({ deviceId: "device-1" });
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(getStatus).not.toHaveBeenCalled();
+
+    finish(create(RestoreDeviceResponseSchema, { device: personal("device-1") }));
+
+    await waitFor(() => expect(screen.queryByText("Restricted")).toBeNull());
+    expect(getStatus).toHaveBeenCalled();
+    expect(await screen.findByText(/Trust is restored for MacBook/)).toBeTruthy();
+  });
+
+  it("keeps a device restricted and reports the failure when restoring fails", async () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { restricted: true })],
+    });
+    restoreDevice.mockRejectedValue(new Error("permission denied"));
+
+    render(Devices);
+    await fireEvent.click(screen.getByRole("button", { name: "Restore trust" }));
+
+    expect(await screen.findByText("permission denied")).toBeTruthy();
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" })).toBeTruthy();
+    expect(getStatus).not.toHaveBeenCalled();
+  });
+
+  it("follows restriction changes of the device status", async () => {
+    const status = (restricted: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [personal("device-1", { restricted })],
+      });
+    daemon.status = status(false);
+    render(Devices);
+    expect(screen.queryByText("Restricted")).toBeNull();
+
+    daemon.status = status(true);
+    await tick();
+    expect(screen.getByText("Restricted")).toBeTruthy();
+
+    daemon.status = status(false);
+    await tick();
+    expect(screen.queryByText("Restricted")).toBeNull();
+  });
+
   it("retries a device that is offline", async () => {
     daemon.status = create(GetStatusResponseSchema, {
       running: true,
@@ -792,6 +897,7 @@ function personal(
     path?: Path;
     protocolNewer?: boolean;
     supportsMediatedPair?: boolean;
+    restricted?: boolean;
   } = {},
 ) {
   return create(DeviceSchema, {

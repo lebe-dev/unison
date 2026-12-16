@@ -181,6 +181,14 @@ export const ru: { [K in MessageKey]: Message } = {
     "Копии, отправленные на {name}, сразу заменяют его буфер обмена. Если выключено, они остаются только в истории.",
   "devices.automaticClipboardUpdateFailed":
     "Не удалось изменить настройку автоматического обновления буфера обмена.",
+  "devices.restricted": "Ограничено",
+  "devices.restrictedTitle": "Автоматический обмен ограничен",
+  "devices.restrictedHint":
+    "Автоматический обмен буфером обмена, историей и файлами с {name} приостановлен после долгой неактивности. Входящие элементы ждут вашего подтверждения. Восстановите доверие, чтобы возобновить обмен с сохраненными настройками.",
+  "devices.restore": "Восстановить доверие",
+  "devices.restored":
+    "Доверие для {name} восстановлено. Автоматический обмен возобновляется с сохраненными настройками.",
+  "devices.restoreFailed": "Не удалось восстановить доверие.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Познакомить с другим устройством...",
@@ -605,6 +613,15 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.allowRemote": "Разрешить сопряженным устройствам менять эти настройки",
   "settings.allowRemoteHint":
     "Разрешение для отдельного устройства можно изменить на его карточке на экране Устройства.",
+  "settings.inactivityThreshold": "Ограничивать неактивные личные устройства через",
+  "settings.inactivityThresholdAria": "Порог неактивности в днях",
+  "settings.inactivityThresholdHint":
+    "Личное устройство, которое вернулось после стольких дней без контакта, ограничивается, пока вы не восстановите доверие на экране Устройства. Новое значение действует для следующих подключений; существующие ограничения сохраняются.",
+  "settings.inactivityThresholdUnit": "дней",
+  "settings.badInactivityThreshold": "Укажите целое число дней от 1 до 106751.",
+  "settings.inactivityThresholdSaved": "Порог неактивности сохранен.",
+  "settings.inactivityThresholdFailed": "Не удалось сохранить порог неактивности.",
+  "settings.saveInactivityThreshold": "Сохранить порог неактивности",
   "settings.nameFooter":
     "Сопряженные устройства видят это имя. Они узнают его при следующем подключении.",
   "settings.receivedFiles": "Полученные файлы",

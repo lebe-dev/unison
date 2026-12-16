@@ -6,6 +6,7 @@ import {
   EventKind,
   EventSchema,
   GetStatusResponseSchema,
+  WatchEventsResponseSchema,
 } from "./api/gen/unison/local/v1/local_pb";
 import { client } from "./api/client";
 import { daemon } from "./daemon.svelte";
@@ -15,6 +16,7 @@ vi.mock("./api/client", () => ({
   client: {
     getStatus: vi.fn(),
     setPause: vi.fn(),
+    watchEvents: vi.fn(),
   },
 }));
 
@@ -28,6 +30,7 @@ vi.mock("./tray", () => ({
 }));
 
 const getStatus = vi.mocked(client.getStatus);
+const watchEvents = vi.mocked(client.watchEvents);
 const readStatus = vi.mocked(daemonStatus);
 const install = vi.mocked(installDaemon);
 
@@ -48,6 +51,16 @@ function unreachable(): ConnectError {
 describe("daemon store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    watchEvents.mockImplementation((_request, options) =>
+      (async function* () {
+        if (!options?.signal?.aborted) {
+          await new Promise<void>((resolve) => {
+            options?.signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+        }
+        yield create(WatchEventsResponseSchema, {});
+      })(),
+    );
     daemon.status = null;
     daemon.error = null;
     daemon.connecting = false;
@@ -77,6 +90,29 @@ describe("daemon store", () => {
     readStatus.mockResolvedValue({ state: "offline", reason: null, install: "off" });
     await daemon.refresh();
     expect(daemon.localNetworkBlocked).toBe(false);
+  });
+
+  it("refreshes the status when a device update event arrives", async () => {
+    getStatus.mockResolvedValue(create(GetStatusResponseSchema, { running: true }));
+    watchEvents.mockImplementation((_request, options) =>
+      (async function* () {
+        yield create(WatchEventsResponseSchema, {
+          event: create(EventSchema, {
+            kind: EventKind.DEVICE_UPDATED,
+            deviceId: "device-1",
+          }),
+        });
+        if (!options?.signal?.aborted) {
+          await new Promise<void>((resolve) => {
+            options?.signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+        }
+      })(),
+    );
+
+    await daemon.start();
+
+    await vi.waitFor(() => expect(getStatus).toHaveBeenCalledTimes(2));
   });
 
   it("reports a paired device that speaks a newer protocol", () => {

@@ -55,8 +55,8 @@ The Settings screen groups its sections into five tabs: General holds the device
 dashboard, startup, the updates, the application log and the settings file, Clipboard holds the pause, the
 confirmation of new devices, tracking parameters, the hiding of confidential data and the history
 lifetimes, Files holds the received folder and the network policy, Network holds the friends search, the
-remote settings switch, the Bluetooth path and the relay, and Privacy holds diagnostics and the keystore
-warning. The state of
+remote settings switch, the inactivity threshold, the Bluetooth path and the relay, and Privacy holds
+diagnostics and the keystore warning. The state of
 the daemon and the notices stay above the tabs, so a lost connection is visible from every tab. The screen
 opens on General.
 
@@ -132,6 +132,24 @@ panel gains a connection row while the device is online and the text-only note w
 Bluetooth. A transfer row shows the current path of the peer, resolved from the paired devices,
 because a transfer carries no path of its own. The sidebar repeats a blocked state while the switch
 is on and the path cannot run.
+
+## Inactive devices
+
+Settings > Network > Paired devices also holds the inactivity threshold of Personal devices in days.
+It reads `inactivity_threshold_days` from `GetSettings` and shows the stored value, 7 when the daemon
+reports none. Save accepts only positive whole days from 1 to 106751 and sends `UpdateSettings`; an
+invalid value or a refused save shows an error and restores the stored value, while a successful save
+shows the value returned by the daemon. A new threshold applies to later connections and keeps
+existing restrictions.
+
+The Devices screen marks a restricted Personal device with a Restricted badge in the list and a
+panel in its details. The panel reads `Device.restricted` and explains that automatic exchange is
+paused and incoming items wait for confirmation. Its Restore trust action calls `RestoreDevice` and
+refreshes the device status only after a successful call, so a failed or pending restore leaves the
+device restricted and shows the error. A successful restore keeps the saved confirmation flags,
+resumes exchange under those settings and starts history sync. The `daemon` store refreshes the status
+on `EVENT_KIND_DEVICE_UPDATED`, so restriction changes made elsewhere or when a device reconnects
+appear without reopening the screen.
 
 ## Local API proxy
 
