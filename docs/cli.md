@@ -63,13 +63,14 @@ unison devices retry [<id>] --wait 10s
 unison devices rename <id|self> <name>
 unison devices confirm [--files] [--peer] <id|self> on|off
 unison devices remote <id> on|off
+unison devices auto <id> on|off
 unison devices revoke <id|self> [--yes]
 ```
 
 ```
-FINGERPRINT          NAME     ROLE      PLATFORM  STATE       ASK CLIP  ASK FILES  PEER ASKS CLIP  PEER ASKS FILES
-W5MF-NWIT-4C6K-P7KR  MacBook  personal  macos     online lan  on        off        no              yes
-QK3A-7T2M-VX5E-J9BD  Phone    personal  android   offline     off       on         no              no
+FINGERPRINT          NAME     ROLE      PLATFORM  STATE       ASK CLIP  ASK FILES  PEER ASKS CLIP  PEER ASKS FILES  AUTO CLIP
+W5MF-NWIT-4C6K-P7KR  MacBook  personal  macos     online lan  on        off        no              yes              on
+QK3A-7T2M-VX5E-J9BD  Phone    personal  android   offline     off       on         no              no               off
 ```
 
 `STATE` is `online lan`, `online relay`, `offline` or `unreachable`. A device is `unreachable` when
@@ -77,7 +78,12 @@ it is offline and did not answer on any of its known addresses at the last attem
 off, or the network keeps the two devices apart. `ASK CLIP` and `ASK FILES` are the flags of
 this device for the device: its clipboard items or its files wait for you here instead of being
 taken at once. `PEER ASKS CLIP` and `PEER ASKS FILES` are the flags of the device for this one, as it
-reported them last; a device reports them when a session opens and after every change.
+reported them last; a device reports them when a session opens and after every change. `AUTO CLIP`
+is whether this device automatically updates the clipboard of the device with captured items; it is
+`on` by default. With it `off`, captured items stay in the shared history without replacing the
+clipboard of the device, and an offline device or one with an older version catches up through
+history reconciliation on reconnect; explicit clipboard submissions and file offers keep their
+normal behavior. See [Devices and pairing](devices.md#automatic-clipboard-updates).
 
 `devices address` stores an address of a paired device and waits for the connection; `--wait 0s`
 returns at once. `devices retry` makes the daemon try the device again with every known address
@@ -90,8 +96,11 @@ device ask before it applies the clipboard of devices it pairs from now on, and
 of the files instead, and `--peer` changes the flag of the device for this one, which needs the
 device online; see [Devices and pairing](devices.md#confirmation-flags). `devices remote <id> off`
 stops the device from changing the flags of this one; `settings remote on|off` does the same for
-every paired device. `devices revoke` asks for a confirmation unless `--yes` is given, and
-`devices revoke self` leaves the group.
+every paired device. `devices auto <id> on|off` changes the automatic clipboard update preference
+of a Personal device, even while the device is offline; the preference is stored on this device,
+shown in `AUTO CLIP`, and included as `automaticClipboardUpdateEnabled` in the JSON device list.
+The command refuses `self`, unknown devices and Friends devices. `devices revoke` asks for a
+confirmation unless `--yes` is given, and `devices revoke self` leaves the group.
 
 ## pair
 

@@ -277,6 +277,8 @@ commands:
                               before taking those of this device
   devices remote <id> on|off  allow the device to change the confirmation
                               flags of this device remotely
+  devices auto <id> on|off    update the clipboard of the device automatically
+                              with captured items
   devices revoke <id|self> [--yes]
                               revoke a device or leave the group; the device is
                               cut off and never trusted again
