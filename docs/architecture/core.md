@@ -131,8 +131,8 @@ first 32 bytes of BLAKE3 over both public keys. Hybrid signatures carry both par
 them only when both verify; signature types separate the domains of different messages.
 
 `core/trust` records which devices are trusted and what each may do. A peer record holds the
-identity, the role assigned at pairing, the local confirmation flags, the address cache and the time
-the device was last seen. A revoked device stays in the table as a deny-list entry against
+identity, the role assigned at pairing, the local confirmation flags, the local automatic clipboard
+preference, the address cache and the time the device was last seen. A revoked device stays in the table as a deny-list entry against
 unsolicited connections and stale introductions until it is explicitly paired again. Public keys and
 the filtering columns are plaintext, the profile and the address cache are sealed.
 

@@ -53,6 +53,10 @@ type Peer struct {
 	// the confirmation flags of this device remotely. The permission is granted
 	// until it is refused.
 	RemoteSettingsDenied bool
+	// ClipboardAutoApplyDisabled reports that this device withholds automatic
+	// clipboard updates from the peer. Automatic updates are enabled by
+	// default.
+	ClipboardAutoApplyDisabled bool
 	// IntroducedBy is the Personal device that introduced this peer, or the zero
 	// device ID when the peer was paired directly.
 	IntroducedBy model.DeviceID
@@ -87,6 +91,9 @@ func (p Peer) Validate() error {
 	}
 	if p.Confirm.Any() && p.Role != model.RolePersonal {
 		return fmt.Errorf("%w: confirmation applies to personal peers only", ErrInvalidPeer)
+	}
+	if p.ClipboardAutoApplyDisabled && p.Role != model.RolePersonal {
+		return fmt.Errorf("%w: automatic clipboard update applies to personal peers only", ErrInvalidPeer)
 	}
 	if !p.IntroducedBy.IsZero() && p.IntroducedBy == p.Public.DeviceID {
 		return fmt.Errorf("%w: a peer cannot introduce itself", ErrInvalidPeer)

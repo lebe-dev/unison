@@ -204,6 +204,10 @@ service UnisonService {
   // Permission of a paired device to change the confirmation flags of this
   // device remotely.
   rpc SetDeviceRemoteSettings(SetDeviceRemoteSettingsRequest) returns (SetDeviceRemoteSettingsResponse);
+  // Whether this device updates the clipboard of a paired Personal device
+  // automatically with captured items. The preference is local to this device
+  // and can be changed while the recipient is offline.
+  rpc SetDeviceAutomaticClipboardUpdate(SetDeviceAutomaticClipboardUpdateRequest) returns (SetDeviceAutomaticClipboardUpdateResponse);
   // Address of a paired device, entered by the user. It is tried before the
   // discovered and cached ones, for networks where discovery does not work.
   rpc SetPeerAddress(SetPeerAddressRequest) returns (SetPeerAddressResponse);
@@ -377,6 +381,9 @@ message Device {
   // The device speaks an older protocol version than this device, so that
   // device has to be updated.
   bool protocol_older = 23;
+  // This device updates the clipboard of the device automatically with
+  // captured items. Enabled by default.
+  bool automatic_clipboard_update_enabled = 24;
 }
 
 // State of the clipboard pause.
@@ -682,6 +689,16 @@ message SetDeviceRemoteSettingsRequest {
 }
 
 message SetDeviceRemoteSettingsResponse {}
+
+message SetDeviceAutomaticClipboardUpdateRequest {
+  // Device ID in lowercase hex.
+  string device_id = 1;
+  // This device updates the clipboard of the device automatically with
+  // captured items.
+  bool enabled = 2;
+}
+
+message SetDeviceAutomaticClipboardUpdateResponse {}
 
 message SetPeerAddressRequest {
   // Device ID in lowercase hex.

@@ -1581,8 +1581,11 @@ type Device struct {
 	// The device speaks an older protocol version than this device, so that
 	// device has to be updated.
 	ProtocolOlder bool `protobuf:"varint,23,opt,name=protocol_older,json=protocolOlder,proto3" json:"protocol_older,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	// This device updates the clipboard of the device automatically with
+	// captured items. Enabled by default.
+	AutomaticClipboardUpdateEnabled bool `protobuf:"varint,24,opt,name=automatic_clipboard_update_enabled,json=automaticClipboardUpdateEnabled,proto3" json:"automatic_clipboard_update_enabled,omitempty"`
+	unknownFields                   protoimpl.UnknownFields
+	sizeCache                       protoimpl.SizeCache
 }
 
 func (x *Device) Reset() {
@@ -1765,6 +1768,13 @@ func (x *Device) GetSupportsMediatedPair() bool {
 func (x *Device) GetProtocolOlder() bool {
 	if x != nil {
 		return x.ProtocolOlder
+	}
+	return false
+}
+
+func (x *Device) GetAutomaticClipboardUpdateEnabled() bool {
+	if x != nil {
+		return x.AutomaticClipboardUpdateEnabled
 	}
 	return false
 }
@@ -3664,6 +3674,97 @@ func (*SetDeviceRemoteSettingsResponse) Descriptor() ([]byte, []int) {
 	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{28}
 }
 
+type SetDeviceAutomaticClipboardUpdateRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Device ID in lowercase hex.
+	DeviceId string `protobuf:"bytes,1,opt,name=device_id,json=deviceId,proto3" json:"device_id,omitempty"`
+	// This device updates the clipboard of the device automatically with
+	// captured items.
+	Enabled       bool `protobuf:"varint,2,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateRequest) Reset() {
+	*x = SetDeviceAutomaticClipboardUpdateRequest{}
+	mi := &file_unison_local_v1_local_proto_msgTypes[29]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDeviceAutomaticClipboardUpdateRequest) ProtoMessage() {}
+
+func (x *SetDeviceAutomaticClipboardUpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_local_v1_local_proto_msgTypes[29]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDeviceAutomaticClipboardUpdateRequest.ProtoReflect.Descriptor instead.
+func (*SetDeviceAutomaticClipboardUpdateRequest) Descriptor() ([]byte, []int) {
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{29}
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateRequest) GetDeviceId() string {
+	if x != nil {
+		return x.DeviceId
+	}
+	return ""
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateRequest) GetEnabled() bool {
+	if x != nil {
+		return x.Enabled
+	}
+	return false
+}
+
+type SetDeviceAutomaticClipboardUpdateResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateResponse) Reset() {
+	*x = SetDeviceAutomaticClipboardUpdateResponse{}
+	mi := &file_unison_local_v1_local_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDeviceAutomaticClipboardUpdateResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDeviceAutomaticClipboardUpdateResponse) ProtoMessage() {}
+
+func (x *SetDeviceAutomaticClipboardUpdateResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_unison_local_v1_local_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDeviceAutomaticClipboardUpdateResponse.ProtoReflect.Descriptor instead.
+func (*SetDeviceAutomaticClipboardUpdateResponse) Descriptor() ([]byte, []int) {
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{30}
+}
+
 type SetPeerAddressRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Device ID in lowercase hex.
@@ -3676,7 +3777,7 @@ type SetPeerAddressRequest struct {
 
 func (x *SetPeerAddressRequest) Reset() {
 	*x = SetPeerAddressRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[29]
+	mi := &file_unison_local_v1_local_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3688,7 +3789,7 @@ func (x *SetPeerAddressRequest) String() string {
 func (*SetPeerAddressRequest) ProtoMessage() {}
 
 func (x *SetPeerAddressRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[29]
+	mi := &file_unison_local_v1_local_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3701,7 +3802,7 @@ func (x *SetPeerAddressRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerAddressRequest.ProtoReflect.Descriptor instead.
 func (*SetPeerAddressRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{29}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SetPeerAddressRequest) GetDeviceId() string {
@@ -3728,7 +3829,7 @@ type SetPeerAddressResponse struct {
 
 func (x *SetPeerAddressResponse) Reset() {
 	*x = SetPeerAddressResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[30]
+	mi := &file_unison_local_v1_local_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3740,7 +3841,7 @@ func (x *SetPeerAddressResponse) String() string {
 func (*SetPeerAddressResponse) ProtoMessage() {}
 
 func (x *SetPeerAddressResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[30]
+	mi := &file_unison_local_v1_local_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3753,7 +3854,7 @@ func (x *SetPeerAddressResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPeerAddressResponse.ProtoReflect.Descriptor instead.
 func (*SetPeerAddressResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{30}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *SetPeerAddressResponse) GetDevice() *Device {
@@ -3773,7 +3874,7 @@ type SetFriendsDiscoveryRequest struct {
 
 func (x *SetFriendsDiscoveryRequest) Reset() {
 	*x = SetFriendsDiscoveryRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[31]
+	mi := &file_unison_local_v1_local_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3785,7 +3886,7 @@ func (x *SetFriendsDiscoveryRequest) String() string {
 func (*SetFriendsDiscoveryRequest) ProtoMessage() {}
 
 func (x *SetFriendsDiscoveryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[31]
+	mi := &file_unison_local_v1_local_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3798,7 +3899,7 @@ func (x *SetFriendsDiscoveryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFriendsDiscoveryRequest.ProtoReflect.Descriptor instead.
 func (*SetFriendsDiscoveryRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{31}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *SetFriendsDiscoveryRequest) GetOn() bool {
@@ -3818,7 +3919,7 @@ type SetFriendsDiscoveryResponse struct {
 
 func (x *SetFriendsDiscoveryResponse) Reset() {
 	*x = SetFriendsDiscoveryResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[32]
+	mi := &file_unison_local_v1_local_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3830,7 +3931,7 @@ func (x *SetFriendsDiscoveryResponse) String() string {
 func (*SetFriendsDiscoveryResponse) ProtoMessage() {}
 
 func (x *SetFriendsDiscoveryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[32]
+	mi := &file_unison_local_v1_local_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3843,7 +3944,7 @@ func (x *SetFriendsDiscoveryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetFriendsDiscoveryResponse.ProtoReflect.Descriptor instead.
 func (*SetFriendsDiscoveryResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{32}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *SetFriendsDiscoveryResponse) GetFriendsDiscovery() *FriendsDiscovery {
@@ -3862,7 +3963,7 @@ type OpenPairingWindowRequest struct {
 
 func (x *OpenPairingWindowRequest) Reset() {
 	*x = OpenPairingWindowRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[33]
+	mi := &file_unison_local_v1_local_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3874,7 +3975,7 @@ func (x *OpenPairingWindowRequest) String() string {
 func (*OpenPairingWindowRequest) ProtoMessage() {}
 
 func (x *OpenPairingWindowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[33]
+	mi := &file_unison_local_v1_local_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3887,7 +3988,7 @@ func (x *OpenPairingWindowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenPairingWindowRequest.ProtoReflect.Descriptor instead.
 func (*OpenPairingWindowRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{33}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *OpenPairingWindowRequest) GetRole() Role {
@@ -3906,7 +4007,7 @@ type OpenPairingWindowResponse struct {
 
 func (x *OpenPairingWindowResponse) Reset() {
 	*x = OpenPairingWindowResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[34]
+	mi := &file_unison_local_v1_local_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3918,7 +4019,7 @@ func (x *OpenPairingWindowResponse) String() string {
 func (*OpenPairingWindowResponse) ProtoMessage() {}
 
 func (x *OpenPairingWindowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[34]
+	mi := &file_unison_local_v1_local_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3931,7 +4032,7 @@ func (x *OpenPairingWindowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenPairingWindowResponse.ProtoReflect.Descriptor instead.
 func (*OpenPairingWindowResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{34}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *OpenPairingWindowResponse) GetWindow() *PairingWindow {
@@ -3949,7 +4050,7 @@ type ExtendPairingWindowRequest struct {
 
 func (x *ExtendPairingWindowRequest) Reset() {
 	*x = ExtendPairingWindowRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[35]
+	mi := &file_unison_local_v1_local_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3961,7 +4062,7 @@ func (x *ExtendPairingWindowRequest) String() string {
 func (*ExtendPairingWindowRequest) ProtoMessage() {}
 
 func (x *ExtendPairingWindowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[35]
+	mi := &file_unison_local_v1_local_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3974,7 +4075,7 @@ func (x *ExtendPairingWindowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendPairingWindowRequest.ProtoReflect.Descriptor instead.
 func (*ExtendPairingWindowRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{35}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{37}
 }
 
 type ExtendPairingWindowResponse struct {
@@ -3986,7 +4087,7 @@ type ExtendPairingWindowResponse struct {
 
 func (x *ExtendPairingWindowResponse) Reset() {
 	*x = ExtendPairingWindowResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[36]
+	mi := &file_unison_local_v1_local_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3998,7 +4099,7 @@ func (x *ExtendPairingWindowResponse) String() string {
 func (*ExtendPairingWindowResponse) ProtoMessage() {}
 
 func (x *ExtendPairingWindowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[36]
+	mi := &file_unison_local_v1_local_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4011,7 +4112,7 @@ func (x *ExtendPairingWindowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExtendPairingWindowResponse.ProtoReflect.Descriptor instead.
 func (*ExtendPairingWindowResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{36}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *ExtendPairingWindowResponse) GetWindow() *PairingWindow {
@@ -4029,7 +4130,7 @@ type ClosePairingWindowRequest struct {
 
 func (x *ClosePairingWindowRequest) Reset() {
 	*x = ClosePairingWindowRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[37]
+	mi := &file_unison_local_v1_local_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4041,7 +4142,7 @@ func (x *ClosePairingWindowRequest) String() string {
 func (*ClosePairingWindowRequest) ProtoMessage() {}
 
 func (x *ClosePairingWindowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[37]
+	mi := &file_unison_local_v1_local_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4054,7 +4155,7 @@ func (x *ClosePairingWindowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePairingWindowRequest.ProtoReflect.Descriptor instead.
 func (*ClosePairingWindowRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{37}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{39}
 }
 
 type ClosePairingWindowResponse struct {
@@ -4065,7 +4166,7 @@ type ClosePairingWindowResponse struct {
 
 func (x *ClosePairingWindowResponse) Reset() {
 	*x = ClosePairingWindowResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[38]
+	mi := &file_unison_local_v1_local_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4077,7 +4178,7 @@ func (x *ClosePairingWindowResponse) String() string {
 func (*ClosePairingWindowResponse) ProtoMessage() {}
 
 func (x *ClosePairingWindowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[38]
+	mi := &file_unison_local_v1_local_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4090,7 +4191,7 @@ func (x *ClosePairingWindowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClosePairingWindowResponse.ProtoReflect.Descriptor instead.
 func (*ClosePairingWindowResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{38}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{40}
 }
 
 type ListPairingCandidatesRequest struct {
@@ -4101,7 +4202,7 @@ type ListPairingCandidatesRequest struct {
 
 func (x *ListPairingCandidatesRequest) Reset() {
 	*x = ListPairingCandidatesRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[39]
+	mi := &file_unison_local_v1_local_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4113,7 +4214,7 @@ func (x *ListPairingCandidatesRequest) String() string {
 func (*ListPairingCandidatesRequest) ProtoMessage() {}
 
 func (x *ListPairingCandidatesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[39]
+	mi := &file_unison_local_v1_local_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4126,7 +4227,7 @@ func (x *ListPairingCandidatesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPairingCandidatesRequest.ProtoReflect.Descriptor instead.
 func (*ListPairingCandidatesRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{39}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{41}
 }
 
 type ListPairingCandidatesResponse struct {
@@ -4138,7 +4239,7 @@ type ListPairingCandidatesResponse struct {
 
 func (x *ListPairingCandidatesResponse) Reset() {
 	*x = ListPairingCandidatesResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[40]
+	mi := &file_unison_local_v1_local_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4150,7 +4251,7 @@ func (x *ListPairingCandidatesResponse) String() string {
 func (*ListPairingCandidatesResponse) ProtoMessage() {}
 
 func (x *ListPairingCandidatesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[40]
+	mi := &file_unison_local_v1_local_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4163,7 +4264,7 @@ func (x *ListPairingCandidatesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPairingCandidatesResponse.ProtoReflect.Descriptor instead.
 func (*ListPairingCandidatesResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{40}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *ListPairingCandidatesResponse) GetCandidates() []*PairingCandidate {
@@ -4183,7 +4284,7 @@ type StartSasRequest struct {
 
 func (x *StartSasRequest) Reset() {
 	*x = StartSasRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[41]
+	mi := &file_unison_local_v1_local_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4195,7 +4296,7 @@ func (x *StartSasRequest) String() string {
 func (*StartSasRequest) ProtoMessage() {}
 
 func (x *StartSasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[41]
+	mi := &file_unison_local_v1_local_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4208,7 +4309,7 @@ func (x *StartSasRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSasRequest.ProtoReflect.Descriptor instead.
 func (*StartSasRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{41}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{43}
 }
 
 func (x *StartSasRequest) GetAddr() string {
@@ -4226,7 +4327,7 @@ type StartSasResponse struct {
 
 func (x *StartSasResponse) Reset() {
 	*x = StartSasResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[42]
+	mi := &file_unison_local_v1_local_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4238,7 +4339,7 @@ func (x *StartSasResponse) String() string {
 func (*StartSasResponse) ProtoMessage() {}
 
 func (x *StartSasResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[42]
+	mi := &file_unison_local_v1_local_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4251,7 +4352,7 @@ func (x *StartSasResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartSasResponse.ProtoReflect.Descriptor instead.
 func (*StartSasResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{42}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{44}
 }
 
 type ConfirmSasRequest struct {
@@ -4264,7 +4365,7 @@ type ConfirmSasRequest struct {
 
 func (x *ConfirmSasRequest) Reset() {
 	*x = ConfirmSasRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[43]
+	mi := &file_unison_local_v1_local_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4276,7 +4377,7 @@ func (x *ConfirmSasRequest) String() string {
 func (*ConfirmSasRequest) ProtoMessage() {}
 
 func (x *ConfirmSasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[43]
+	mi := &file_unison_local_v1_local_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4289,7 +4390,7 @@ func (x *ConfirmSasRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmSasRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmSasRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{43}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *ConfirmSasRequest) GetDeviceId() string {
@@ -4307,7 +4408,7 @@ type ConfirmSasResponse struct {
 
 func (x *ConfirmSasResponse) Reset() {
 	*x = ConfirmSasResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[44]
+	mi := &file_unison_local_v1_local_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4319,7 +4420,7 @@ func (x *ConfirmSasResponse) String() string {
 func (*ConfirmSasResponse) ProtoMessage() {}
 
 func (x *ConfirmSasResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[44]
+	mi := &file_unison_local_v1_local_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4332,7 +4433,7 @@ func (x *ConfirmSasResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmSasResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmSasResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{44}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{46}
 }
 
 type RejectSasRequest struct {
@@ -4345,7 +4446,7 @@ type RejectSasRequest struct {
 
 func (x *RejectSasRequest) Reset() {
 	*x = RejectSasRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[45]
+	mi := &file_unison_local_v1_local_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4357,7 +4458,7 @@ func (x *RejectSasRequest) String() string {
 func (*RejectSasRequest) ProtoMessage() {}
 
 func (x *RejectSasRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[45]
+	mi := &file_unison_local_v1_local_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4370,7 +4471,7 @@ func (x *RejectSasRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectSasRequest.ProtoReflect.Descriptor instead.
 func (*RejectSasRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{45}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *RejectSasRequest) GetDeviceId() string {
@@ -4388,7 +4489,7 @@ type RejectSasResponse struct {
 
 func (x *RejectSasResponse) Reset() {
 	*x = RejectSasResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[46]
+	mi := &file_unison_local_v1_local_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4400,7 +4501,7 @@ func (x *RejectSasResponse) String() string {
 func (*RejectSasResponse) ProtoMessage() {}
 
 func (x *RejectSasResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[46]
+	mi := &file_unison_local_v1_local_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4413,7 +4514,7 @@ func (x *RejectSasResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectSasResponse.ProtoReflect.Descriptor instead.
 func (*RejectSasResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{46}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{48}
 }
 
 type GetPairingQrRequest struct {
@@ -4427,7 +4528,7 @@ type GetPairingQrRequest struct {
 
 func (x *GetPairingQrRequest) Reset() {
 	*x = GetPairingQrRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[47]
+	mi := &file_unison_local_v1_local_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4439,7 +4540,7 @@ func (x *GetPairingQrRequest) String() string {
 func (*GetPairingQrRequest) ProtoMessage() {}
 
 func (x *GetPairingQrRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[47]
+	mi := &file_unison_local_v1_local_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4452,7 +4553,7 @@ func (x *GetPairingQrRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPairingQrRequest.ProtoReflect.Descriptor instead.
 func (*GetPairingQrRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{47}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetPairingQrRequest) GetAddrs() []string {
@@ -4472,7 +4573,7 @@ type GetPairingQrResponse struct {
 
 func (x *GetPairingQrResponse) Reset() {
 	*x = GetPairingQrResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[48]
+	mi := &file_unison_local_v1_local_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4484,7 +4585,7 @@ func (x *GetPairingQrResponse) String() string {
 func (*GetPairingQrResponse) ProtoMessage() {}
 
 func (x *GetPairingQrResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[48]
+	mi := &file_unison_local_v1_local_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4497,7 +4598,7 @@ func (x *GetPairingQrResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPairingQrResponse.ProtoReflect.Descriptor instead.
 func (*GetPairingQrResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{48}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetPairingQrResponse) GetQr() *PairingQr {
@@ -4517,7 +4618,7 @@ type ScanPairingQrRequest struct {
 
 func (x *ScanPairingQrRequest) Reset() {
 	*x = ScanPairingQrRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[49]
+	mi := &file_unison_local_v1_local_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4529,7 +4630,7 @@ func (x *ScanPairingQrRequest) String() string {
 func (*ScanPairingQrRequest) ProtoMessage() {}
 
 func (x *ScanPairingQrRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[49]
+	mi := &file_unison_local_v1_local_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4542,7 +4643,7 @@ func (x *ScanPairingQrRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanPairingQrRequest.ProtoReflect.Descriptor instead.
 func (*ScanPairingQrRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{49}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *ScanPairingQrRequest) GetUri() string {
@@ -4560,7 +4661,7 @@ type ScanPairingQrResponse struct {
 
 func (x *ScanPairingQrResponse) Reset() {
 	*x = ScanPairingQrResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[50]
+	mi := &file_unison_local_v1_local_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4572,7 +4673,7 @@ func (x *ScanPairingQrResponse) String() string {
 func (*ScanPairingQrResponse) ProtoMessage() {}
 
 func (x *ScanPairingQrResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[50]
+	mi := &file_unison_local_v1_local_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4585,7 +4686,7 @@ func (x *ScanPairingQrResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ScanPairingQrResponse.ProtoReflect.Descriptor instead.
 func (*ScanPairingQrResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{50}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{52}
 }
 
 type GetClipRequest struct {
@@ -4596,7 +4697,7 @@ type GetClipRequest struct {
 
 func (x *GetClipRequest) Reset() {
 	*x = GetClipRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[51]
+	mi := &file_unison_local_v1_local_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4608,7 +4709,7 @@ func (x *GetClipRequest) String() string {
 func (*GetClipRequest) ProtoMessage() {}
 
 func (x *GetClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[51]
+	mi := &file_unison_local_v1_local_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4621,7 +4722,7 @@ func (x *GetClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipRequest.ProtoReflect.Descriptor instead.
 func (*GetClipRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{51}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{53}
 }
 
 type GetClipResponse struct {
@@ -4634,7 +4735,7 @@ type GetClipResponse struct {
 
 func (x *GetClipResponse) Reset() {
 	*x = GetClipResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[52]
+	mi := &file_unison_local_v1_local_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4646,7 +4747,7 @@ func (x *GetClipResponse) String() string {
 func (*GetClipResponse) ProtoMessage() {}
 
 func (x *GetClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[52]
+	mi := &file_unison_local_v1_local_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4659,7 +4760,7 @@ func (x *GetClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetClipResponse.ProtoReflect.Descriptor instead.
 func (*GetClipResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{52}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{54}
 }
 
 func (x *GetClipResponse) GetItem() *ClipItem {
@@ -4678,7 +4779,7 @@ type SetClipRequest struct {
 
 func (x *SetClipRequest) Reset() {
 	*x = SetClipRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[53]
+	mi := &file_unison_local_v1_local_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4690,7 +4791,7 @@ func (x *SetClipRequest) String() string {
 func (*SetClipRequest) ProtoMessage() {}
 
 func (x *SetClipRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[53]
+	mi := &file_unison_local_v1_local_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4703,7 +4804,7 @@ func (x *SetClipRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetClipRequest.ProtoReflect.Descriptor instead.
 func (*SetClipRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{53}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *SetClipRequest) GetText() string {
@@ -4723,7 +4824,7 @@ type SetClipResponse struct {
 
 func (x *SetClipResponse) Reset() {
 	*x = SetClipResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[54]
+	mi := &file_unison_local_v1_local_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4735,7 +4836,7 @@ func (x *SetClipResponse) String() string {
 func (*SetClipResponse) ProtoMessage() {}
 
 func (x *SetClipResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[54]
+	mi := &file_unison_local_v1_local_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4748,7 +4849,7 @@ func (x *SetClipResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetClipResponse.ProtoReflect.Descriptor instead.
 func (*SetClipResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{54}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *SetClipResponse) GetItem() *ClipItem {
@@ -4770,7 +4871,7 @@ type HistoryItem struct {
 
 func (x *HistoryItem) Reset() {
 	*x = HistoryItem{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[55]
+	mi := &file_unison_local_v1_local_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4782,7 +4883,7 @@ func (x *HistoryItem) String() string {
 func (*HistoryItem) ProtoMessage() {}
 
 func (x *HistoryItem) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[55]
+	mi := &file_unison_local_v1_local_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4795,7 +4896,7 @@ func (x *HistoryItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryItem.ProtoReflect.Descriptor instead.
 func (*HistoryItem) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{55}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{57}
 }
 
 func (x *HistoryItem) GetItem() *ClipItem {
@@ -4829,7 +4930,7 @@ type ListHistoryRequest struct {
 
 func (x *ListHistoryRequest) Reset() {
 	*x = ListHistoryRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[56]
+	mi := &file_unison_local_v1_local_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4841,7 +4942,7 @@ func (x *ListHistoryRequest) String() string {
 func (*ListHistoryRequest) ProtoMessage() {}
 
 func (x *ListHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[56]
+	mi := &file_unison_local_v1_local_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4854,7 +4955,7 @@ func (x *ListHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ListHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{56}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *ListHistoryRequest) GetKind() Kind {
@@ -4894,7 +4995,7 @@ type ListHistoryResponse struct {
 
 func (x *ListHistoryResponse) Reset() {
 	*x = ListHistoryResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[57]
+	mi := &file_unison_local_v1_local_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4906,7 +5007,7 @@ func (x *ListHistoryResponse) String() string {
 func (*ListHistoryResponse) ProtoMessage() {}
 
 func (x *ListHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[57]
+	mi := &file_unison_local_v1_local_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4919,7 +5020,7 @@ func (x *ListHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ListHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{57}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{59}
 }
 
 func (x *ListHistoryResponse) GetItems() []*HistoryItem {
@@ -4939,7 +5040,7 @@ type GetHistoryItemRequest struct {
 
 func (x *GetHistoryItemRequest) Reset() {
 	*x = GetHistoryItemRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[58]
+	mi := &file_unison_local_v1_local_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4951,7 +5052,7 @@ func (x *GetHistoryItemRequest) String() string {
 func (*GetHistoryItemRequest) ProtoMessage() {}
 
 func (x *GetHistoryItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[58]
+	mi := &file_unison_local_v1_local_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4964,7 +5065,7 @@ func (x *GetHistoryItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryItemRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryItemRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{58}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetHistoryItemRequest) GetId() string {
@@ -4983,7 +5084,7 @@ type GetHistoryItemResponse struct {
 
 func (x *GetHistoryItemResponse) Reset() {
 	*x = GetHistoryItemResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[59]
+	mi := &file_unison_local_v1_local_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4995,7 +5096,7 @@ func (x *GetHistoryItemResponse) String() string {
 func (*GetHistoryItemResponse) ProtoMessage() {}
 
 func (x *GetHistoryItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[59]
+	mi := &file_unison_local_v1_local_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5008,7 +5109,7 @@ func (x *GetHistoryItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryItemResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryItemResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{59}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *GetHistoryItemResponse) GetItem() *HistoryItem {
@@ -5031,7 +5132,7 @@ type GetHistoryThumbnailRequest struct {
 
 func (x *GetHistoryThumbnailRequest) Reset() {
 	*x = GetHistoryThumbnailRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[60]
+	mi := &file_unison_local_v1_local_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5043,7 +5144,7 @@ func (x *GetHistoryThumbnailRequest) String() string {
 func (*GetHistoryThumbnailRequest) ProtoMessage() {}
 
 func (x *GetHistoryThumbnailRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[60]
+	mi := &file_unison_local_v1_local_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5056,7 +5157,7 @@ func (x *GetHistoryThumbnailRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryThumbnailRequest.ProtoReflect.Descriptor instead.
 func (*GetHistoryThumbnailRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{60}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{62}
 }
 
 func (x *GetHistoryThumbnailRequest) GetId() string {
@@ -5085,7 +5186,7 @@ type GetHistoryThumbnailResponse struct {
 
 func (x *GetHistoryThumbnailResponse) Reset() {
 	*x = GetHistoryThumbnailResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[61]
+	mi := &file_unison_local_v1_local_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5097,7 +5198,7 @@ func (x *GetHistoryThumbnailResponse) String() string {
 func (*GetHistoryThumbnailResponse) ProtoMessage() {}
 
 func (x *GetHistoryThumbnailResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[61]
+	mi := &file_unison_local_v1_local_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5110,7 +5211,7 @@ func (x *GetHistoryThumbnailResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHistoryThumbnailResponse.ProtoReflect.Descriptor instead.
 func (*GetHistoryThumbnailResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{61}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *GetHistoryThumbnailResponse) GetWidth() uint32 {
@@ -5144,7 +5245,7 @@ type DeleteHistoryItemRequest struct {
 
 func (x *DeleteHistoryItemRequest) Reset() {
 	*x = DeleteHistoryItemRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[62]
+	mi := &file_unison_local_v1_local_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5156,7 +5257,7 @@ func (x *DeleteHistoryItemRequest) String() string {
 func (*DeleteHistoryItemRequest) ProtoMessage() {}
 
 func (x *DeleteHistoryItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[62]
+	mi := &file_unison_local_v1_local_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5169,7 +5270,7 @@ func (x *DeleteHistoryItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHistoryItemRequest.ProtoReflect.Descriptor instead.
 func (*DeleteHistoryItemRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{62}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{64}
 }
 
 func (x *DeleteHistoryItemRequest) GetId() string {
@@ -5187,7 +5288,7 @@ type DeleteHistoryItemResponse struct {
 
 func (x *DeleteHistoryItemResponse) Reset() {
 	*x = DeleteHistoryItemResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[63]
+	mi := &file_unison_local_v1_local_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5199,7 +5300,7 @@ func (x *DeleteHistoryItemResponse) String() string {
 func (*DeleteHistoryItemResponse) ProtoMessage() {}
 
 func (x *DeleteHistoryItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[63]
+	mi := &file_unison_local_v1_local_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5212,7 +5313,7 @@ func (x *DeleteHistoryItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHistoryItemResponse.ProtoReflect.Descriptor instead.
 func (*DeleteHistoryItemResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{63}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{65}
 }
 
 type ClearHistoryRequest struct {
@@ -5223,7 +5324,7 @@ type ClearHistoryRequest struct {
 
 func (x *ClearHistoryRequest) Reset() {
 	*x = ClearHistoryRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[64]
+	mi := &file_unison_local_v1_local_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5235,7 +5336,7 @@ func (x *ClearHistoryRequest) String() string {
 func (*ClearHistoryRequest) ProtoMessage() {}
 
 func (x *ClearHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[64]
+	mi := &file_unison_local_v1_local_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5248,7 +5349,7 @@ func (x *ClearHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearHistoryRequest.ProtoReflect.Descriptor instead.
 func (*ClearHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{64}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{66}
 }
 
 type ClearHistoryResponse struct {
@@ -5261,7 +5362,7 @@ type ClearHistoryResponse struct {
 
 func (x *ClearHistoryResponse) Reset() {
 	*x = ClearHistoryResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[65]
+	mi := &file_unison_local_v1_local_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5273,7 +5374,7 @@ func (x *ClearHistoryResponse) String() string {
 func (*ClearHistoryResponse) ProtoMessage() {}
 
 func (x *ClearHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[65]
+	mi := &file_unison_local_v1_local_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5286,7 +5387,7 @@ func (x *ClearHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ClearHistoryResponse.ProtoReflect.Descriptor instead.
 func (*ClearHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{65}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{67}
 }
 
 func (x *ClearHistoryResponse) GetRemoved() uint64 {
@@ -5308,7 +5409,7 @@ type FetchHistoryItemRequest struct {
 
 func (x *FetchHistoryItemRequest) Reset() {
 	*x = FetchHistoryItemRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[66]
+	mi := &file_unison_local_v1_local_proto_msgTypes[68]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5320,7 +5421,7 @@ func (x *FetchHistoryItemRequest) String() string {
 func (*FetchHistoryItemRequest) ProtoMessage() {}
 
 func (x *FetchHistoryItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[66]
+	mi := &file_unison_local_v1_local_proto_msgTypes[68]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5333,7 +5434,7 @@ func (x *FetchHistoryItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchHistoryItemRequest.ProtoReflect.Descriptor instead.
 func (*FetchHistoryItemRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{66}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{68}
 }
 
 func (x *FetchHistoryItemRequest) GetId() string {
@@ -5361,7 +5462,7 @@ type FetchHistoryItemResponse struct {
 
 func (x *FetchHistoryItemResponse) Reset() {
 	*x = FetchHistoryItemResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[67]
+	mi := &file_unison_local_v1_local_proto_msgTypes[69]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5373,7 +5474,7 @@ func (x *FetchHistoryItemResponse) String() string {
 func (*FetchHistoryItemResponse) ProtoMessage() {}
 
 func (x *FetchHistoryItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[67]
+	mi := &file_unison_local_v1_local_proto_msgTypes[69]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5386,7 +5487,7 @@ func (x *FetchHistoryItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FetchHistoryItemResponse.ProtoReflect.Descriptor instead.
 func (*FetchHistoryItemResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{67}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{69}
 }
 
 func (x *FetchHistoryItemResponse) GetItem() *HistoryItem {
@@ -5413,7 +5514,7 @@ type CopyHistoryItemRequest struct {
 
 func (x *CopyHistoryItemRequest) Reset() {
 	*x = CopyHistoryItemRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[68]
+	mi := &file_unison_local_v1_local_proto_msgTypes[70]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5425,7 +5526,7 @@ func (x *CopyHistoryItemRequest) String() string {
 func (*CopyHistoryItemRequest) ProtoMessage() {}
 
 func (x *CopyHistoryItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[68]
+	mi := &file_unison_local_v1_local_proto_msgTypes[70]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5438,7 +5539,7 @@ func (x *CopyHistoryItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyHistoryItemRequest.ProtoReflect.Descriptor instead.
 func (*CopyHistoryItemRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{68}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{70}
 }
 
 func (x *CopyHistoryItemRequest) GetId() string {
@@ -5456,7 +5557,7 @@ type CopyHistoryItemResponse struct {
 
 func (x *CopyHistoryItemResponse) Reset() {
 	*x = CopyHistoryItemResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[69]
+	mi := &file_unison_local_v1_local_proto_msgTypes[71]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5468,7 +5569,7 @@ func (x *CopyHistoryItemResponse) String() string {
 func (*CopyHistoryItemResponse) ProtoMessage() {}
 
 func (x *CopyHistoryItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[69]
+	mi := &file_unison_local_v1_local_proto_msgTypes[71]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5481,7 +5582,7 @@ func (x *CopyHistoryItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CopyHistoryItemResponse.ProtoReflect.Descriptor instead.
 func (*CopyHistoryItemResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{69}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{71}
 }
 
 type ApplyHistoryItemRequest struct {
@@ -5494,7 +5595,7 @@ type ApplyHistoryItemRequest struct {
 
 func (x *ApplyHistoryItemRequest) Reset() {
 	*x = ApplyHistoryItemRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[70]
+	mi := &file_unison_local_v1_local_proto_msgTypes[72]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5506,7 +5607,7 @@ func (x *ApplyHistoryItemRequest) String() string {
 func (*ApplyHistoryItemRequest) ProtoMessage() {}
 
 func (x *ApplyHistoryItemRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[70]
+	mi := &file_unison_local_v1_local_proto_msgTypes[72]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5519,7 +5620,7 @@ func (x *ApplyHistoryItemRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyHistoryItemRequest.ProtoReflect.Descriptor instead.
 func (*ApplyHistoryItemRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{70}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{72}
 }
 
 func (x *ApplyHistoryItemRequest) GetId() string {
@@ -5537,7 +5638,7 @@ type ApplyHistoryItemResponse struct {
 
 func (x *ApplyHistoryItemResponse) Reset() {
 	*x = ApplyHistoryItemResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[71]
+	mi := &file_unison_local_v1_local_proto_msgTypes[73]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5549,7 +5650,7 @@ func (x *ApplyHistoryItemResponse) String() string {
 func (*ApplyHistoryItemResponse) ProtoMessage() {}
 
 func (x *ApplyHistoryItemResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[71]
+	mi := &file_unison_local_v1_local_proto_msgTypes[73]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5562,7 +5663,7 @@ func (x *ApplyHistoryItemResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ApplyHistoryItemResponse.ProtoReflect.Descriptor instead.
 func (*ApplyHistoryItemResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{71}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{73}
 }
 
 // One file of a transfer.
@@ -5584,7 +5685,7 @@ type TransferFile struct {
 
 func (x *TransferFile) Reset() {
 	*x = TransferFile{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[72]
+	mi := &file_unison_local_v1_local_proto_msgTypes[74]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5596,7 +5697,7 @@ func (x *TransferFile) String() string {
 func (*TransferFile) ProtoMessage() {}
 
 func (x *TransferFile) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[72]
+	mi := &file_unison_local_v1_local_proto_msgTypes[74]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5609,7 +5710,7 @@ func (x *TransferFile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TransferFile.ProtoReflect.Descriptor instead.
 func (*TransferFile) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{72}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{74}
 }
 
 func (x *TransferFile) GetName() string {
@@ -5680,7 +5781,7 @@ type Transfer struct {
 
 func (x *Transfer) Reset() {
 	*x = Transfer{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[73]
+	mi := &file_unison_local_v1_local_proto_msgTypes[75]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5692,7 +5793,7 @@ func (x *Transfer) String() string {
 func (*Transfer) ProtoMessage() {}
 
 func (x *Transfer) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[73]
+	mi := &file_unison_local_v1_local_proto_msgTypes[75]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5705,7 +5806,7 @@ func (x *Transfer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Transfer.ProtoReflect.Descriptor instead.
 func (*Transfer) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{73}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{75}
 }
 
 func (x *Transfer) GetId() string {
@@ -5799,7 +5900,7 @@ type SendFilesRequest struct {
 
 func (x *SendFilesRequest) Reset() {
 	*x = SendFilesRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[74]
+	mi := &file_unison_local_v1_local_proto_msgTypes[76]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5811,7 +5912,7 @@ func (x *SendFilesRequest) String() string {
 func (*SendFilesRequest) ProtoMessage() {}
 
 func (x *SendFilesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[74]
+	mi := &file_unison_local_v1_local_proto_msgTypes[76]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5824,7 +5925,7 @@ func (x *SendFilesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendFilesRequest.ProtoReflect.Descriptor instead.
 func (*SendFilesRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{74}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{76}
 }
 
 func (x *SendFilesRequest) GetPaths() []string {
@@ -5857,7 +5958,7 @@ type SendFilesResponse struct {
 
 func (x *SendFilesResponse) Reset() {
 	*x = SendFilesResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[75]
+	mi := &file_unison_local_v1_local_proto_msgTypes[77]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5869,7 +5970,7 @@ func (x *SendFilesResponse) String() string {
 func (*SendFilesResponse) ProtoMessage() {}
 
 func (x *SendFilesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[75]
+	mi := &file_unison_local_v1_local_proto_msgTypes[77]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5882,7 +5983,7 @@ func (x *SendFilesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SendFilesResponse.ProtoReflect.Descriptor instead.
 func (*SendFilesResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{75}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{77}
 }
 
 func (x *SendFilesResponse) GetTransfers() []*Transfer {
@@ -5900,7 +6001,7 @@ type ListTransfersRequest struct {
 
 func (x *ListTransfersRequest) Reset() {
 	*x = ListTransfersRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[76]
+	mi := &file_unison_local_v1_local_proto_msgTypes[78]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5912,7 +6013,7 @@ func (x *ListTransfersRequest) String() string {
 func (*ListTransfersRequest) ProtoMessage() {}
 
 func (x *ListTransfersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[76]
+	mi := &file_unison_local_v1_local_proto_msgTypes[78]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5925,7 +6026,7 @@ func (x *ListTransfersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransfersRequest.ProtoReflect.Descriptor instead.
 func (*ListTransfersRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{76}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{78}
 }
 
 type ListTransfersResponse struct {
@@ -5937,7 +6038,7 @@ type ListTransfersResponse struct {
 
 func (x *ListTransfersResponse) Reset() {
 	*x = ListTransfersResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[77]
+	mi := &file_unison_local_v1_local_proto_msgTypes[79]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5949,7 +6050,7 @@ func (x *ListTransfersResponse) String() string {
 func (*ListTransfersResponse) ProtoMessage() {}
 
 func (x *ListTransfersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[77]
+	mi := &file_unison_local_v1_local_proto_msgTypes[79]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -5962,7 +6063,7 @@ func (x *ListTransfersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListTransfersResponse.ProtoReflect.Descriptor instead.
 func (*ListTransfersResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{77}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{79}
 }
 
 func (x *ListTransfersResponse) GetTransfers() []*Transfer {
@@ -5982,7 +6083,7 @@ type CancelTransferRequest struct {
 
 func (x *CancelTransferRequest) Reset() {
 	*x = CancelTransferRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[78]
+	mi := &file_unison_local_v1_local_proto_msgTypes[80]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -5994,7 +6095,7 @@ func (x *CancelTransferRequest) String() string {
 func (*CancelTransferRequest) ProtoMessage() {}
 
 func (x *CancelTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[78]
+	mi := &file_unison_local_v1_local_proto_msgTypes[80]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6007,7 +6108,7 @@ func (x *CancelTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTransferRequest.ProtoReflect.Descriptor instead.
 func (*CancelTransferRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{78}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{80}
 }
 
 func (x *CancelTransferRequest) GetId() string {
@@ -6025,7 +6126,7 @@ type CancelTransferResponse struct {
 
 func (x *CancelTransferResponse) Reset() {
 	*x = CancelTransferResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[79]
+	mi := &file_unison_local_v1_local_proto_msgTypes[81]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6037,7 +6138,7 @@ func (x *CancelTransferResponse) String() string {
 func (*CancelTransferResponse) ProtoMessage() {}
 
 func (x *CancelTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[79]
+	mi := &file_unison_local_v1_local_proto_msgTypes[81]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6050,7 +6151,7 @@ func (x *CancelTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelTransferResponse.ProtoReflect.Descriptor instead.
 func (*CancelTransferResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{79}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{81}
 }
 
 type AcceptTransferRequest struct {
@@ -6063,7 +6164,7 @@ type AcceptTransferRequest struct {
 
 func (x *AcceptTransferRequest) Reset() {
 	*x = AcceptTransferRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[80]
+	mi := &file_unison_local_v1_local_proto_msgTypes[82]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6075,7 +6176,7 @@ func (x *AcceptTransferRequest) String() string {
 func (*AcceptTransferRequest) ProtoMessage() {}
 
 func (x *AcceptTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[80]
+	mi := &file_unison_local_v1_local_proto_msgTypes[82]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6088,7 +6189,7 @@ func (x *AcceptTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTransferRequest.ProtoReflect.Descriptor instead.
 func (*AcceptTransferRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{80}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{82}
 }
 
 func (x *AcceptTransferRequest) GetId() string {
@@ -6106,7 +6207,7 @@ type AcceptTransferResponse struct {
 
 func (x *AcceptTransferResponse) Reset() {
 	*x = AcceptTransferResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[81]
+	mi := &file_unison_local_v1_local_proto_msgTypes[83]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6118,7 +6219,7 @@ func (x *AcceptTransferResponse) String() string {
 func (*AcceptTransferResponse) ProtoMessage() {}
 
 func (x *AcceptTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[81]
+	mi := &file_unison_local_v1_local_proto_msgTypes[83]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6131,7 +6232,7 @@ func (x *AcceptTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AcceptTransferResponse.ProtoReflect.Descriptor instead.
 func (*AcceptTransferResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{81}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{83}
 }
 
 type RejectTransferRequest struct {
@@ -6144,7 +6245,7 @@ type RejectTransferRequest struct {
 
 func (x *RejectTransferRequest) Reset() {
 	*x = RejectTransferRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[82]
+	mi := &file_unison_local_v1_local_proto_msgTypes[84]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6156,7 +6257,7 @@ func (x *RejectTransferRequest) String() string {
 func (*RejectTransferRequest) ProtoMessage() {}
 
 func (x *RejectTransferRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[82]
+	mi := &file_unison_local_v1_local_proto_msgTypes[84]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6169,7 +6270,7 @@ func (x *RejectTransferRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectTransferRequest.ProtoReflect.Descriptor instead.
 func (*RejectTransferRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{82}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{84}
 }
 
 func (x *RejectTransferRequest) GetId() string {
@@ -6187,7 +6288,7 @@ type RejectTransferResponse struct {
 
 func (x *RejectTransferResponse) Reset() {
 	*x = RejectTransferResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[83]
+	mi := &file_unison_local_v1_local_proto_msgTypes[85]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6199,7 +6300,7 @@ func (x *RejectTransferResponse) String() string {
 func (*RejectTransferResponse) ProtoMessage() {}
 
 func (x *RejectTransferResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[83]
+	mi := &file_unison_local_v1_local_proto_msgTypes[85]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6212,7 +6313,7 @@ func (x *RejectTransferResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectTransferResponse.ProtoReflect.Descriptor instead.
 func (*RejectTransferResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{83}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{85}
 }
 
 // An incoming file transfer request of a Friends device. Nothing is written to
@@ -6237,7 +6338,7 @@ type ShareRequest struct {
 
 func (x *ShareRequest) Reset() {
 	*x = ShareRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[84]
+	mi := &file_unison_local_v1_local_proto_msgTypes[86]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6249,7 +6350,7 @@ func (x *ShareRequest) String() string {
 func (*ShareRequest) ProtoMessage() {}
 
 func (x *ShareRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[84]
+	mi := &file_unison_local_v1_local_proto_msgTypes[86]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6262,7 +6363,7 @@ func (x *ShareRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ShareRequest.ProtoReflect.Descriptor instead.
 func (*ShareRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{84}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{86}
 }
 
 func (x *ShareRequest) GetId() string {
@@ -6322,7 +6423,7 @@ type ListRequestsRequest struct {
 
 func (x *ListRequestsRequest) Reset() {
 	*x = ListRequestsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[85]
+	mi := &file_unison_local_v1_local_proto_msgTypes[87]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6334,7 +6435,7 @@ func (x *ListRequestsRequest) String() string {
 func (*ListRequestsRequest) ProtoMessage() {}
 
 func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[85]
+	mi := &file_unison_local_v1_local_proto_msgTypes[87]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6347,7 +6448,7 @@ func (x *ListRequestsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsRequest.ProtoReflect.Descriptor instead.
 func (*ListRequestsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{85}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{87}
 }
 
 type ListRequestsResponse struct {
@@ -6359,7 +6460,7 @@ type ListRequestsResponse struct {
 
 func (x *ListRequestsResponse) Reset() {
 	*x = ListRequestsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[86]
+	mi := &file_unison_local_v1_local_proto_msgTypes[88]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6371,7 +6472,7 @@ func (x *ListRequestsResponse) String() string {
 func (*ListRequestsResponse) ProtoMessage() {}
 
 func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[86]
+	mi := &file_unison_local_v1_local_proto_msgTypes[88]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6384,7 +6485,7 @@ func (x *ListRequestsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRequestsResponse.ProtoReflect.Descriptor instead.
 func (*ListRequestsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{86}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{88}
 }
 
 func (x *ListRequestsResponse) GetRequests() []*ShareRequest {
@@ -6406,7 +6507,7 @@ type DecideRequestRequest struct {
 
 func (x *DecideRequestRequest) Reset() {
 	*x = DecideRequestRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[87]
+	mi := &file_unison_local_v1_local_proto_msgTypes[89]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6418,7 +6519,7 @@ func (x *DecideRequestRequest) String() string {
 func (*DecideRequestRequest) ProtoMessage() {}
 
 func (x *DecideRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[87]
+	mi := &file_unison_local_v1_local_proto_msgTypes[89]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6431,7 +6532,7 @@ func (x *DecideRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRequestRequest.ProtoReflect.Descriptor instead.
 func (*DecideRequestRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{87}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{89}
 }
 
 func (x *DecideRequestRequest) GetId() string {
@@ -6458,7 +6559,7 @@ type DecideRequestResponse struct {
 
 func (x *DecideRequestResponse) Reset() {
 	*x = DecideRequestResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[88]
+	mi := &file_unison_local_v1_local_proto_msgTypes[90]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6470,7 +6571,7 @@ func (x *DecideRequestResponse) String() string {
 func (*DecideRequestResponse) ProtoMessage() {}
 
 func (x *DecideRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[88]
+	mi := &file_unison_local_v1_local_proto_msgTypes[90]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6483,7 +6584,7 @@ func (x *DecideRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DecideRequestResponse.ProtoReflect.Descriptor instead.
 func (*DecideRequestResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{88}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{90}
 }
 
 func (x *DecideRequestResponse) GetRequest() *ShareRequest {
@@ -6501,7 +6602,7 @@ type GetPauseRequest struct {
 
 func (x *GetPauseRequest) Reset() {
 	*x = GetPauseRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[89]
+	mi := &file_unison_local_v1_local_proto_msgTypes[91]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6513,7 +6614,7 @@ func (x *GetPauseRequest) String() string {
 func (*GetPauseRequest) ProtoMessage() {}
 
 func (x *GetPauseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[89]
+	mi := &file_unison_local_v1_local_proto_msgTypes[91]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6526,7 +6627,7 @@ func (x *GetPauseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPauseRequest.ProtoReflect.Descriptor instead.
 func (*GetPauseRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{89}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{91}
 }
 
 type GetPauseResponse struct {
@@ -6538,7 +6639,7 @@ type GetPauseResponse struct {
 
 func (x *GetPauseResponse) Reset() {
 	*x = GetPauseResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[90]
+	mi := &file_unison_local_v1_local_proto_msgTypes[92]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6550,7 +6651,7 @@ func (x *GetPauseResponse) String() string {
 func (*GetPauseResponse) ProtoMessage() {}
 
 func (x *GetPauseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[90]
+	mi := &file_unison_local_v1_local_proto_msgTypes[92]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6563,7 +6664,7 @@ func (x *GetPauseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPauseResponse.ProtoReflect.Descriptor instead.
 func (*GetPauseResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{90}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{92}
 }
 
 func (x *GetPauseResponse) GetPause() *Pause {
@@ -6584,7 +6685,7 @@ type SetPauseRequest struct {
 
 func (x *SetPauseRequest) Reset() {
 	*x = SetPauseRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[91]
+	mi := &file_unison_local_v1_local_proto_msgTypes[93]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6596,7 +6697,7 @@ func (x *SetPauseRequest) String() string {
 func (*SetPauseRequest) ProtoMessage() {}
 
 func (x *SetPauseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[91]
+	mi := &file_unison_local_v1_local_proto_msgTypes[93]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6609,7 +6710,7 @@ func (x *SetPauseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPauseRequest.ProtoReflect.Descriptor instead.
 func (*SetPauseRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{91}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{93}
 }
 
 func (x *SetPauseRequest) GetMode() PauseMode {
@@ -6635,7 +6736,7 @@ type SetPauseResponse struct {
 
 func (x *SetPauseResponse) Reset() {
 	*x = SetPauseResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[92]
+	mi := &file_unison_local_v1_local_proto_msgTypes[94]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6647,7 +6748,7 @@ func (x *SetPauseResponse) String() string {
 func (*SetPauseResponse) ProtoMessage() {}
 
 func (x *SetPauseResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[92]
+	mi := &file_unison_local_v1_local_proto_msgTypes[94]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6660,7 +6761,7 @@ func (x *SetPauseResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPauseResponse.ProtoReflect.Descriptor instead.
 func (*SetPauseResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{92}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{94}
 }
 
 func (x *SetPauseResponse) GetPause() *Pause {
@@ -6678,7 +6779,7 @@ type GetSettingsRequest struct {
 
 func (x *GetSettingsRequest) Reset() {
 	*x = GetSettingsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[93]
+	mi := &file_unison_local_v1_local_proto_msgTypes[95]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6690,7 +6791,7 @@ func (x *GetSettingsRequest) String() string {
 func (*GetSettingsRequest) ProtoMessage() {}
 
 func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[93]
+	mi := &file_unison_local_v1_local_proto_msgTypes[95]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6703,7 +6804,7 @@ func (x *GetSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{93}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{95}
 }
 
 type GetSettingsResponse struct {
@@ -6715,7 +6816,7 @@ type GetSettingsResponse struct {
 
 func (x *GetSettingsResponse) Reset() {
 	*x = GetSettingsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[94]
+	mi := &file_unison_local_v1_local_proto_msgTypes[96]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6727,7 +6828,7 @@ func (x *GetSettingsResponse) String() string {
 func (*GetSettingsResponse) ProtoMessage() {}
 
 func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[94]
+	mi := &file_unison_local_v1_local_proto_msgTypes[96]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6740,7 +6841,7 @@ func (x *GetSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{94}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{96}
 }
 
 func (x *GetSettingsResponse) GetSettings() *Settings {
@@ -6798,7 +6899,7 @@ type UpdateSettingsRequest struct {
 
 func (x *UpdateSettingsRequest) Reset() {
 	*x = UpdateSettingsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[95]
+	mi := &file_unison_local_v1_local_proto_msgTypes[97]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -6810,7 +6911,7 @@ func (x *UpdateSettingsRequest) String() string {
 func (*UpdateSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[95]
+	mi := &file_unison_local_v1_local_proto_msgTypes[97]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -6823,7 +6924,7 @@ func (x *UpdateSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{95}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{97}
 }
 
 func (x *UpdateSettingsRequest) GetDeviceName() string {
@@ -6989,7 +7090,7 @@ type UpdateSettingsResponse struct {
 
 func (x *UpdateSettingsResponse) Reset() {
 	*x = UpdateSettingsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[96]
+	mi := &file_unison_local_v1_local_proto_msgTypes[98]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7001,7 +7102,7 @@ func (x *UpdateSettingsResponse) String() string {
 func (*UpdateSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[96]
+	mi := &file_unison_local_v1_local_proto_msgTypes[98]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7014,7 +7115,7 @@ func (x *UpdateSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{96}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{98}
 }
 
 func (x *UpdateSettingsResponse) GetSettings() *Settings {
@@ -7036,7 +7137,7 @@ type ExportSettingsRequest struct {
 
 func (x *ExportSettingsRequest) Reset() {
 	*x = ExportSettingsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[97]
+	mi := &file_unison_local_v1_local_proto_msgTypes[99]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7048,7 +7149,7 @@ func (x *ExportSettingsRequest) String() string {
 func (*ExportSettingsRequest) ProtoMessage() {}
 
 func (x *ExportSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[97]
+	mi := &file_unison_local_v1_local_proto_msgTypes[99]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7061,7 +7162,7 @@ func (x *ExportSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ExportSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{97}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{99}
 }
 
 func (x *ExportSettingsRequest) GetAppSettings() string {
@@ -7084,7 +7185,7 @@ type ExportSettingsResponse struct {
 
 func (x *ExportSettingsResponse) Reset() {
 	*x = ExportSettingsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[98]
+	mi := &file_unison_local_v1_local_proto_msgTypes[100]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7096,7 +7197,7 @@ func (x *ExportSettingsResponse) String() string {
 func (*ExportSettingsResponse) ProtoMessage() {}
 
 func (x *ExportSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[98]
+	mi := &file_unison_local_v1_local_proto_msgTypes[100]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7109,7 +7210,7 @@ func (x *ExportSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExportSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ExportSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{98}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{100}
 }
 
 func (x *ExportSettingsResponse) GetDocument() []byte {
@@ -7136,7 +7237,7 @@ type ImportSettingsRequest struct {
 
 func (x *ImportSettingsRequest) Reset() {
 	*x = ImportSettingsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[99]
+	mi := &file_unison_local_v1_local_proto_msgTypes[101]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7148,7 +7249,7 @@ func (x *ImportSettingsRequest) String() string {
 func (*ImportSettingsRequest) ProtoMessage() {}
 
 func (x *ImportSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[99]
+	mi := &file_unison_local_v1_local_proto_msgTypes[101]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7161,7 +7262,7 @@ func (x *ImportSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsRequest.ProtoReflect.Descriptor instead.
 func (*ImportSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{99}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{101}
 }
 
 func (x *ImportSettingsRequest) GetDocument() []byte {
@@ -7186,7 +7287,7 @@ type ImportSettingsResponse struct {
 
 func (x *ImportSettingsResponse) Reset() {
 	*x = ImportSettingsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[100]
+	mi := &file_unison_local_v1_local_proto_msgTypes[102]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7198,7 +7299,7 @@ func (x *ImportSettingsResponse) String() string {
 func (*ImportSettingsResponse) ProtoMessage() {}
 
 func (x *ImportSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[100]
+	mi := &file_unison_local_v1_local_proto_msgTypes[102]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7211,7 +7312,7 @@ func (x *ImportSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ImportSettingsResponse.ProtoReflect.Descriptor instead.
 func (*ImportSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{100}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{102}
 }
 
 func (x *ImportSettingsResponse) GetSettings() *Settings {
@@ -7265,7 +7366,7 @@ type Relay struct {
 
 func (x *Relay) Reset() {
 	*x = Relay{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[101]
+	mi := &file_unison_local_v1_local_proto_msgTypes[103]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7277,7 +7378,7 @@ func (x *Relay) String() string {
 func (*Relay) ProtoMessage() {}
 
 func (x *Relay) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[101]
+	mi := &file_unison_local_v1_local_proto_msgTypes[103]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7290,7 +7391,7 @@ func (x *Relay) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Relay.ProtoReflect.Descriptor instead.
 func (*Relay) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{101}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{103}
 }
 
 func (x *Relay) GetUrl() string {
@@ -7364,7 +7465,7 @@ type GetRelayRequest struct {
 
 func (x *GetRelayRequest) Reset() {
 	*x = GetRelayRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[102]
+	mi := &file_unison_local_v1_local_proto_msgTypes[104]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7376,7 +7477,7 @@ func (x *GetRelayRequest) String() string {
 func (*GetRelayRequest) ProtoMessage() {}
 
 func (x *GetRelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[102]
+	mi := &file_unison_local_v1_local_proto_msgTypes[104]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7389,7 +7490,7 @@ func (x *GetRelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelayRequest.ProtoReflect.Descriptor instead.
 func (*GetRelayRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{102}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{104}
 }
 
 type GetRelayResponse struct {
@@ -7401,7 +7502,7 @@ type GetRelayResponse struct {
 
 func (x *GetRelayResponse) Reset() {
 	*x = GetRelayResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[103]
+	mi := &file_unison_local_v1_local_proto_msgTypes[105]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7413,7 +7514,7 @@ func (x *GetRelayResponse) String() string {
 func (*GetRelayResponse) ProtoMessage() {}
 
 func (x *GetRelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[103]
+	mi := &file_unison_local_v1_local_proto_msgTypes[105]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7426,7 +7527,7 @@ func (x *GetRelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRelayResponse.ProtoReflect.Descriptor instead.
 func (*GetRelayResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{103}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{105}
 }
 
 func (x *GetRelayResponse) GetRelay() *Relay {
@@ -7452,7 +7553,7 @@ type SetRelayRequest struct {
 
 func (x *SetRelayRequest) Reset() {
 	*x = SetRelayRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[104]
+	mi := &file_unison_local_v1_local_proto_msgTypes[106]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7464,7 +7565,7 @@ func (x *SetRelayRequest) String() string {
 func (*SetRelayRequest) ProtoMessage() {}
 
 func (x *SetRelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[104]
+	mi := &file_unison_local_v1_local_proto_msgTypes[106]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7477,7 +7578,7 @@ func (x *SetRelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRelayRequest.ProtoReflect.Descriptor instead.
 func (*SetRelayRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{104}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{106}
 }
 
 func (x *SetRelayRequest) GetUrl() string {
@@ -7510,7 +7611,7 @@ type SetRelayResponse struct {
 
 func (x *SetRelayResponse) Reset() {
 	*x = SetRelayResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[105]
+	mi := &file_unison_local_v1_local_proto_msgTypes[107]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7522,7 +7623,7 @@ func (x *SetRelayResponse) String() string {
 func (*SetRelayResponse) ProtoMessage() {}
 
 func (x *SetRelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[105]
+	mi := &file_unison_local_v1_local_proto_msgTypes[107]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7535,7 +7636,7 @@ func (x *SetRelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetRelayResponse.ProtoReflect.Descriptor instead.
 func (*SetRelayResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{105}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{107}
 }
 
 func (x *SetRelayResponse) GetRelay() *Relay {
@@ -7553,7 +7654,7 @@ type RelayOffRequest struct {
 
 func (x *RelayOffRequest) Reset() {
 	*x = RelayOffRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[106]
+	mi := &file_unison_local_v1_local_proto_msgTypes[108]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7565,7 +7666,7 @@ func (x *RelayOffRequest) String() string {
 func (*RelayOffRequest) ProtoMessage() {}
 
 func (x *RelayOffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[106]
+	mi := &file_unison_local_v1_local_proto_msgTypes[108]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7578,7 +7679,7 @@ func (x *RelayOffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayOffRequest.ProtoReflect.Descriptor instead.
 func (*RelayOffRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{106}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{108}
 }
 
 type RelayOffResponse struct {
@@ -7590,7 +7691,7 @@ type RelayOffResponse struct {
 
 func (x *RelayOffResponse) Reset() {
 	*x = RelayOffResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[107]
+	mi := &file_unison_local_v1_local_proto_msgTypes[109]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7602,7 +7703,7 @@ func (x *RelayOffResponse) String() string {
 func (*RelayOffResponse) ProtoMessage() {}
 
 func (x *RelayOffResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[107]
+	mi := &file_unison_local_v1_local_proto_msgTypes[109]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7615,7 +7716,7 @@ func (x *RelayOffResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayOffResponse.ProtoReflect.Descriptor instead.
 func (*RelayOffResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{107}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{109}
 }
 
 func (x *RelayOffResponse) GetRelay() *Relay {
@@ -7643,7 +7744,7 @@ type RelayCheck struct {
 
 func (x *RelayCheck) Reset() {
 	*x = RelayCheck{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[108]
+	mi := &file_unison_local_v1_local_proto_msgTypes[110]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7655,7 +7756,7 @@ func (x *RelayCheck) String() string {
 func (*RelayCheck) ProtoMessage() {}
 
 func (x *RelayCheck) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[108]
+	mi := &file_unison_local_v1_local_proto_msgTypes[110]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7668,7 +7769,7 @@ func (x *RelayCheck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RelayCheck.ProtoReflect.Descriptor instead.
 func (*RelayCheck) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{108}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{110}
 }
 
 func (x *RelayCheck) GetTransport() RelayTransport {
@@ -7720,7 +7821,7 @@ type TestRelayRequest struct {
 
 func (x *TestRelayRequest) Reset() {
 	*x = TestRelayRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[109]
+	mi := &file_unison_local_v1_local_proto_msgTypes[111]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7732,7 +7833,7 @@ func (x *TestRelayRequest) String() string {
 func (*TestRelayRequest) ProtoMessage() {}
 
 func (x *TestRelayRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[109]
+	mi := &file_unison_local_v1_local_proto_msgTypes[111]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7745,7 +7846,7 @@ func (x *TestRelayRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRelayRequest.ProtoReflect.Descriptor instead.
 func (*TestRelayRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{109}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{111}
 }
 
 func (x *TestRelayRequest) GetUrl() string {
@@ -7774,7 +7875,7 @@ type TestRelayResponse struct {
 
 func (x *TestRelayResponse) Reset() {
 	*x = TestRelayResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[110]
+	mi := &file_unison_local_v1_local_proto_msgTypes[112]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7786,7 +7887,7 @@ func (x *TestRelayResponse) String() string {
 func (*TestRelayResponse) ProtoMessage() {}
 
 func (x *TestRelayResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[110]
+	mi := &file_unison_local_v1_local_proto_msgTypes[112]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7799,7 +7900,7 @@ func (x *TestRelayResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestRelayResponse.ProtoReflect.Descriptor instead.
 func (*TestRelayResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{110}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{112}
 }
 
 func (x *TestRelayResponse) GetQuic() *RelayCheck {
@@ -7826,7 +7927,7 @@ type RetryDeviceRequest struct {
 
 func (x *RetryDeviceRequest) Reset() {
 	*x = RetryDeviceRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[111]
+	mi := &file_unison_local_v1_local_proto_msgTypes[113]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7838,7 +7939,7 @@ func (x *RetryDeviceRequest) String() string {
 func (*RetryDeviceRequest) ProtoMessage() {}
 
 func (x *RetryDeviceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[111]
+	mi := &file_unison_local_v1_local_proto_msgTypes[113]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7851,7 +7952,7 @@ func (x *RetryDeviceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryDeviceRequest.ProtoReflect.Descriptor instead.
 func (*RetryDeviceRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{111}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{113}
 }
 
 func (x *RetryDeviceRequest) GetDeviceId() string {
@@ -7869,7 +7970,7 @@ type RetryDeviceResponse struct {
 
 func (x *RetryDeviceResponse) Reset() {
 	*x = RetryDeviceResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[112]
+	mi := &file_unison_local_v1_local_proto_msgTypes[114]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7881,7 +7982,7 @@ func (x *RetryDeviceResponse) String() string {
 func (*RetryDeviceResponse) ProtoMessage() {}
 
 func (x *RetryDeviceResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[112]
+	mi := &file_unison_local_v1_local_proto_msgTypes[114]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7894,7 +7995,7 @@ func (x *RetryDeviceResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RetryDeviceResponse.ProtoReflect.Descriptor instead.
 func (*RetryDeviceResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{112}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{114}
 }
 
 // One device of a mediated pairing exchange.
@@ -7910,7 +8011,7 @@ type MediatedDevice struct {
 
 func (x *MediatedDevice) Reset() {
 	*x = MediatedDevice{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[113]
+	mi := &file_unison_local_v1_local_proto_msgTypes[115]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -7922,7 +8023,7 @@ func (x *MediatedDevice) String() string {
 func (*MediatedDevice) ProtoMessage() {}
 
 func (x *MediatedDevice) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[113]
+	mi := &file_unison_local_v1_local_proto_msgTypes[115]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -7935,7 +8036,7 @@ func (x *MediatedDevice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediatedDevice.ProtoReflect.Descriptor instead.
 func (*MediatedDevice) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{113}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{115}
 }
 
 func (x *MediatedDevice) GetDeviceId() string {
@@ -7990,7 +8091,7 @@ type MediatedPair struct {
 
 func (x *MediatedPair) Reset() {
 	*x = MediatedPair{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[114]
+	mi := &file_unison_local_v1_local_proto_msgTypes[116]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8002,7 +8103,7 @@ func (x *MediatedPair) String() string {
 func (*MediatedPair) ProtoMessage() {}
 
 func (x *MediatedPair) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[114]
+	mi := &file_unison_local_v1_local_proto_msgTypes[116]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8015,7 +8116,7 @@ func (x *MediatedPair) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediatedPair.ProtoReflect.Descriptor instead.
 func (*MediatedPair) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{114}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{116}
 }
 
 func (x *MediatedPair) GetSessionId() string {
@@ -8122,7 +8223,7 @@ type StartMediatedPairRequest struct {
 
 func (x *StartMediatedPairRequest) Reset() {
 	*x = StartMediatedPairRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[115]
+	mi := &file_unison_local_v1_local_proto_msgTypes[117]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8134,7 +8235,7 @@ func (x *StartMediatedPairRequest) String() string {
 func (*StartMediatedPairRequest) ProtoMessage() {}
 
 func (x *StartMediatedPairRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[115]
+	mi := &file_unison_local_v1_local_proto_msgTypes[117]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8147,7 +8248,7 @@ func (x *StartMediatedPairRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMediatedPairRequest.ProtoReflect.Descriptor instead.
 func (*StartMediatedPairRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{115}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{117}
 }
 
 func (x *StartMediatedPairRequest) GetPeerA() string {
@@ -8180,7 +8281,7 @@ type StartMediatedPairResponse struct {
 
 func (x *StartMediatedPairResponse) Reset() {
 	*x = StartMediatedPairResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[116]
+	mi := &file_unison_local_v1_local_proto_msgTypes[118]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8192,7 +8293,7 @@ func (x *StartMediatedPairResponse) String() string {
 func (*StartMediatedPairResponse) ProtoMessage() {}
 
 func (x *StartMediatedPairResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[116]
+	mi := &file_unison_local_v1_local_proto_msgTypes[118]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8205,7 +8306,7 @@ func (x *StartMediatedPairResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartMediatedPairResponse.ProtoReflect.Descriptor instead.
 func (*StartMediatedPairResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{116}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{118}
 }
 
 func (x *StartMediatedPairResponse) GetPair() *MediatedPair {
@@ -8227,7 +8328,7 @@ type ConfirmMediatedPairRequest struct {
 
 func (x *ConfirmMediatedPairRequest) Reset() {
 	*x = ConfirmMediatedPairRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[117]
+	mi := &file_unison_local_v1_local_proto_msgTypes[119]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8239,7 +8340,7 @@ func (x *ConfirmMediatedPairRequest) String() string {
 func (*ConfirmMediatedPairRequest) ProtoMessage() {}
 
 func (x *ConfirmMediatedPairRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[117]
+	mi := &file_unison_local_v1_local_proto_msgTypes[119]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8252,7 +8353,7 @@ func (x *ConfirmMediatedPairRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmMediatedPairRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmMediatedPairRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{117}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{119}
 }
 
 func (x *ConfirmMediatedPairRequest) GetSessionId() string {
@@ -8278,7 +8379,7 @@ type ConfirmMediatedPairResponse struct {
 
 func (x *ConfirmMediatedPairResponse) Reset() {
 	*x = ConfirmMediatedPairResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[118]
+	mi := &file_unison_local_v1_local_proto_msgTypes[120]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8290,7 +8391,7 @@ func (x *ConfirmMediatedPairResponse) String() string {
 func (*ConfirmMediatedPairResponse) ProtoMessage() {}
 
 func (x *ConfirmMediatedPairResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[118]
+	mi := &file_unison_local_v1_local_proto_msgTypes[120]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8303,7 +8404,7 @@ func (x *ConfirmMediatedPairResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmMediatedPairResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmMediatedPairResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{118}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{120}
 }
 
 func (x *ConfirmMediatedPairResponse) GetPair() *MediatedPair {
@@ -8322,7 +8423,7 @@ type RejectMediatedPairRequest struct {
 
 func (x *RejectMediatedPairRequest) Reset() {
 	*x = RejectMediatedPairRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[119]
+	mi := &file_unison_local_v1_local_proto_msgTypes[121]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8334,7 +8435,7 @@ func (x *RejectMediatedPairRequest) String() string {
 func (*RejectMediatedPairRequest) ProtoMessage() {}
 
 func (x *RejectMediatedPairRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[119]
+	mi := &file_unison_local_v1_local_proto_msgTypes[121]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8347,7 +8448,7 @@ func (x *RejectMediatedPairRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectMediatedPairRequest.ProtoReflect.Descriptor instead.
 func (*RejectMediatedPairRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{119}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{121}
 }
 
 func (x *RejectMediatedPairRequest) GetSessionId() string {
@@ -8366,7 +8467,7 @@ type RejectMediatedPairResponse struct {
 
 func (x *RejectMediatedPairResponse) Reset() {
 	*x = RejectMediatedPairResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[120]
+	mi := &file_unison_local_v1_local_proto_msgTypes[122]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8378,7 +8479,7 @@ func (x *RejectMediatedPairResponse) String() string {
 func (*RejectMediatedPairResponse) ProtoMessage() {}
 
 func (x *RejectMediatedPairResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[120]
+	mi := &file_unison_local_v1_local_proto_msgTypes[122]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8391,7 +8492,7 @@ func (x *RejectMediatedPairResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RejectMediatedPairResponse.ProtoReflect.Descriptor instead.
 func (*RejectMediatedPairResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{120}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{122}
 }
 
 func (x *RejectMediatedPairResponse) GetPair() *MediatedPair {
@@ -8410,7 +8511,7 @@ type CancelMediatedPairRequest struct {
 
 func (x *CancelMediatedPairRequest) Reset() {
 	*x = CancelMediatedPairRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[121]
+	mi := &file_unison_local_v1_local_proto_msgTypes[123]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8422,7 +8523,7 @@ func (x *CancelMediatedPairRequest) String() string {
 func (*CancelMediatedPairRequest) ProtoMessage() {}
 
 func (x *CancelMediatedPairRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[121]
+	mi := &file_unison_local_v1_local_proto_msgTypes[123]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8435,7 +8536,7 @@ func (x *CancelMediatedPairRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelMediatedPairRequest.ProtoReflect.Descriptor instead.
 func (*CancelMediatedPairRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{121}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{123}
 }
 
 func (x *CancelMediatedPairRequest) GetSessionId() string {
@@ -8454,7 +8555,7 @@ type CancelMediatedPairResponse struct {
 
 func (x *CancelMediatedPairResponse) Reset() {
 	*x = CancelMediatedPairResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[122]
+	mi := &file_unison_local_v1_local_proto_msgTypes[124]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8466,7 +8567,7 @@ func (x *CancelMediatedPairResponse) String() string {
 func (*CancelMediatedPairResponse) ProtoMessage() {}
 
 func (x *CancelMediatedPairResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[122]
+	mi := &file_unison_local_v1_local_proto_msgTypes[124]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8479,7 +8580,7 @@ func (x *CancelMediatedPairResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelMediatedPairResponse.ProtoReflect.Descriptor instead.
 func (*CancelMediatedPairResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{122}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{124}
 }
 
 func (x *CancelMediatedPairResponse) GetPair() *MediatedPair {
@@ -8497,7 +8598,7 @@ type ListMediatedPairsRequest struct {
 
 func (x *ListMediatedPairsRequest) Reset() {
 	*x = ListMediatedPairsRequest{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[123]
+	mi := &file_unison_local_v1_local_proto_msgTypes[125]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8509,7 +8610,7 @@ func (x *ListMediatedPairsRequest) String() string {
 func (*ListMediatedPairsRequest) ProtoMessage() {}
 
 func (x *ListMediatedPairsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[123]
+	mi := &file_unison_local_v1_local_proto_msgTypes[125]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8522,7 +8623,7 @@ func (x *ListMediatedPairsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMediatedPairsRequest.ProtoReflect.Descriptor instead.
 func (*ListMediatedPairsRequest) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{123}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{125}
 }
 
 type ListMediatedPairsResponse struct {
@@ -8534,7 +8635,7 @@ type ListMediatedPairsResponse struct {
 
 func (x *ListMediatedPairsResponse) Reset() {
 	*x = ListMediatedPairsResponse{}
-	mi := &file_unison_local_v1_local_proto_msgTypes[124]
+	mi := &file_unison_local_v1_local_proto_msgTypes[126]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -8546,7 +8647,7 @@ func (x *ListMediatedPairsResponse) String() string {
 func (*ListMediatedPairsResponse) ProtoMessage() {}
 
 func (x *ListMediatedPairsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_unison_local_v1_local_proto_msgTypes[124]
+	mi := &file_unison_local_v1_local_proto_msgTypes[126]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -8559,7 +8660,7 @@ func (x *ListMediatedPairsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMediatedPairsResponse.ProtoReflect.Descriptor instead.
 func (*ListMediatedPairsResponse) Descriptor() ([]byte, []int) {
-	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{124}
+	return file_unison_local_v1_local_proto_rawDescGZIP(), []int{126}
 }
 
 func (x *ListMediatedPairsResponse) GetPairs() []*MediatedPair {
@@ -8592,7 +8693,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"permission\x18\x04 \x01(\x0e2$.unison.local.v1.BluetoothPermissionR\n" +
 	"permission\x12;\n" +
 	"\aadapter\x18\x05 \x01(\x0e2!.unison.local.v1.BluetoothAdapterR\aadapter\x12\x16\n" +
-	"\x06detail\x18\x06 \x01(\tR\x06detail\"\xd5\a\n" +
+	"\x06detail\x18\x06 \x01(\tR\x06detail\"\xa2\b\n" +
 	"\x06Device\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12)\n" +
@@ -8616,7 +8717,8 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x10protocol_version\x18\x14 \x01(\rR\x0fprotocolVersion\x12%\n" +
 	"\x0eprotocol_newer\x18\x15 \x01(\bR\rprotocolNewer\x124\n" +
 	"\x16supports_mediated_pair\x18\x16 \x01(\bR\x14supportsMediatedPair\x12%\n" +
-	"\x0eprotocol_older\x18\x17 \x01(\bR\rprotocolOlder\"F\n" +
+	"\x0eprotocol_older\x18\x17 \x01(\bR\rprotocolOlder\x12K\n" +
+	"\"automatic_clipboard_update_enabled\x18\x18 \x01(\bR\x1fautomaticClipboardUpdateEnabled\"F\n" +
 	"\x10FriendsDiscovery\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12\"\n" +
 	"\runtil_unix_ms\x18\x02 \x01(\x03R\vuntilUnixMs\"c\n" +
@@ -8767,7 +8869,11 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\x1eSetDeviceRemoteSettingsRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x14\n" +
 	"\x05allow\x18\x02 \x01(\bR\x05allow\"!\n" +
-	"\x1fSetDeviceRemoteSettingsResponse\"H\n" +
+	"\x1fSetDeviceRemoteSettingsResponse\"a\n" +
+	"(SetDeviceAutomaticClipboardUpdateRequest\x12\x1b\n" +
+	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x18\n" +
+	"\aenabled\x18\x02 \x01(\bR\aenabled\"+\n" +
+	")SetDeviceAutomaticClipboardUpdateResponse\"H\n" +
 	"\x15SetPeerAddressRequest\x12\x1b\n" +
 	"\tdevice_id\x18\x01 \x01(\tR\bdeviceId\x12\x12\n" +
 	"\x04addr\x18\x02 \x01(\tR\x04addr\"I\n" +
@@ -9214,7 +9320,7 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"*MEDIATED_PAIR_CANCEL_REASON_ALREADY_PAIRED\x10\x06\x12$\n" +
 	" MEDIATED_PAIR_CANCEL_REASON_BUSY\x10\a\x12,\n" +
 	"(MEDIATED_PAIR_CANCEL_REASON_PEER_OFFLINE\x10\b\x12&\n" +
-	"\"MEDIATED_PAIR_CANCEL_REASON_FAILED\x10\t2\xf0&\n" +
+	"\"MEDIATED_PAIR_CANCEL_REASON_FAILED\x10\t2\x8d(\n" +
 	"\rUnisonService\x12R\n" +
 	"\tGetStatus\x12!.unison.local.v1.GetStatusRequest\x1a\".unison.local.v1.GetStatusResponse\x12Z\n" +
 	"\vWatchEvents\x12#.unison.local.v1.WatchEventsRequest\x1a$.unison.local.v1.WatchEventsResponse0\x01\x12X\n" +
@@ -9222,7 +9328,8 @@ const file_unison_local_v1_local_proto_rawDesc = "" +
 	"\fRenameDevice\x12$.unison.local.v1.RenameDeviceRequest\x1a%.unison.local.v1.RenameDeviceResponse\x12[\n" +
 	"\fRevokeDevice\x12$.unison.local.v1.RevokeDeviceRequest\x1a%.unison.local.v1.RevokeDeviceResponse\x12v\n" +
 	"\x15SetDeviceConfirmation\x12-.unison.local.v1.SetDeviceConfirmationRequest\x1a..unison.local.v1.SetDeviceConfirmationResponse\x12|\n" +
-	"\x17SetDeviceRemoteSettings\x12/.unison.local.v1.SetDeviceRemoteSettingsRequest\x1a0.unison.local.v1.SetDeviceRemoteSettingsResponse\x12a\n" +
+	"\x17SetDeviceRemoteSettings\x12/.unison.local.v1.SetDeviceRemoteSettingsRequest\x1a0.unison.local.v1.SetDeviceRemoteSettingsResponse\x12\x9a\x01\n" +
+	"!SetDeviceAutomaticClipboardUpdate\x129.unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest\x1a:.unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse\x12a\n" +
 	"\x0eSetPeerAddress\x12&.unison.local.v1.SetPeerAddressRequest\x1a'.unison.local.v1.SetPeerAddressResponse\x12X\n" +
 	"\vRetryDevice\x12#.unison.local.v1.RetryDeviceRequest\x1a$.unison.local.v1.RetryDeviceResponse\x12j\n" +
 	"\x11OpenPairingWindow\x12).unison.local.v1.OpenPairingWindowRequest\x1a*.unison.local.v1.OpenPairingWindowResponse\x12p\n" +
@@ -9282,156 +9389,158 @@ func file_unison_local_v1_local_proto_rawDescGZIP() []byte {
 }
 
 var file_unison_local_v1_local_proto_enumTypes = make([]protoimpl.EnumInfo, 22)
-var file_unison_local_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 126)
+var file_unison_local_v1_local_proto_msgTypes = make([]protoimpl.MessageInfo, 128)
 var file_unison_local_v1_local_proto_goTypes = []any{
-	(Role)(0),                               // 0: unison.local.v1.Role
-	(Platform)(0),                           // 1: unison.local.v1.Platform
-	(Path)(0),                               // 2: unison.local.v1.Path
-	(BluetoothPermission)(0),                // 3: unison.local.v1.BluetoothPermission
-	(BluetoothAdapter)(0),                   // 4: unison.local.v1.BluetoothAdapter
-	(Kind)(0),                               // 5: unison.local.v1.Kind
-	(Source)(0),                             // 6: unison.local.v1.Source
-	(ScreenshotFilter)(0),                   // 7: unison.local.v1.ScreenshotFilter
-	(EventKind)(0),                          // 8: unison.local.v1.EventKind
-	(FailureReason)(0),                      // 9: unison.local.v1.FailureReason
-	(ConfirmationScope)(0),                  // 10: unison.local.v1.ConfirmationScope
-	(ConfirmationSide)(0),                   // 11: unison.local.v1.ConfirmationSide
-	(PauseMode)(0),                          // 12: unison.local.v1.PauseMode
-	(TransferDirection)(0),                  // 13: unison.local.v1.TransferDirection
-	(TransferState)(0),                      // 14: unison.local.v1.TransferState
-	(PairingMethod)(0),                      // 15: unison.local.v1.PairingMethod
-	(PolicyAction)(0),                       // 16: unison.local.v1.PolicyAction
-	(RelayTransport)(0),                     // 17: unison.local.v1.RelayTransport
-	(RelayCheckFailure)(0),                  // 18: unison.local.v1.RelayCheckFailure
-	(MediatedPairDirection)(0),              // 19: unison.local.v1.MediatedPairDirection
-	(MediatedPairState)(0),                  // 20: unison.local.v1.MediatedPairState
-	(MediatedPairCancelReason)(0),           // 21: unison.local.v1.MediatedPairCancelReason
-	(*NetworkState)(nil),                    // 22: unison.local.v1.NetworkState
-	(*BluetoothState)(nil),                  // 23: unison.local.v1.BluetoothState
-	(*Device)(nil),                          // 24: unison.local.v1.Device
-	(*FriendsDiscovery)(nil),                // 25: unison.local.v1.FriendsDiscovery
-	(*Pause)(nil),                           // 26: unison.local.v1.Pause
-	(*Representation)(nil),                  // 27: unison.local.v1.Representation
-	(*ClipItem)(nil),                        // 28: unison.local.v1.ClipItem
-	(*Sas)(nil),                             // 29: unison.local.v1.Sas
-	(*Event)(nil),                           // 30: unison.local.v1.Event
-	(*PairingWindow)(nil),                   // 31: unison.local.v1.PairingWindow
-	(*PairingQr)(nil),                       // 32: unison.local.v1.PairingQr
-	(*PairingCandidate)(nil),                // 33: unison.local.v1.PairingCandidate
-	(*PolicyCell)(nil),                      // 34: unison.local.v1.PolicyCell
-	(*PolicyRow)(nil),                       // 35: unison.local.v1.PolicyRow
-	(*Settings)(nil),                        // 36: unison.local.v1.Settings
-	(*GetStatusRequest)(nil),                // 37: unison.local.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),               // 38: unison.local.v1.GetStatusResponse
-	(*WatchEventsRequest)(nil),              // 39: unison.local.v1.WatchEventsRequest
-	(*WatchEventsResponse)(nil),             // 40: unison.local.v1.WatchEventsResponse
-	(*ListDevicesRequest)(nil),              // 41: unison.local.v1.ListDevicesRequest
-	(*ListDevicesResponse)(nil),             // 42: unison.local.v1.ListDevicesResponse
-	(*RenameDeviceRequest)(nil),             // 43: unison.local.v1.RenameDeviceRequest
-	(*RenameDeviceResponse)(nil),            // 44: unison.local.v1.RenameDeviceResponse
-	(*RevokeDeviceRequest)(nil),             // 45: unison.local.v1.RevokeDeviceRequest
-	(*RevokeDeviceResponse)(nil),            // 46: unison.local.v1.RevokeDeviceResponse
-	(*SetDeviceConfirmationRequest)(nil),    // 47: unison.local.v1.SetDeviceConfirmationRequest
-	(*SetDeviceConfirmationResponse)(nil),   // 48: unison.local.v1.SetDeviceConfirmationResponse
-	(*SetDeviceRemoteSettingsRequest)(nil),  // 49: unison.local.v1.SetDeviceRemoteSettingsRequest
-	(*SetDeviceRemoteSettingsResponse)(nil), // 50: unison.local.v1.SetDeviceRemoteSettingsResponse
-	(*SetPeerAddressRequest)(nil),           // 51: unison.local.v1.SetPeerAddressRequest
-	(*SetPeerAddressResponse)(nil),          // 52: unison.local.v1.SetPeerAddressResponse
-	(*SetFriendsDiscoveryRequest)(nil),      // 53: unison.local.v1.SetFriendsDiscoveryRequest
-	(*SetFriendsDiscoveryResponse)(nil),     // 54: unison.local.v1.SetFriendsDiscoveryResponse
-	(*OpenPairingWindowRequest)(nil),        // 55: unison.local.v1.OpenPairingWindowRequest
-	(*OpenPairingWindowResponse)(nil),       // 56: unison.local.v1.OpenPairingWindowResponse
-	(*ExtendPairingWindowRequest)(nil),      // 57: unison.local.v1.ExtendPairingWindowRequest
-	(*ExtendPairingWindowResponse)(nil),     // 58: unison.local.v1.ExtendPairingWindowResponse
-	(*ClosePairingWindowRequest)(nil),       // 59: unison.local.v1.ClosePairingWindowRequest
-	(*ClosePairingWindowResponse)(nil),      // 60: unison.local.v1.ClosePairingWindowResponse
-	(*ListPairingCandidatesRequest)(nil),    // 61: unison.local.v1.ListPairingCandidatesRequest
-	(*ListPairingCandidatesResponse)(nil),   // 62: unison.local.v1.ListPairingCandidatesResponse
-	(*StartSasRequest)(nil),                 // 63: unison.local.v1.StartSasRequest
-	(*StartSasResponse)(nil),                // 64: unison.local.v1.StartSasResponse
-	(*ConfirmSasRequest)(nil),               // 65: unison.local.v1.ConfirmSasRequest
-	(*ConfirmSasResponse)(nil),              // 66: unison.local.v1.ConfirmSasResponse
-	(*RejectSasRequest)(nil),                // 67: unison.local.v1.RejectSasRequest
-	(*RejectSasResponse)(nil),               // 68: unison.local.v1.RejectSasResponse
-	(*GetPairingQrRequest)(nil),             // 69: unison.local.v1.GetPairingQrRequest
-	(*GetPairingQrResponse)(nil),            // 70: unison.local.v1.GetPairingQrResponse
-	(*ScanPairingQrRequest)(nil),            // 71: unison.local.v1.ScanPairingQrRequest
-	(*ScanPairingQrResponse)(nil),           // 72: unison.local.v1.ScanPairingQrResponse
-	(*GetClipRequest)(nil),                  // 73: unison.local.v1.GetClipRequest
-	(*GetClipResponse)(nil),                 // 74: unison.local.v1.GetClipResponse
-	(*SetClipRequest)(nil),                  // 75: unison.local.v1.SetClipRequest
-	(*SetClipResponse)(nil),                 // 76: unison.local.v1.SetClipResponse
-	(*HistoryItem)(nil),                     // 77: unison.local.v1.HistoryItem
-	(*ListHistoryRequest)(nil),              // 78: unison.local.v1.ListHistoryRequest
-	(*ListHistoryResponse)(nil),             // 79: unison.local.v1.ListHistoryResponse
-	(*GetHistoryItemRequest)(nil),           // 80: unison.local.v1.GetHistoryItemRequest
-	(*GetHistoryItemResponse)(nil),          // 81: unison.local.v1.GetHistoryItemResponse
-	(*GetHistoryThumbnailRequest)(nil),      // 82: unison.local.v1.GetHistoryThumbnailRequest
-	(*GetHistoryThumbnailResponse)(nil),     // 83: unison.local.v1.GetHistoryThumbnailResponse
-	(*DeleteHistoryItemRequest)(nil),        // 84: unison.local.v1.DeleteHistoryItemRequest
-	(*DeleteHistoryItemResponse)(nil),       // 85: unison.local.v1.DeleteHistoryItemResponse
-	(*ClearHistoryRequest)(nil),             // 86: unison.local.v1.ClearHistoryRequest
-	(*ClearHistoryResponse)(nil),            // 87: unison.local.v1.ClearHistoryResponse
-	(*FetchHistoryItemRequest)(nil),         // 88: unison.local.v1.FetchHistoryItemRequest
-	(*FetchHistoryItemResponse)(nil),        // 89: unison.local.v1.FetchHistoryItemResponse
-	(*CopyHistoryItemRequest)(nil),          // 90: unison.local.v1.CopyHistoryItemRequest
-	(*CopyHistoryItemResponse)(nil),         // 91: unison.local.v1.CopyHistoryItemResponse
-	(*ApplyHistoryItemRequest)(nil),         // 92: unison.local.v1.ApplyHistoryItemRequest
-	(*ApplyHistoryItemResponse)(nil),        // 93: unison.local.v1.ApplyHistoryItemResponse
-	(*TransferFile)(nil),                    // 94: unison.local.v1.TransferFile
-	(*Transfer)(nil),                        // 95: unison.local.v1.Transfer
-	(*SendFilesRequest)(nil),                // 96: unison.local.v1.SendFilesRequest
-	(*SendFilesResponse)(nil),               // 97: unison.local.v1.SendFilesResponse
-	(*ListTransfersRequest)(nil),            // 98: unison.local.v1.ListTransfersRequest
-	(*ListTransfersResponse)(nil),           // 99: unison.local.v1.ListTransfersResponse
-	(*CancelTransferRequest)(nil),           // 100: unison.local.v1.CancelTransferRequest
-	(*CancelTransferResponse)(nil),          // 101: unison.local.v1.CancelTransferResponse
-	(*AcceptTransferRequest)(nil),           // 102: unison.local.v1.AcceptTransferRequest
-	(*AcceptTransferResponse)(nil),          // 103: unison.local.v1.AcceptTransferResponse
-	(*RejectTransferRequest)(nil),           // 104: unison.local.v1.RejectTransferRequest
-	(*RejectTransferResponse)(nil),          // 105: unison.local.v1.RejectTransferResponse
-	(*ShareRequest)(nil),                    // 106: unison.local.v1.ShareRequest
-	(*ListRequestsRequest)(nil),             // 107: unison.local.v1.ListRequestsRequest
-	(*ListRequestsResponse)(nil),            // 108: unison.local.v1.ListRequestsResponse
-	(*DecideRequestRequest)(nil),            // 109: unison.local.v1.DecideRequestRequest
-	(*DecideRequestResponse)(nil),           // 110: unison.local.v1.DecideRequestResponse
-	(*GetPauseRequest)(nil),                 // 111: unison.local.v1.GetPauseRequest
-	(*GetPauseResponse)(nil),                // 112: unison.local.v1.GetPauseResponse
-	(*SetPauseRequest)(nil),                 // 113: unison.local.v1.SetPauseRequest
-	(*SetPauseResponse)(nil),                // 114: unison.local.v1.SetPauseResponse
-	(*GetSettingsRequest)(nil),              // 115: unison.local.v1.GetSettingsRequest
-	(*GetSettingsResponse)(nil),             // 116: unison.local.v1.GetSettingsResponse
-	(*UpdateSettingsRequest)(nil),           // 117: unison.local.v1.UpdateSettingsRequest
-	(*UpdateSettingsResponse)(nil),          // 118: unison.local.v1.UpdateSettingsResponse
-	(*ExportSettingsRequest)(nil),           // 119: unison.local.v1.ExportSettingsRequest
-	(*ExportSettingsResponse)(nil),          // 120: unison.local.v1.ExportSettingsResponse
-	(*ImportSettingsRequest)(nil),           // 121: unison.local.v1.ImportSettingsRequest
-	(*ImportSettingsResponse)(nil),          // 122: unison.local.v1.ImportSettingsResponse
-	(*Relay)(nil),                           // 123: unison.local.v1.Relay
-	(*GetRelayRequest)(nil),                 // 124: unison.local.v1.GetRelayRequest
-	(*GetRelayResponse)(nil),                // 125: unison.local.v1.GetRelayResponse
-	(*SetRelayRequest)(nil),                 // 126: unison.local.v1.SetRelayRequest
-	(*SetRelayResponse)(nil),                // 127: unison.local.v1.SetRelayResponse
-	(*RelayOffRequest)(nil),                 // 128: unison.local.v1.RelayOffRequest
-	(*RelayOffResponse)(nil),                // 129: unison.local.v1.RelayOffResponse
-	(*RelayCheck)(nil),                      // 130: unison.local.v1.RelayCheck
-	(*TestRelayRequest)(nil),                // 131: unison.local.v1.TestRelayRequest
-	(*TestRelayResponse)(nil),               // 132: unison.local.v1.TestRelayResponse
-	(*RetryDeviceRequest)(nil),              // 133: unison.local.v1.RetryDeviceRequest
-	(*RetryDeviceResponse)(nil),             // 134: unison.local.v1.RetryDeviceResponse
-	(*MediatedDevice)(nil),                  // 135: unison.local.v1.MediatedDevice
-	(*MediatedPair)(nil),                    // 136: unison.local.v1.MediatedPair
-	(*StartMediatedPairRequest)(nil),        // 137: unison.local.v1.StartMediatedPairRequest
-	(*StartMediatedPairResponse)(nil),       // 138: unison.local.v1.StartMediatedPairResponse
-	(*ConfirmMediatedPairRequest)(nil),      // 139: unison.local.v1.ConfirmMediatedPairRequest
-	(*ConfirmMediatedPairResponse)(nil),     // 140: unison.local.v1.ConfirmMediatedPairResponse
-	(*RejectMediatedPairRequest)(nil),       // 141: unison.local.v1.RejectMediatedPairRequest
-	(*RejectMediatedPairResponse)(nil),      // 142: unison.local.v1.RejectMediatedPairResponse
-	(*CancelMediatedPairRequest)(nil),       // 143: unison.local.v1.CancelMediatedPairRequest
-	(*CancelMediatedPairResponse)(nil),      // 144: unison.local.v1.CancelMediatedPairResponse
-	(*ListMediatedPairsRequest)(nil),        // 145: unison.local.v1.ListMediatedPairsRequest
-	(*ListMediatedPairsResponse)(nil),       // 146: unison.local.v1.ListMediatedPairsResponse
-	nil,                                     // 147: unison.local.v1.PairingCandidate.TxtEntry
+	(Role)(0),                                         // 0: unison.local.v1.Role
+	(Platform)(0),                                     // 1: unison.local.v1.Platform
+	(Path)(0),                                         // 2: unison.local.v1.Path
+	(BluetoothPermission)(0),                          // 3: unison.local.v1.BluetoothPermission
+	(BluetoothAdapter)(0),                             // 4: unison.local.v1.BluetoothAdapter
+	(Kind)(0),                                         // 5: unison.local.v1.Kind
+	(Source)(0),                                       // 6: unison.local.v1.Source
+	(ScreenshotFilter)(0),                             // 7: unison.local.v1.ScreenshotFilter
+	(EventKind)(0),                                    // 8: unison.local.v1.EventKind
+	(FailureReason)(0),                                // 9: unison.local.v1.FailureReason
+	(ConfirmationScope)(0),                            // 10: unison.local.v1.ConfirmationScope
+	(ConfirmationSide)(0),                             // 11: unison.local.v1.ConfirmationSide
+	(PauseMode)(0),                                    // 12: unison.local.v1.PauseMode
+	(TransferDirection)(0),                            // 13: unison.local.v1.TransferDirection
+	(TransferState)(0),                                // 14: unison.local.v1.TransferState
+	(PairingMethod)(0),                                // 15: unison.local.v1.PairingMethod
+	(PolicyAction)(0),                                 // 16: unison.local.v1.PolicyAction
+	(RelayTransport)(0),                               // 17: unison.local.v1.RelayTransport
+	(RelayCheckFailure)(0),                            // 18: unison.local.v1.RelayCheckFailure
+	(MediatedPairDirection)(0),                        // 19: unison.local.v1.MediatedPairDirection
+	(MediatedPairState)(0),                            // 20: unison.local.v1.MediatedPairState
+	(MediatedPairCancelReason)(0),                     // 21: unison.local.v1.MediatedPairCancelReason
+	(*NetworkState)(nil),                              // 22: unison.local.v1.NetworkState
+	(*BluetoothState)(nil),                            // 23: unison.local.v1.BluetoothState
+	(*Device)(nil),                                    // 24: unison.local.v1.Device
+	(*FriendsDiscovery)(nil),                          // 25: unison.local.v1.FriendsDiscovery
+	(*Pause)(nil),                                     // 26: unison.local.v1.Pause
+	(*Representation)(nil),                            // 27: unison.local.v1.Representation
+	(*ClipItem)(nil),                                  // 28: unison.local.v1.ClipItem
+	(*Sas)(nil),                                       // 29: unison.local.v1.Sas
+	(*Event)(nil),                                     // 30: unison.local.v1.Event
+	(*PairingWindow)(nil),                             // 31: unison.local.v1.PairingWindow
+	(*PairingQr)(nil),                                 // 32: unison.local.v1.PairingQr
+	(*PairingCandidate)(nil),                          // 33: unison.local.v1.PairingCandidate
+	(*PolicyCell)(nil),                                // 34: unison.local.v1.PolicyCell
+	(*PolicyRow)(nil),                                 // 35: unison.local.v1.PolicyRow
+	(*Settings)(nil),                                  // 36: unison.local.v1.Settings
+	(*GetStatusRequest)(nil),                          // 37: unison.local.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),                         // 38: unison.local.v1.GetStatusResponse
+	(*WatchEventsRequest)(nil),                        // 39: unison.local.v1.WatchEventsRequest
+	(*WatchEventsResponse)(nil),                       // 40: unison.local.v1.WatchEventsResponse
+	(*ListDevicesRequest)(nil),                        // 41: unison.local.v1.ListDevicesRequest
+	(*ListDevicesResponse)(nil),                       // 42: unison.local.v1.ListDevicesResponse
+	(*RenameDeviceRequest)(nil),                       // 43: unison.local.v1.RenameDeviceRequest
+	(*RenameDeviceResponse)(nil),                      // 44: unison.local.v1.RenameDeviceResponse
+	(*RevokeDeviceRequest)(nil),                       // 45: unison.local.v1.RevokeDeviceRequest
+	(*RevokeDeviceResponse)(nil),                      // 46: unison.local.v1.RevokeDeviceResponse
+	(*SetDeviceConfirmationRequest)(nil),              // 47: unison.local.v1.SetDeviceConfirmationRequest
+	(*SetDeviceConfirmationResponse)(nil),             // 48: unison.local.v1.SetDeviceConfirmationResponse
+	(*SetDeviceRemoteSettingsRequest)(nil),            // 49: unison.local.v1.SetDeviceRemoteSettingsRequest
+	(*SetDeviceRemoteSettingsResponse)(nil),           // 50: unison.local.v1.SetDeviceRemoteSettingsResponse
+	(*SetDeviceAutomaticClipboardUpdateRequest)(nil),  // 51: unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest
+	(*SetDeviceAutomaticClipboardUpdateResponse)(nil), // 52: unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse
+	(*SetPeerAddressRequest)(nil),                     // 53: unison.local.v1.SetPeerAddressRequest
+	(*SetPeerAddressResponse)(nil),                    // 54: unison.local.v1.SetPeerAddressResponse
+	(*SetFriendsDiscoveryRequest)(nil),                // 55: unison.local.v1.SetFriendsDiscoveryRequest
+	(*SetFriendsDiscoveryResponse)(nil),               // 56: unison.local.v1.SetFriendsDiscoveryResponse
+	(*OpenPairingWindowRequest)(nil),                  // 57: unison.local.v1.OpenPairingWindowRequest
+	(*OpenPairingWindowResponse)(nil),                 // 58: unison.local.v1.OpenPairingWindowResponse
+	(*ExtendPairingWindowRequest)(nil),                // 59: unison.local.v1.ExtendPairingWindowRequest
+	(*ExtendPairingWindowResponse)(nil),               // 60: unison.local.v1.ExtendPairingWindowResponse
+	(*ClosePairingWindowRequest)(nil),                 // 61: unison.local.v1.ClosePairingWindowRequest
+	(*ClosePairingWindowResponse)(nil),                // 62: unison.local.v1.ClosePairingWindowResponse
+	(*ListPairingCandidatesRequest)(nil),              // 63: unison.local.v1.ListPairingCandidatesRequest
+	(*ListPairingCandidatesResponse)(nil),             // 64: unison.local.v1.ListPairingCandidatesResponse
+	(*StartSasRequest)(nil),                           // 65: unison.local.v1.StartSasRequest
+	(*StartSasResponse)(nil),                          // 66: unison.local.v1.StartSasResponse
+	(*ConfirmSasRequest)(nil),                         // 67: unison.local.v1.ConfirmSasRequest
+	(*ConfirmSasResponse)(nil),                        // 68: unison.local.v1.ConfirmSasResponse
+	(*RejectSasRequest)(nil),                          // 69: unison.local.v1.RejectSasRequest
+	(*RejectSasResponse)(nil),                         // 70: unison.local.v1.RejectSasResponse
+	(*GetPairingQrRequest)(nil),                       // 71: unison.local.v1.GetPairingQrRequest
+	(*GetPairingQrResponse)(nil),                      // 72: unison.local.v1.GetPairingQrResponse
+	(*ScanPairingQrRequest)(nil),                      // 73: unison.local.v1.ScanPairingQrRequest
+	(*ScanPairingQrResponse)(nil),                     // 74: unison.local.v1.ScanPairingQrResponse
+	(*GetClipRequest)(nil),                            // 75: unison.local.v1.GetClipRequest
+	(*GetClipResponse)(nil),                           // 76: unison.local.v1.GetClipResponse
+	(*SetClipRequest)(nil),                            // 77: unison.local.v1.SetClipRequest
+	(*SetClipResponse)(nil),                           // 78: unison.local.v1.SetClipResponse
+	(*HistoryItem)(nil),                               // 79: unison.local.v1.HistoryItem
+	(*ListHistoryRequest)(nil),                        // 80: unison.local.v1.ListHistoryRequest
+	(*ListHistoryResponse)(nil),                       // 81: unison.local.v1.ListHistoryResponse
+	(*GetHistoryItemRequest)(nil),                     // 82: unison.local.v1.GetHistoryItemRequest
+	(*GetHistoryItemResponse)(nil),                    // 83: unison.local.v1.GetHistoryItemResponse
+	(*GetHistoryThumbnailRequest)(nil),                // 84: unison.local.v1.GetHistoryThumbnailRequest
+	(*GetHistoryThumbnailResponse)(nil),               // 85: unison.local.v1.GetHistoryThumbnailResponse
+	(*DeleteHistoryItemRequest)(nil),                  // 86: unison.local.v1.DeleteHistoryItemRequest
+	(*DeleteHistoryItemResponse)(nil),                 // 87: unison.local.v1.DeleteHistoryItemResponse
+	(*ClearHistoryRequest)(nil),                       // 88: unison.local.v1.ClearHistoryRequest
+	(*ClearHistoryResponse)(nil),                      // 89: unison.local.v1.ClearHistoryResponse
+	(*FetchHistoryItemRequest)(nil),                   // 90: unison.local.v1.FetchHistoryItemRequest
+	(*FetchHistoryItemResponse)(nil),                  // 91: unison.local.v1.FetchHistoryItemResponse
+	(*CopyHistoryItemRequest)(nil),                    // 92: unison.local.v1.CopyHistoryItemRequest
+	(*CopyHistoryItemResponse)(nil),                   // 93: unison.local.v1.CopyHistoryItemResponse
+	(*ApplyHistoryItemRequest)(nil),                   // 94: unison.local.v1.ApplyHistoryItemRequest
+	(*ApplyHistoryItemResponse)(nil),                  // 95: unison.local.v1.ApplyHistoryItemResponse
+	(*TransferFile)(nil),                              // 96: unison.local.v1.TransferFile
+	(*Transfer)(nil),                                  // 97: unison.local.v1.Transfer
+	(*SendFilesRequest)(nil),                          // 98: unison.local.v1.SendFilesRequest
+	(*SendFilesResponse)(nil),                         // 99: unison.local.v1.SendFilesResponse
+	(*ListTransfersRequest)(nil),                      // 100: unison.local.v1.ListTransfersRequest
+	(*ListTransfersResponse)(nil),                     // 101: unison.local.v1.ListTransfersResponse
+	(*CancelTransferRequest)(nil),                     // 102: unison.local.v1.CancelTransferRequest
+	(*CancelTransferResponse)(nil),                    // 103: unison.local.v1.CancelTransferResponse
+	(*AcceptTransferRequest)(nil),                     // 104: unison.local.v1.AcceptTransferRequest
+	(*AcceptTransferResponse)(nil),                    // 105: unison.local.v1.AcceptTransferResponse
+	(*RejectTransferRequest)(nil),                     // 106: unison.local.v1.RejectTransferRequest
+	(*RejectTransferResponse)(nil),                    // 107: unison.local.v1.RejectTransferResponse
+	(*ShareRequest)(nil),                              // 108: unison.local.v1.ShareRequest
+	(*ListRequestsRequest)(nil),                       // 109: unison.local.v1.ListRequestsRequest
+	(*ListRequestsResponse)(nil),                      // 110: unison.local.v1.ListRequestsResponse
+	(*DecideRequestRequest)(nil),                      // 111: unison.local.v1.DecideRequestRequest
+	(*DecideRequestResponse)(nil),                     // 112: unison.local.v1.DecideRequestResponse
+	(*GetPauseRequest)(nil),                           // 113: unison.local.v1.GetPauseRequest
+	(*GetPauseResponse)(nil),                          // 114: unison.local.v1.GetPauseResponse
+	(*SetPauseRequest)(nil),                           // 115: unison.local.v1.SetPauseRequest
+	(*SetPauseResponse)(nil),                          // 116: unison.local.v1.SetPauseResponse
+	(*GetSettingsRequest)(nil),                        // 117: unison.local.v1.GetSettingsRequest
+	(*GetSettingsResponse)(nil),                       // 118: unison.local.v1.GetSettingsResponse
+	(*UpdateSettingsRequest)(nil),                     // 119: unison.local.v1.UpdateSettingsRequest
+	(*UpdateSettingsResponse)(nil),                    // 120: unison.local.v1.UpdateSettingsResponse
+	(*ExportSettingsRequest)(nil),                     // 121: unison.local.v1.ExportSettingsRequest
+	(*ExportSettingsResponse)(nil),                    // 122: unison.local.v1.ExportSettingsResponse
+	(*ImportSettingsRequest)(nil),                     // 123: unison.local.v1.ImportSettingsRequest
+	(*ImportSettingsResponse)(nil),                    // 124: unison.local.v1.ImportSettingsResponse
+	(*Relay)(nil),                                     // 125: unison.local.v1.Relay
+	(*GetRelayRequest)(nil),                           // 126: unison.local.v1.GetRelayRequest
+	(*GetRelayResponse)(nil),                          // 127: unison.local.v1.GetRelayResponse
+	(*SetRelayRequest)(nil),                           // 128: unison.local.v1.SetRelayRequest
+	(*SetRelayResponse)(nil),                          // 129: unison.local.v1.SetRelayResponse
+	(*RelayOffRequest)(nil),                           // 130: unison.local.v1.RelayOffRequest
+	(*RelayOffResponse)(nil),                          // 131: unison.local.v1.RelayOffResponse
+	(*RelayCheck)(nil),                                // 132: unison.local.v1.RelayCheck
+	(*TestRelayRequest)(nil),                          // 133: unison.local.v1.TestRelayRequest
+	(*TestRelayResponse)(nil),                         // 134: unison.local.v1.TestRelayResponse
+	(*RetryDeviceRequest)(nil),                        // 135: unison.local.v1.RetryDeviceRequest
+	(*RetryDeviceResponse)(nil),                       // 136: unison.local.v1.RetryDeviceResponse
+	(*MediatedDevice)(nil),                            // 137: unison.local.v1.MediatedDevice
+	(*MediatedPair)(nil),                              // 138: unison.local.v1.MediatedPair
+	(*StartMediatedPairRequest)(nil),                  // 139: unison.local.v1.StartMediatedPairRequest
+	(*StartMediatedPairResponse)(nil),                 // 140: unison.local.v1.StartMediatedPairResponse
+	(*ConfirmMediatedPairRequest)(nil),                // 141: unison.local.v1.ConfirmMediatedPairRequest
+	(*ConfirmMediatedPairResponse)(nil),               // 142: unison.local.v1.ConfirmMediatedPairResponse
+	(*RejectMediatedPairRequest)(nil),                 // 143: unison.local.v1.RejectMediatedPairRequest
+	(*RejectMediatedPairResponse)(nil),                // 144: unison.local.v1.RejectMediatedPairResponse
+	(*CancelMediatedPairRequest)(nil),                 // 145: unison.local.v1.CancelMediatedPairRequest
+	(*CancelMediatedPairResponse)(nil),                // 146: unison.local.v1.CancelMediatedPairResponse
+	(*ListMediatedPairsRequest)(nil),                  // 147: unison.local.v1.ListMediatedPairsRequest
+	(*ListMediatedPairsResponse)(nil),                 // 148: unison.local.v1.ListMediatedPairsResponse
+	nil,                                               // 149: unison.local.v1.PairingCandidate.TxtEntry
 }
 var file_unison_local_v1_local_proto_depIdxs = []int32{
 	3,   // 0: unison.local.v1.BluetoothState.permission:type_name -> unison.local.v1.BluetoothPermission
@@ -9448,12 +9557,12 @@ var file_unison_local_v1_local_proto_depIdxs = []int32{
 	2,   // 11: unison.local.v1.Event.path:type_name -> unison.local.v1.Path
 	28,  // 12: unison.local.v1.Event.item:type_name -> unison.local.v1.ClipItem
 	29,  // 13: unison.local.v1.Event.sas:type_name -> unison.local.v1.Sas
-	95,  // 14: unison.local.v1.Event.transfer:type_name -> unison.local.v1.Transfer
+	97,  // 14: unison.local.v1.Event.transfer:type_name -> unison.local.v1.Transfer
 	15,  // 15: unison.local.v1.Event.pairing_method:type_name -> unison.local.v1.PairingMethod
 	9,   // 16: unison.local.v1.Event.failure_reason:type_name -> unison.local.v1.FailureReason
-	136, // 17: unison.local.v1.Event.mediated_pair:type_name -> unison.local.v1.MediatedPair
+	138, // 17: unison.local.v1.Event.mediated_pair:type_name -> unison.local.v1.MediatedPair
 	23,  // 18: unison.local.v1.Event.bluetooth:type_name -> unison.local.v1.BluetoothState
-	147, // 19: unison.local.v1.PairingCandidate.txt:type_name -> unison.local.v1.PairingCandidate.TxtEntry
+	149, // 19: unison.local.v1.PairingCandidate.txt:type_name -> unison.local.v1.PairingCandidate.TxtEntry
 	16,  // 20: unison.local.v1.PolicyCell.action:type_name -> unison.local.v1.PolicyAction
 	34,  // 21: unison.local.v1.PolicyRow.text:type_name -> unison.local.v1.PolicyCell
 	34,  // 22: unison.local.v1.PolicyRow.image:type_name -> unison.local.v1.PolicyCell
@@ -9484,17 +9593,17 @@ var file_unison_local_v1_local_proto_depIdxs = []int32{
 	28,  // 47: unison.local.v1.HistoryItem.item:type_name -> unison.local.v1.ClipItem
 	5,   // 48: unison.local.v1.ListHistoryRequest.kind:type_name -> unison.local.v1.Kind
 	7,   // 49: unison.local.v1.ListHistoryRequest.screenshot_filter:type_name -> unison.local.v1.ScreenshotFilter
-	77,  // 50: unison.local.v1.ListHistoryResponse.items:type_name -> unison.local.v1.HistoryItem
-	77,  // 51: unison.local.v1.GetHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
-	77,  // 52: unison.local.v1.FetchHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
+	79,  // 50: unison.local.v1.ListHistoryResponse.items:type_name -> unison.local.v1.HistoryItem
+	79,  // 51: unison.local.v1.GetHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
+	79,  // 52: unison.local.v1.FetchHistoryItemResponse.item:type_name -> unison.local.v1.HistoryItem
 	13,  // 53: unison.local.v1.Transfer.direction:type_name -> unison.local.v1.TransferDirection
 	14,  // 54: unison.local.v1.Transfer.state:type_name -> unison.local.v1.TransferState
-	94,  // 55: unison.local.v1.Transfer.files:type_name -> unison.local.v1.TransferFile
-	95,  // 56: unison.local.v1.SendFilesResponse.transfers:type_name -> unison.local.v1.Transfer
-	95,  // 57: unison.local.v1.ListTransfersResponse.transfers:type_name -> unison.local.v1.Transfer
-	94,  // 58: unison.local.v1.ShareRequest.files:type_name -> unison.local.v1.TransferFile
-	106, // 59: unison.local.v1.ListRequestsResponse.requests:type_name -> unison.local.v1.ShareRequest
-	106, // 60: unison.local.v1.DecideRequestResponse.request:type_name -> unison.local.v1.ShareRequest
+	96,  // 55: unison.local.v1.Transfer.files:type_name -> unison.local.v1.TransferFile
+	97,  // 56: unison.local.v1.SendFilesResponse.transfers:type_name -> unison.local.v1.Transfer
+	97,  // 57: unison.local.v1.ListTransfersResponse.transfers:type_name -> unison.local.v1.Transfer
+	96,  // 58: unison.local.v1.ShareRequest.files:type_name -> unison.local.v1.TransferFile
+	108, // 59: unison.local.v1.ListRequestsResponse.requests:type_name -> unison.local.v1.ShareRequest
+	108, // 60: unison.local.v1.DecideRequestResponse.request:type_name -> unison.local.v1.ShareRequest
 	26,  // 61: unison.local.v1.GetPauseResponse.pause:type_name -> unison.local.v1.Pause
 	12,  // 62: unison.local.v1.SetPauseRequest.mode:type_name -> unison.local.v1.PauseMode
 	26,  // 63: unison.local.v1.SetPauseResponse.pause:type_name -> unison.local.v1.Pause
@@ -9506,29 +9615,29 @@ var file_unison_local_v1_local_proto_depIdxs = []int32{
 	36,  // 69: unison.local.v1.UpdateSettingsResponse.settings:type_name -> unison.local.v1.Settings
 	36,  // 70: unison.local.v1.ImportSettingsResponse.settings:type_name -> unison.local.v1.Settings
 	17,  // 71: unison.local.v1.Relay.transport:type_name -> unison.local.v1.RelayTransport
-	123, // 72: unison.local.v1.GetRelayResponse.relay:type_name -> unison.local.v1.Relay
-	123, // 73: unison.local.v1.SetRelayResponse.relay:type_name -> unison.local.v1.Relay
-	123, // 74: unison.local.v1.RelayOffResponse.relay:type_name -> unison.local.v1.Relay
+	125, // 72: unison.local.v1.GetRelayResponse.relay:type_name -> unison.local.v1.Relay
+	125, // 73: unison.local.v1.SetRelayResponse.relay:type_name -> unison.local.v1.Relay
+	125, // 74: unison.local.v1.RelayOffResponse.relay:type_name -> unison.local.v1.Relay
 	17,  // 75: unison.local.v1.RelayCheck.transport:type_name -> unison.local.v1.RelayTransport
 	18,  // 76: unison.local.v1.RelayCheck.failure:type_name -> unison.local.v1.RelayCheckFailure
-	130, // 77: unison.local.v1.TestRelayResponse.quic:type_name -> unison.local.v1.RelayCheck
-	130, // 78: unison.local.v1.TestRelayResponse.websocket:type_name -> unison.local.v1.RelayCheck
+	132, // 77: unison.local.v1.TestRelayResponse.quic:type_name -> unison.local.v1.RelayCheck
+	132, // 78: unison.local.v1.TestRelayResponse.websocket:type_name -> unison.local.v1.RelayCheck
 	1,   // 79: unison.local.v1.MediatedDevice.platform:type_name -> unison.local.v1.Platform
 	19,  // 80: unison.local.v1.MediatedPair.direction:type_name -> unison.local.v1.MediatedPairDirection
 	20,  // 81: unison.local.v1.MediatedPair.state:type_name -> unison.local.v1.MediatedPairState
 	0,   // 82: unison.local.v1.MediatedPair.role:type_name -> unison.local.v1.Role
-	135, // 83: unison.local.v1.MediatedPair.mediator:type_name -> unison.local.v1.MediatedDevice
-	135, // 84: unison.local.v1.MediatedPair.peer_a:type_name -> unison.local.v1.MediatedDevice
-	135, // 85: unison.local.v1.MediatedPair.peer_b:type_name -> unison.local.v1.MediatedDevice
-	135, // 86: unison.local.v1.MediatedPair.peer:type_name -> unison.local.v1.MediatedDevice
+	137, // 83: unison.local.v1.MediatedPair.mediator:type_name -> unison.local.v1.MediatedDevice
+	137, // 84: unison.local.v1.MediatedPair.peer_a:type_name -> unison.local.v1.MediatedDevice
+	137, // 85: unison.local.v1.MediatedPair.peer_b:type_name -> unison.local.v1.MediatedDevice
+	137, // 86: unison.local.v1.MediatedPair.peer:type_name -> unison.local.v1.MediatedDevice
 	29,  // 87: unison.local.v1.MediatedPair.sas:type_name -> unison.local.v1.Sas
 	21,  // 88: unison.local.v1.MediatedPair.cancel_reason:type_name -> unison.local.v1.MediatedPairCancelReason
 	0,   // 89: unison.local.v1.StartMediatedPairRequest.role:type_name -> unison.local.v1.Role
-	136, // 90: unison.local.v1.StartMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	136, // 91: unison.local.v1.ConfirmMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	136, // 92: unison.local.v1.RejectMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	136, // 93: unison.local.v1.CancelMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
-	136, // 94: unison.local.v1.ListMediatedPairsResponse.pairs:type_name -> unison.local.v1.MediatedPair
+	138, // 90: unison.local.v1.StartMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	138, // 91: unison.local.v1.ConfirmMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	138, // 92: unison.local.v1.RejectMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	138, // 93: unison.local.v1.CancelMediatedPairResponse.pair:type_name -> unison.local.v1.MediatedPair
+	138, // 94: unison.local.v1.ListMediatedPairsResponse.pairs:type_name -> unison.local.v1.MediatedPair
 	37,  // 95: unison.local.v1.UnisonService.GetStatus:input_type -> unison.local.v1.GetStatusRequest
 	39,  // 96: unison.local.v1.UnisonService.WatchEvents:input_type -> unison.local.v1.WatchEventsRequest
 	41,  // 97: unison.local.v1.UnisonService.ListDevices:input_type -> unison.local.v1.ListDevicesRequest
@@ -9536,103 +9645,105 @@ var file_unison_local_v1_local_proto_depIdxs = []int32{
 	45,  // 99: unison.local.v1.UnisonService.RevokeDevice:input_type -> unison.local.v1.RevokeDeviceRequest
 	47,  // 100: unison.local.v1.UnisonService.SetDeviceConfirmation:input_type -> unison.local.v1.SetDeviceConfirmationRequest
 	49,  // 101: unison.local.v1.UnisonService.SetDeviceRemoteSettings:input_type -> unison.local.v1.SetDeviceRemoteSettingsRequest
-	51,  // 102: unison.local.v1.UnisonService.SetPeerAddress:input_type -> unison.local.v1.SetPeerAddressRequest
-	133, // 103: unison.local.v1.UnisonService.RetryDevice:input_type -> unison.local.v1.RetryDeviceRequest
-	55,  // 104: unison.local.v1.UnisonService.OpenPairingWindow:input_type -> unison.local.v1.OpenPairingWindowRequest
-	57,  // 105: unison.local.v1.UnisonService.ExtendPairingWindow:input_type -> unison.local.v1.ExtendPairingWindowRequest
-	59,  // 106: unison.local.v1.UnisonService.ClosePairingWindow:input_type -> unison.local.v1.ClosePairingWindowRequest
-	61,  // 107: unison.local.v1.UnisonService.ListPairingCandidates:input_type -> unison.local.v1.ListPairingCandidatesRequest
-	63,  // 108: unison.local.v1.UnisonService.StartSas:input_type -> unison.local.v1.StartSasRequest
-	65,  // 109: unison.local.v1.UnisonService.ConfirmSas:input_type -> unison.local.v1.ConfirmSasRequest
-	67,  // 110: unison.local.v1.UnisonService.RejectSas:input_type -> unison.local.v1.RejectSasRequest
-	69,  // 111: unison.local.v1.UnisonService.GetPairingQr:input_type -> unison.local.v1.GetPairingQrRequest
-	71,  // 112: unison.local.v1.UnisonService.ScanPairingQr:input_type -> unison.local.v1.ScanPairingQrRequest
-	73,  // 113: unison.local.v1.UnisonService.GetClip:input_type -> unison.local.v1.GetClipRequest
-	75,  // 114: unison.local.v1.UnisonService.SetClip:input_type -> unison.local.v1.SetClipRequest
-	78,  // 115: unison.local.v1.UnisonService.ListHistory:input_type -> unison.local.v1.ListHistoryRequest
-	80,  // 116: unison.local.v1.UnisonService.GetHistoryItem:input_type -> unison.local.v1.GetHistoryItemRequest
-	82,  // 117: unison.local.v1.UnisonService.GetHistoryThumbnail:input_type -> unison.local.v1.GetHistoryThumbnailRequest
-	84,  // 118: unison.local.v1.UnisonService.DeleteHistoryItem:input_type -> unison.local.v1.DeleteHistoryItemRequest
-	86,  // 119: unison.local.v1.UnisonService.ClearHistory:input_type -> unison.local.v1.ClearHistoryRequest
-	88,  // 120: unison.local.v1.UnisonService.FetchHistoryItem:input_type -> unison.local.v1.FetchHistoryItemRequest
-	90,  // 121: unison.local.v1.UnisonService.CopyHistoryItem:input_type -> unison.local.v1.CopyHistoryItemRequest
-	92,  // 122: unison.local.v1.UnisonService.ApplyHistoryItem:input_type -> unison.local.v1.ApplyHistoryItemRequest
-	96,  // 123: unison.local.v1.UnisonService.SendFiles:input_type -> unison.local.v1.SendFilesRequest
-	98,  // 124: unison.local.v1.UnisonService.ListTransfers:input_type -> unison.local.v1.ListTransfersRequest
-	100, // 125: unison.local.v1.UnisonService.CancelTransfer:input_type -> unison.local.v1.CancelTransferRequest
-	102, // 126: unison.local.v1.UnisonService.AcceptTransfer:input_type -> unison.local.v1.AcceptTransferRequest
-	104, // 127: unison.local.v1.UnisonService.RejectTransfer:input_type -> unison.local.v1.RejectTransferRequest
-	53,  // 128: unison.local.v1.UnisonService.SetFriendsDiscovery:input_type -> unison.local.v1.SetFriendsDiscoveryRequest
-	137, // 129: unison.local.v1.UnisonService.StartMediatedPair:input_type -> unison.local.v1.StartMediatedPairRequest
-	139, // 130: unison.local.v1.UnisonService.ConfirmMediatedPair:input_type -> unison.local.v1.ConfirmMediatedPairRequest
-	141, // 131: unison.local.v1.UnisonService.RejectMediatedPair:input_type -> unison.local.v1.RejectMediatedPairRequest
-	143, // 132: unison.local.v1.UnisonService.CancelMediatedPair:input_type -> unison.local.v1.CancelMediatedPairRequest
-	145, // 133: unison.local.v1.UnisonService.ListMediatedPairs:input_type -> unison.local.v1.ListMediatedPairsRequest
-	107, // 134: unison.local.v1.UnisonService.ListRequests:input_type -> unison.local.v1.ListRequestsRequest
-	109, // 135: unison.local.v1.UnisonService.DecideRequest:input_type -> unison.local.v1.DecideRequestRequest
-	111, // 136: unison.local.v1.UnisonService.GetPause:input_type -> unison.local.v1.GetPauseRequest
-	113, // 137: unison.local.v1.UnisonService.SetPause:input_type -> unison.local.v1.SetPauseRequest
-	115, // 138: unison.local.v1.UnisonService.GetSettings:input_type -> unison.local.v1.GetSettingsRequest
-	117, // 139: unison.local.v1.UnisonService.UpdateSettings:input_type -> unison.local.v1.UpdateSettingsRequest
-	119, // 140: unison.local.v1.UnisonService.ExportSettings:input_type -> unison.local.v1.ExportSettingsRequest
-	121, // 141: unison.local.v1.UnisonService.ImportSettings:input_type -> unison.local.v1.ImportSettingsRequest
-	124, // 142: unison.local.v1.UnisonService.GetRelay:input_type -> unison.local.v1.GetRelayRequest
-	126, // 143: unison.local.v1.UnisonService.SetRelay:input_type -> unison.local.v1.SetRelayRequest
-	128, // 144: unison.local.v1.UnisonService.RelayOff:input_type -> unison.local.v1.RelayOffRequest
-	131, // 145: unison.local.v1.UnisonService.TestRelay:input_type -> unison.local.v1.TestRelayRequest
-	38,  // 146: unison.local.v1.UnisonService.GetStatus:output_type -> unison.local.v1.GetStatusResponse
-	40,  // 147: unison.local.v1.UnisonService.WatchEvents:output_type -> unison.local.v1.WatchEventsResponse
-	42,  // 148: unison.local.v1.UnisonService.ListDevices:output_type -> unison.local.v1.ListDevicesResponse
-	44,  // 149: unison.local.v1.UnisonService.RenameDevice:output_type -> unison.local.v1.RenameDeviceResponse
-	46,  // 150: unison.local.v1.UnisonService.RevokeDevice:output_type -> unison.local.v1.RevokeDeviceResponse
-	48,  // 151: unison.local.v1.UnisonService.SetDeviceConfirmation:output_type -> unison.local.v1.SetDeviceConfirmationResponse
-	50,  // 152: unison.local.v1.UnisonService.SetDeviceRemoteSettings:output_type -> unison.local.v1.SetDeviceRemoteSettingsResponse
-	52,  // 153: unison.local.v1.UnisonService.SetPeerAddress:output_type -> unison.local.v1.SetPeerAddressResponse
-	134, // 154: unison.local.v1.UnisonService.RetryDevice:output_type -> unison.local.v1.RetryDeviceResponse
-	56,  // 155: unison.local.v1.UnisonService.OpenPairingWindow:output_type -> unison.local.v1.OpenPairingWindowResponse
-	58,  // 156: unison.local.v1.UnisonService.ExtendPairingWindow:output_type -> unison.local.v1.ExtendPairingWindowResponse
-	60,  // 157: unison.local.v1.UnisonService.ClosePairingWindow:output_type -> unison.local.v1.ClosePairingWindowResponse
-	62,  // 158: unison.local.v1.UnisonService.ListPairingCandidates:output_type -> unison.local.v1.ListPairingCandidatesResponse
-	64,  // 159: unison.local.v1.UnisonService.StartSas:output_type -> unison.local.v1.StartSasResponse
-	66,  // 160: unison.local.v1.UnisonService.ConfirmSas:output_type -> unison.local.v1.ConfirmSasResponse
-	68,  // 161: unison.local.v1.UnisonService.RejectSas:output_type -> unison.local.v1.RejectSasResponse
-	70,  // 162: unison.local.v1.UnisonService.GetPairingQr:output_type -> unison.local.v1.GetPairingQrResponse
-	72,  // 163: unison.local.v1.UnisonService.ScanPairingQr:output_type -> unison.local.v1.ScanPairingQrResponse
-	74,  // 164: unison.local.v1.UnisonService.GetClip:output_type -> unison.local.v1.GetClipResponse
-	76,  // 165: unison.local.v1.UnisonService.SetClip:output_type -> unison.local.v1.SetClipResponse
-	79,  // 166: unison.local.v1.UnisonService.ListHistory:output_type -> unison.local.v1.ListHistoryResponse
-	81,  // 167: unison.local.v1.UnisonService.GetHistoryItem:output_type -> unison.local.v1.GetHistoryItemResponse
-	83,  // 168: unison.local.v1.UnisonService.GetHistoryThumbnail:output_type -> unison.local.v1.GetHistoryThumbnailResponse
-	85,  // 169: unison.local.v1.UnisonService.DeleteHistoryItem:output_type -> unison.local.v1.DeleteHistoryItemResponse
-	87,  // 170: unison.local.v1.UnisonService.ClearHistory:output_type -> unison.local.v1.ClearHistoryResponse
-	89,  // 171: unison.local.v1.UnisonService.FetchHistoryItem:output_type -> unison.local.v1.FetchHistoryItemResponse
-	91,  // 172: unison.local.v1.UnisonService.CopyHistoryItem:output_type -> unison.local.v1.CopyHistoryItemResponse
-	93,  // 173: unison.local.v1.UnisonService.ApplyHistoryItem:output_type -> unison.local.v1.ApplyHistoryItemResponse
-	97,  // 174: unison.local.v1.UnisonService.SendFiles:output_type -> unison.local.v1.SendFilesResponse
-	99,  // 175: unison.local.v1.UnisonService.ListTransfers:output_type -> unison.local.v1.ListTransfersResponse
-	101, // 176: unison.local.v1.UnisonService.CancelTransfer:output_type -> unison.local.v1.CancelTransferResponse
-	103, // 177: unison.local.v1.UnisonService.AcceptTransfer:output_type -> unison.local.v1.AcceptTransferResponse
-	105, // 178: unison.local.v1.UnisonService.RejectTransfer:output_type -> unison.local.v1.RejectTransferResponse
-	54,  // 179: unison.local.v1.UnisonService.SetFriendsDiscovery:output_type -> unison.local.v1.SetFriendsDiscoveryResponse
-	138, // 180: unison.local.v1.UnisonService.StartMediatedPair:output_type -> unison.local.v1.StartMediatedPairResponse
-	140, // 181: unison.local.v1.UnisonService.ConfirmMediatedPair:output_type -> unison.local.v1.ConfirmMediatedPairResponse
-	142, // 182: unison.local.v1.UnisonService.RejectMediatedPair:output_type -> unison.local.v1.RejectMediatedPairResponse
-	144, // 183: unison.local.v1.UnisonService.CancelMediatedPair:output_type -> unison.local.v1.CancelMediatedPairResponse
-	146, // 184: unison.local.v1.UnisonService.ListMediatedPairs:output_type -> unison.local.v1.ListMediatedPairsResponse
-	108, // 185: unison.local.v1.UnisonService.ListRequests:output_type -> unison.local.v1.ListRequestsResponse
-	110, // 186: unison.local.v1.UnisonService.DecideRequest:output_type -> unison.local.v1.DecideRequestResponse
-	112, // 187: unison.local.v1.UnisonService.GetPause:output_type -> unison.local.v1.GetPauseResponse
-	114, // 188: unison.local.v1.UnisonService.SetPause:output_type -> unison.local.v1.SetPauseResponse
-	116, // 189: unison.local.v1.UnisonService.GetSettings:output_type -> unison.local.v1.GetSettingsResponse
-	118, // 190: unison.local.v1.UnisonService.UpdateSettings:output_type -> unison.local.v1.UpdateSettingsResponse
-	120, // 191: unison.local.v1.UnisonService.ExportSettings:output_type -> unison.local.v1.ExportSettingsResponse
-	122, // 192: unison.local.v1.UnisonService.ImportSettings:output_type -> unison.local.v1.ImportSettingsResponse
-	125, // 193: unison.local.v1.UnisonService.GetRelay:output_type -> unison.local.v1.GetRelayResponse
-	127, // 194: unison.local.v1.UnisonService.SetRelay:output_type -> unison.local.v1.SetRelayResponse
-	129, // 195: unison.local.v1.UnisonService.RelayOff:output_type -> unison.local.v1.RelayOffResponse
-	132, // 196: unison.local.v1.UnisonService.TestRelay:output_type -> unison.local.v1.TestRelayResponse
-	146, // [146:197] is the sub-list for method output_type
-	95,  // [95:146] is the sub-list for method input_type
+	51,  // 102: unison.local.v1.UnisonService.SetDeviceAutomaticClipboardUpdate:input_type -> unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest
+	53,  // 103: unison.local.v1.UnisonService.SetPeerAddress:input_type -> unison.local.v1.SetPeerAddressRequest
+	135, // 104: unison.local.v1.UnisonService.RetryDevice:input_type -> unison.local.v1.RetryDeviceRequest
+	57,  // 105: unison.local.v1.UnisonService.OpenPairingWindow:input_type -> unison.local.v1.OpenPairingWindowRequest
+	59,  // 106: unison.local.v1.UnisonService.ExtendPairingWindow:input_type -> unison.local.v1.ExtendPairingWindowRequest
+	61,  // 107: unison.local.v1.UnisonService.ClosePairingWindow:input_type -> unison.local.v1.ClosePairingWindowRequest
+	63,  // 108: unison.local.v1.UnisonService.ListPairingCandidates:input_type -> unison.local.v1.ListPairingCandidatesRequest
+	65,  // 109: unison.local.v1.UnisonService.StartSas:input_type -> unison.local.v1.StartSasRequest
+	67,  // 110: unison.local.v1.UnisonService.ConfirmSas:input_type -> unison.local.v1.ConfirmSasRequest
+	69,  // 111: unison.local.v1.UnisonService.RejectSas:input_type -> unison.local.v1.RejectSasRequest
+	71,  // 112: unison.local.v1.UnisonService.GetPairingQr:input_type -> unison.local.v1.GetPairingQrRequest
+	73,  // 113: unison.local.v1.UnisonService.ScanPairingQr:input_type -> unison.local.v1.ScanPairingQrRequest
+	75,  // 114: unison.local.v1.UnisonService.GetClip:input_type -> unison.local.v1.GetClipRequest
+	77,  // 115: unison.local.v1.UnisonService.SetClip:input_type -> unison.local.v1.SetClipRequest
+	80,  // 116: unison.local.v1.UnisonService.ListHistory:input_type -> unison.local.v1.ListHistoryRequest
+	82,  // 117: unison.local.v1.UnisonService.GetHistoryItem:input_type -> unison.local.v1.GetHistoryItemRequest
+	84,  // 118: unison.local.v1.UnisonService.GetHistoryThumbnail:input_type -> unison.local.v1.GetHistoryThumbnailRequest
+	86,  // 119: unison.local.v1.UnisonService.DeleteHistoryItem:input_type -> unison.local.v1.DeleteHistoryItemRequest
+	88,  // 120: unison.local.v1.UnisonService.ClearHistory:input_type -> unison.local.v1.ClearHistoryRequest
+	90,  // 121: unison.local.v1.UnisonService.FetchHistoryItem:input_type -> unison.local.v1.FetchHistoryItemRequest
+	92,  // 122: unison.local.v1.UnisonService.CopyHistoryItem:input_type -> unison.local.v1.CopyHistoryItemRequest
+	94,  // 123: unison.local.v1.UnisonService.ApplyHistoryItem:input_type -> unison.local.v1.ApplyHistoryItemRequest
+	98,  // 124: unison.local.v1.UnisonService.SendFiles:input_type -> unison.local.v1.SendFilesRequest
+	100, // 125: unison.local.v1.UnisonService.ListTransfers:input_type -> unison.local.v1.ListTransfersRequest
+	102, // 126: unison.local.v1.UnisonService.CancelTransfer:input_type -> unison.local.v1.CancelTransferRequest
+	104, // 127: unison.local.v1.UnisonService.AcceptTransfer:input_type -> unison.local.v1.AcceptTransferRequest
+	106, // 128: unison.local.v1.UnisonService.RejectTransfer:input_type -> unison.local.v1.RejectTransferRequest
+	55,  // 129: unison.local.v1.UnisonService.SetFriendsDiscovery:input_type -> unison.local.v1.SetFriendsDiscoveryRequest
+	139, // 130: unison.local.v1.UnisonService.StartMediatedPair:input_type -> unison.local.v1.StartMediatedPairRequest
+	141, // 131: unison.local.v1.UnisonService.ConfirmMediatedPair:input_type -> unison.local.v1.ConfirmMediatedPairRequest
+	143, // 132: unison.local.v1.UnisonService.RejectMediatedPair:input_type -> unison.local.v1.RejectMediatedPairRequest
+	145, // 133: unison.local.v1.UnisonService.CancelMediatedPair:input_type -> unison.local.v1.CancelMediatedPairRequest
+	147, // 134: unison.local.v1.UnisonService.ListMediatedPairs:input_type -> unison.local.v1.ListMediatedPairsRequest
+	109, // 135: unison.local.v1.UnisonService.ListRequests:input_type -> unison.local.v1.ListRequestsRequest
+	111, // 136: unison.local.v1.UnisonService.DecideRequest:input_type -> unison.local.v1.DecideRequestRequest
+	113, // 137: unison.local.v1.UnisonService.GetPause:input_type -> unison.local.v1.GetPauseRequest
+	115, // 138: unison.local.v1.UnisonService.SetPause:input_type -> unison.local.v1.SetPauseRequest
+	117, // 139: unison.local.v1.UnisonService.GetSettings:input_type -> unison.local.v1.GetSettingsRequest
+	119, // 140: unison.local.v1.UnisonService.UpdateSettings:input_type -> unison.local.v1.UpdateSettingsRequest
+	121, // 141: unison.local.v1.UnisonService.ExportSettings:input_type -> unison.local.v1.ExportSettingsRequest
+	123, // 142: unison.local.v1.UnisonService.ImportSettings:input_type -> unison.local.v1.ImportSettingsRequest
+	126, // 143: unison.local.v1.UnisonService.GetRelay:input_type -> unison.local.v1.GetRelayRequest
+	128, // 144: unison.local.v1.UnisonService.SetRelay:input_type -> unison.local.v1.SetRelayRequest
+	130, // 145: unison.local.v1.UnisonService.RelayOff:input_type -> unison.local.v1.RelayOffRequest
+	133, // 146: unison.local.v1.UnisonService.TestRelay:input_type -> unison.local.v1.TestRelayRequest
+	38,  // 147: unison.local.v1.UnisonService.GetStatus:output_type -> unison.local.v1.GetStatusResponse
+	40,  // 148: unison.local.v1.UnisonService.WatchEvents:output_type -> unison.local.v1.WatchEventsResponse
+	42,  // 149: unison.local.v1.UnisonService.ListDevices:output_type -> unison.local.v1.ListDevicesResponse
+	44,  // 150: unison.local.v1.UnisonService.RenameDevice:output_type -> unison.local.v1.RenameDeviceResponse
+	46,  // 151: unison.local.v1.UnisonService.RevokeDevice:output_type -> unison.local.v1.RevokeDeviceResponse
+	48,  // 152: unison.local.v1.UnisonService.SetDeviceConfirmation:output_type -> unison.local.v1.SetDeviceConfirmationResponse
+	50,  // 153: unison.local.v1.UnisonService.SetDeviceRemoteSettings:output_type -> unison.local.v1.SetDeviceRemoteSettingsResponse
+	52,  // 154: unison.local.v1.UnisonService.SetDeviceAutomaticClipboardUpdate:output_type -> unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse
+	54,  // 155: unison.local.v1.UnisonService.SetPeerAddress:output_type -> unison.local.v1.SetPeerAddressResponse
+	136, // 156: unison.local.v1.UnisonService.RetryDevice:output_type -> unison.local.v1.RetryDeviceResponse
+	58,  // 157: unison.local.v1.UnisonService.OpenPairingWindow:output_type -> unison.local.v1.OpenPairingWindowResponse
+	60,  // 158: unison.local.v1.UnisonService.ExtendPairingWindow:output_type -> unison.local.v1.ExtendPairingWindowResponse
+	62,  // 159: unison.local.v1.UnisonService.ClosePairingWindow:output_type -> unison.local.v1.ClosePairingWindowResponse
+	64,  // 160: unison.local.v1.UnisonService.ListPairingCandidates:output_type -> unison.local.v1.ListPairingCandidatesResponse
+	66,  // 161: unison.local.v1.UnisonService.StartSas:output_type -> unison.local.v1.StartSasResponse
+	68,  // 162: unison.local.v1.UnisonService.ConfirmSas:output_type -> unison.local.v1.ConfirmSasResponse
+	70,  // 163: unison.local.v1.UnisonService.RejectSas:output_type -> unison.local.v1.RejectSasResponse
+	72,  // 164: unison.local.v1.UnisonService.GetPairingQr:output_type -> unison.local.v1.GetPairingQrResponse
+	74,  // 165: unison.local.v1.UnisonService.ScanPairingQr:output_type -> unison.local.v1.ScanPairingQrResponse
+	76,  // 166: unison.local.v1.UnisonService.GetClip:output_type -> unison.local.v1.GetClipResponse
+	78,  // 167: unison.local.v1.UnisonService.SetClip:output_type -> unison.local.v1.SetClipResponse
+	81,  // 168: unison.local.v1.UnisonService.ListHistory:output_type -> unison.local.v1.ListHistoryResponse
+	83,  // 169: unison.local.v1.UnisonService.GetHistoryItem:output_type -> unison.local.v1.GetHistoryItemResponse
+	85,  // 170: unison.local.v1.UnisonService.GetHistoryThumbnail:output_type -> unison.local.v1.GetHistoryThumbnailResponse
+	87,  // 171: unison.local.v1.UnisonService.DeleteHistoryItem:output_type -> unison.local.v1.DeleteHistoryItemResponse
+	89,  // 172: unison.local.v1.UnisonService.ClearHistory:output_type -> unison.local.v1.ClearHistoryResponse
+	91,  // 173: unison.local.v1.UnisonService.FetchHistoryItem:output_type -> unison.local.v1.FetchHistoryItemResponse
+	93,  // 174: unison.local.v1.UnisonService.CopyHistoryItem:output_type -> unison.local.v1.CopyHistoryItemResponse
+	95,  // 175: unison.local.v1.UnisonService.ApplyHistoryItem:output_type -> unison.local.v1.ApplyHistoryItemResponse
+	99,  // 176: unison.local.v1.UnisonService.SendFiles:output_type -> unison.local.v1.SendFilesResponse
+	101, // 177: unison.local.v1.UnisonService.ListTransfers:output_type -> unison.local.v1.ListTransfersResponse
+	103, // 178: unison.local.v1.UnisonService.CancelTransfer:output_type -> unison.local.v1.CancelTransferResponse
+	105, // 179: unison.local.v1.UnisonService.AcceptTransfer:output_type -> unison.local.v1.AcceptTransferResponse
+	107, // 180: unison.local.v1.UnisonService.RejectTransfer:output_type -> unison.local.v1.RejectTransferResponse
+	56,  // 181: unison.local.v1.UnisonService.SetFriendsDiscovery:output_type -> unison.local.v1.SetFriendsDiscoveryResponse
+	140, // 182: unison.local.v1.UnisonService.StartMediatedPair:output_type -> unison.local.v1.StartMediatedPairResponse
+	142, // 183: unison.local.v1.UnisonService.ConfirmMediatedPair:output_type -> unison.local.v1.ConfirmMediatedPairResponse
+	144, // 184: unison.local.v1.UnisonService.RejectMediatedPair:output_type -> unison.local.v1.RejectMediatedPairResponse
+	146, // 185: unison.local.v1.UnisonService.CancelMediatedPair:output_type -> unison.local.v1.CancelMediatedPairResponse
+	148, // 186: unison.local.v1.UnisonService.ListMediatedPairs:output_type -> unison.local.v1.ListMediatedPairsResponse
+	110, // 187: unison.local.v1.UnisonService.ListRequests:output_type -> unison.local.v1.ListRequestsResponse
+	112, // 188: unison.local.v1.UnisonService.DecideRequest:output_type -> unison.local.v1.DecideRequestResponse
+	114, // 189: unison.local.v1.UnisonService.GetPause:output_type -> unison.local.v1.GetPauseResponse
+	116, // 190: unison.local.v1.UnisonService.SetPause:output_type -> unison.local.v1.SetPauseResponse
+	118, // 191: unison.local.v1.UnisonService.GetSettings:output_type -> unison.local.v1.GetSettingsResponse
+	120, // 192: unison.local.v1.UnisonService.UpdateSettings:output_type -> unison.local.v1.UpdateSettingsResponse
+	122, // 193: unison.local.v1.UnisonService.ExportSettings:output_type -> unison.local.v1.ExportSettingsResponse
+	124, // 194: unison.local.v1.UnisonService.ImportSettings:output_type -> unison.local.v1.ImportSettingsResponse
+	127, // 195: unison.local.v1.UnisonService.GetRelay:output_type -> unison.local.v1.GetRelayResponse
+	129, // 196: unison.local.v1.UnisonService.SetRelay:output_type -> unison.local.v1.SetRelayResponse
+	131, // 197: unison.local.v1.UnisonService.RelayOff:output_type -> unison.local.v1.RelayOffResponse
+	134, // 198: unison.local.v1.UnisonService.TestRelay:output_type -> unison.local.v1.TestRelayResponse
+	147, // [147:199] is the sub-list for method output_type
+	95,  // [95:147] is the sub-list for method input_type
 	95,  // [95:95] is the sub-list for extension type_name
 	95,  // [95:95] is the sub-list for extension extendee
 	0,   // [0:95] is the sub-list for field type_name
@@ -9645,16 +9756,16 @@ func file_unison_local_v1_local_proto_init() {
 	}
 	file_unison_local_v1_local_proto_msgTypes[12].OneofWrappers = []any{}
 	file_unison_local_v1_local_proto_msgTypes[13].OneofWrappers = []any{}
-	file_unison_local_v1_local_proto_msgTypes[95].OneofWrappers = []any{}
-	file_unison_local_v1_local_proto_msgTypes[104].OneofWrappers = []any{}
-	file_unison_local_v1_local_proto_msgTypes[109].OneofWrappers = []any{}
+	file_unison_local_v1_local_proto_msgTypes[97].OneofWrappers = []any{}
+	file_unison_local_v1_local_proto_msgTypes[106].OneofWrappers = []any{}
+	file_unison_local_v1_local_proto_msgTypes[111].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_unison_local_v1_local_proto_rawDesc), len(file_unison_local_v1_local_proto_rawDesc)),
 			NumEnums:      22,
-			NumMessages:   126,
+			NumMessages:   128,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

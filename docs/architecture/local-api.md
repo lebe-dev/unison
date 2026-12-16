@@ -174,7 +174,7 @@ call is not implemented, and the daemon passes the clipboard pipeline of the nod
 | Group | Methods |
 |-------|---------|
 | Status | `GetStatus`, `WatchEvents` |
-| Devices | `ListDevices`, `RenameDevice`, `RevokeDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetPeerAddress`, `RetryDevice` |
+| Devices | `ListDevices`, `RenameDevice`, `RevokeDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetDeviceAutomaticClipboardUpdate`, `SetPeerAddress`, `RetryDevice` |
 | Pairing | `OpenPairingWindow`, `ExtendPairingWindow`, `ClosePairingWindow`, `ListPairingCandidates`, `StartSas`, `ConfirmSas`, `RejectSas` |
 | Pairing by QR | `GetPairingQr`, `ScanPairingQr` |
 | Introductions | `StartMediatedPair`, `ConfirmMediatedPair`, `RejectMediatedPair`, `CancelMediatedPair`, `ListMediatedPairs` |
@@ -197,7 +197,9 @@ device list also report whether the other side is newer, so a client can tell th
 instead of only reporting a version number.
 
 Device IDs are lowercase hex and times are unix milliseconds. `GetClip` returns the latest clipboard
-item. The settings hold the device name, the confirmation flags of the local device, the blob store
+item. Each Personal device reports whether this device automatically updates its clipboard with
+captured items; the preference is local to this device, enabled by default and can be changed while
+the device is offline. The settings hold the device name, the confirmation flags of the local device, the blob store
 limit, the downloads directory, the lifetimes, the Bluetooth path and the network policy; a change
 applies at once. `ExportSettings` writes them as a JSON document and `ImportSettings` applies one,
 with the keys the document carries and the stored values for the rest; see

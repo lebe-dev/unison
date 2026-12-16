@@ -79,6 +79,32 @@ func (n *Node) SetPeerAllowRemoteSettings(ctx context.Context, id model.DeviceID
 	return nil
 }
 
+// SetAutomaticClipboardUpdate stores whether this device automatically updates
+// the clipboard of a Personal peer with captured items. The preference is local
+// to this device and applies while the peer is offline.
+func (n *Node) SetAutomaticClipboardUpdate(ctx context.Context, id model.DeviceID, enabled bool) error {
+	if err := n.usable(); err != nil {
+		return err
+	}
+	if id == n.DeviceID() {
+		return fmt.Errorf("%w: this device is not a paired device", trust.ErrInvalidPeer)
+	}
+	peer, err := n.personalPeer(ctx, id)
+	if err != nil {
+		return err
+	}
+	changed, err := n.trust.SetClipboardAutoApplyDisabled(ctx, id, !enabled)
+	if err != nil {
+		return err
+	}
+	if !changed {
+		return nil
+	}
+	n.log.Info("automatic clipboard update changed", "peer", id, "enabled", enabled)
+	n.publishDeviceUpdated(peer)
+	return nil
+}
+
 // RequestPeerConfirmation asks a Personal device to change its confirmation
 // flag for this device. The request is signed, so only the device itself
 // changes its flag; it has to be online and answers with its new flags.

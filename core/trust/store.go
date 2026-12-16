@@ -355,6 +355,32 @@ func (s *Store) SetRequireConfirmation(ctx context.Context, id model.DeviceID, s
 	return changed, err
 }
 
+// SetClipboardAutoApplyDisabled stores whether this device withholds automatic
+// clipboard updates from a Personal peer. It reports whether the preference
+// changed.
+func (s *Store) SetClipboardAutoApplyDisabled(ctx context.Context, id model.DeviceID, disabled bool) (bool, error) {
+	changed := false
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		peer, err := s.activePeer(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if peer.Role != model.RolePersonal {
+			return fmt.Errorf("%w: automatic clipboard update applies to personal peers only", ErrInvalidPeer)
+		}
+		if peer.ClipboardAutoApplyDisabled == disabled {
+			return nil
+		}
+		peer.ClipboardAutoApplyDisabled = disabled
+		changed = true
+		return s.writeProfile(ctx, tx, peer)
+	})
+	if err != nil {
+		return false, fmt.Errorf("trust: set automatic clipboard update: %w", err)
+	}
+	return changed, nil
+}
+
 // SetConfirmRemote records the confirmation flags the peer reported for this
 // device. It reports whether they changed. The flags of this device for the
 // peer stay unchanged: the peer owns these and this device only shows them.
@@ -543,11 +569,12 @@ func scanPeer(scanner rowScanner, sealer *store.Sealer) (Peer, error) {
 			Clipboard: profile.RequireConfirmationRemote,
 			Files:     profile.RequireFileConfirmationRemote,
 		},
-		RemoteSettingsDenied: profile.RemoteSettingsDenied,
-		AddedAt:              timeFromMilli(addedAt),
-		LastSeenAt:           timeFromMilli(lastSeenAt),
-		LastAddrs:            addrs,
-		Revoked:              revoked,
+		RemoteSettingsDenied:       profile.RemoteSettingsDenied,
+		ClipboardAutoApplyDisabled: profile.ClipboardAutoApplyDisabled,
+		AddedAt:                    timeFromMilli(addedAt),
+		LastSeenAt:                 timeFromMilli(lastSeenAt),
+		LastAddrs:                  addrs,
+		Revoked:                    revoked,
 	}
 	if profile.IntroducedBy != "" {
 		peer.IntroducedBy, err = model.ParseDeviceID(profile.IntroducedBy)
@@ -624,8 +651,11 @@ type peerProfile struct {
 	RequireFileConfirmationRemote bool `json:"require_file_confirmation_remote,omitempty"`
 	// RemoteSettingsDenied reports a refused permission to change the
 	// confirmation flags of this device remotely.
-	RemoteSettingsDenied bool   `json:"remote_settings_denied,omitempty"`
-	IntroducedBy         string `json:"introduced_by,omitempty"`
+	RemoteSettingsDenied bool `json:"remote_settings_denied,omitempty"`
+	// ClipboardAutoApplyDisabled withholds automatic clipboard updates from
+	// the peer. An absent flag allows them.
+	ClipboardAutoApplyDisabled bool   `json:"clipboard_auto_apply_disabled,omitempty"`
+	IntroducedBy               string `json:"introduced_by,omitempty"`
 }
 
 // sealPeerProfile encodes and seals the profile of the peer.
@@ -640,6 +670,7 @@ func sealPeerProfile(sealer *store.Sealer, peer Peer) ([]byte, error) {
 		RequireFileConfirmation:       peer.Confirm.Files,
 		RequireFileConfirmationRemote: peer.ConfirmRemote.Files,
 		RemoteSettingsDenied:          peer.RemoteSettingsDenied,
+		ClipboardAutoApplyDisabled:    peer.ClipboardAutoApplyDisabled,
 	}
 	if !peer.IntroducedBy.IsZero() {
 		profile.IntroducedBy = peer.IntroducedBy.String()

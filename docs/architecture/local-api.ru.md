@@ -177,7 +177,7 @@ pipe дает доступ только текущему пользовател�
 | Группа | Методы |
 |-------|---------|
 | Статус | `GetStatus`, `WatchEvents` |
-| Устройства | `ListDevices`, `RenameDevice`, `RevokeDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetPeerAddress`, `RetryDevice` |
+| Устройства | `ListDevices`, `RenameDevice`, `RevokeDevice`, `SetDeviceConfirmation`, `SetDeviceRemoteSettings`, `SetDeviceAutomaticClipboardUpdate`, `SetPeerAddress`, `RetryDevice` |
 | Спаривание | `OpenPairingWindow`, `ExtendPairingWindow`, `ClosePairingWindow`, `ListPairingCandidates`, `StartSas`, `ConfirmSas`, `RejectSas` |
 | Спаривание по QR | `GetPairingQr`, `ScanPairingQr` |
 | Знакомства | `StartMediatedPair`, `ConfirmMediatedPair`, `RejectMediatedPair`, `CancelMediatedPair`, `ListMediatedPairs` |
@@ -200,8 +200,10 @@ pipe дает доступ только текущему пользовател�
 обновиться, а не только показать номер версии.
 
 ID устройств - шестнадцатеричные в нижнем регистре, время - unix-миллисекунды. `GetClip`
-возвращает последний элемент буфера обмена. Настройки держат имя устройства, флаги подтверждения
-локального устройства, лимит blob-хранилища, каталог загрузок, время жизни, путь Bluetooth и
+возвращает последний элемент буфера обмена. Каждое устройство Personal сообщает, обновляет ли это
+устройство его буфер обмена автоматически захваченными элементами; предпочтение локально для этого
+устройства, включено по умолчанию и может быть изменено, пока устройство офлайн. Настройки держат
+имя устройства, флаги подтверждения локального устройства, лимит blob-хранилища, каталог загрузок, время жизни, путь Bluetooth и
 сетевую политику; изменение применяется сразу. `ExportSettings` пишет их документом JSON, а
 `ImportSettings` применяет такой документ ключами, которые в нем есть, и оставляет записанные
 значения для остальных; см. [Файл настроек](settings-file.ru.md). Настройки ретранслятора отдаются

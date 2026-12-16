@@ -138,6 +138,23 @@ func (s *Service) SetDeviceRemoteSettings(ctx context.Context, req *connect.Requ
 	return connect.NewResponse(&localv1.SetDeviceRemoteSettingsResponse{}), nil
 }
 
+// SetDeviceAutomaticClipboardUpdate stores whether this device automatically
+// updates the clipboard of a Personal device with captured items. The
+// preference is local to this device and applies while the device is offline.
+func (s *Service) SetDeviceAutomaticClipboardUpdate(ctx context.Context, req *connect.Request[localv1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[localv1.SetDeviceAutomaticClipboardUpdateResponse], error) {
+	if err := s.requireRunning(); err != nil {
+		return nil, errorOf(err)
+	}
+	id, err := model.ParseDeviceID(req.Msg.GetDeviceId())
+	if err != nil {
+		return nil, errorOf(fmt.Errorf("%w: device id", trust.ErrInvalidPeer))
+	}
+	if err := s.node.SetAutomaticClipboardUpdate(ctx, id, req.Msg.GetEnabled()); err != nil {
+		return nil, errorOf(err)
+	}
+	return connect.NewResponse(&localv1.SetDeviceAutomaticClipboardUpdateResponse{}), nil
+}
+
 // confirmationScope converts the scope of a request.
 func confirmationScope(scope localv1.ConfirmationScope) (trust.Scope, error) {
 	switch scope {
