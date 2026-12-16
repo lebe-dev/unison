@@ -190,6 +190,11 @@ export const en = {
   "devices.allowRemote": "Allow {name} to change these settings",
   "devices.allowRemoteHint":
     "The device can change the confirmation flags of this device over the session. The switch in Settings covers every device.",
+  "devices.automaticClipboardUpdate": "Automatically update clipboard on this device",
+  "devices.automaticClipboardUpdateHint":
+    "Copies sent to {name} replace its clipboard automatically. When off, they stay in its history only.",
+  "devices.automaticClipboardUpdateFailed":
+    "The automatic clipboard update setting could not be changed.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Introduce to another device...",

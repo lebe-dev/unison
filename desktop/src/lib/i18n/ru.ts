@@ -176,6 +176,11 @@ export const ru: { [K in MessageKey]: Message } = {
   "devices.allowRemote": "Разрешить {name} менять эти настройки",
   "devices.allowRemoteHint":
     "Устройство сможет менять флаги подтверждения этого устройства через сессию. Переключатель в настройках действует на все устройства.",
+  "devices.automaticClipboardUpdate": "Автоматически обновлять буфер обмена на этом устройстве",
+  "devices.automaticClipboardUpdateHint":
+    "Копии, отправленные на {name}, сразу заменяют его буфер обмена. Если выключено, они остаются только в истории.",
+  "devices.automaticClipboardUpdateFailed":
+    "Не удалось изменить настройку автоматического обновления буфера обмена.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Познакомить с другим устройством...",

@@ -187,6 +187,53 @@
     notice = { kind: "error", text: failure };
   }
 
+  let automaticBusy = $state<string[]>([]);
+  let automaticChanged = $state<Record<string, boolean>>({});
+
+  /** automaticUpdateEnabled reports the switch the user set last, or the device one. */
+  function automaticUpdateEnabled(device: Device): boolean {
+    const changed = automaticChanged[device.deviceId];
+    return changed !== undefined ? changed : device.automaticClipboardUpdateEnabled;
+  }
+
+  function clearAutomaticChanged(id: string): void {
+    if (!(id in automaticChanged)) {
+      return;
+    }
+    const rest = { ...automaticChanged };
+    delete rest[id];
+    automaticChanged = rest;
+  }
+
+  async function setAutomaticUpdate(device: Device, enabled: boolean): Promise<void> {
+    const id = device.deviceId;
+    if (automaticBusy.includes(id)) {
+      return;
+    }
+    notice = null;
+    automaticBusy = [...automaticBusy, id];
+    automaticChanged = { ...automaticChanged, [id]: enabled };
+    try {
+      await client.setDeviceAutomaticClipboardUpdate({ deviceId: id, enabled });
+    } catch (error) {
+      clearAutomaticChanged(id);
+      automaticBusy = automaticBusy.filter((current) => current !== id);
+      notice = {
+        kind: "error",
+        text: errorText(error, t("devices.automaticClipboardUpdateFailed")),
+      };
+      return;
+    }
+    // The new value shows while the status reloads; then the status is the
+    // source again, so a change made elsewhere shows too.
+    try {
+      await daemon.refresh();
+    } finally {
+      clearAutomaticChanged(id);
+      automaticBusy = automaticBusy.filter((current) => current !== id);
+    }
+  }
+
   /** reconnect asks the daemon to dial an offline device again. */
   async function reconnect(device: Device): Promise<void> {
     await runBusy(t("devices.reconnectFailed"), async () => {
@@ -493,6 +540,31 @@
               </div>
             </div>
             <p class="section-footer">{t("devices.promptFooter")}</p>
+          </div>
+
+          <div class="section">
+            <h3 class="section-title">{t("common.clipboard")}</h3>
+            <div class="list">
+              <div class="form-row">
+                <span class="label">
+                  {t("devices.automaticClipboardUpdate")}
+                  <small>
+                    {t("devices.automaticClipboardUpdateHint", {
+                      name: device.name || t("common.theDevice"),
+                    })}
+                  </small>
+                </span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  aria-label={t("devices.automaticClipboardUpdate")}
+                  title={t("devices.automaticClipboardUpdate")}
+                  checked={automaticUpdateEnabled(device)}
+                  disabled={automaticBusy.includes(device.deviceId)}
+                  onchange={(event) => void setAutomaticUpdate(device, event.currentTarget.checked)}
+                />
+              </div>
+            </div>
           </div>
         {/if}
 

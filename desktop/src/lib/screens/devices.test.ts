@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import {
   CancelMediatedPairResponseSchema,
@@ -19,6 +19,7 @@ import {
   RevokeDeviceResponseSchema,
   Role,
   SasSchema,
+  SetDeviceAutomaticClipboardUpdateResponseSchema,
   SetDeviceConfirmationResponseSchema,
   SetDeviceRemoteSettingsResponseSchema,
   StartMediatedPairResponseSchema,
@@ -32,6 +33,7 @@ vi.mock("../api/client", () => ({
   client: {
     getStatus: vi.fn(),
     retryDevice: vi.fn(),
+    setDeviceAutomaticClipboardUpdate: vi.fn(),
     setDeviceConfirmation: vi.fn(),
     setDeviceRemoteSettings: vi.fn(),
     revokeDevice: vi.fn(),
@@ -41,6 +43,7 @@ vi.mock("../api/client", () => ({
 }));
 
 const getStatus = vi.mocked(client.getStatus);
+const setDeviceAutomaticClipboardUpdate = vi.mocked(client.setDeviceAutomaticClipboardUpdate);
 const setDeviceConfirmation = vi.mocked(client.setDeviceConfirmation);
 const setDeviceRemoteSettings = vi.mocked(client.setDeviceRemoteSettings);
 const revokeDevice = vi.mocked(client.revokeDevice);
@@ -74,6 +77,9 @@ beforeEach(() => {
       devices: [personal("device-1"), friends("device-2")],
     }),
   );
+  setDeviceAutomaticClipboardUpdate.mockResolvedValue(
+    create(SetDeviceAutomaticClipboardUpdateResponseSchema, {}),
+  );
   setDeviceConfirmation.mockResolvedValue(create(SetDeviceConfirmationResponseSchema, {}));
   setDeviceRemoteSettings.mockResolvedValue(create(SetDeviceRemoteSettingsResponseSchema, {}));
   revokeDevice.mockResolvedValue(create(RevokeDeviceResponseSchema, {}));
@@ -93,7 +99,11 @@ describe("devices screen", () => {
   it("offers the four confirmation flags and the remote permission to Personal devices only", () => {
     render(Devices);
 
-    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(6);
+    const automatic = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(automatic.checked).toBe(true);
     expect(
       screen.getByRole<HTMLInputElement>("checkbox", {
         name: "This device accepts the clipboard of MacBook without asking",
@@ -339,6 +349,105 @@ describe("devices screen", () => {
       name: "Allow MacBook to change these settings",
     });
     expect(toggle.disabled).toBe(false);
+  });
+
+  it("shows the automatic clipboard update value of the device", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { automaticClipboardUpdateEnabled: false })],
+    });
+
+    render(Devices);
+
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("turns off automatic clipboard updates for an offline Personal device", async () => {
+    const status = (enabled: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [
+          personal("device-1", {
+            online: false,
+            automaticClipboardUpdateEnabled: enabled,
+          }),
+        ],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+
+    render(Devices);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(setDeviceAutomaticClipboardUpdate).toHaveBeenCalledWith({
+      deviceId: "device-1",
+      enabled: false,
+    });
+    expect(getStatus).toHaveBeenCalled();
+    await waitFor(() => expect(toggle.checked).toBe(false));
+  });
+
+  it("restores the automatic clipboard update value when the change fails and clears the notice on retry", async () => {
+    const status = (enabled: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [
+          personal("device-1", { online: false, automaticClipboardUpdateEnabled: enabled }),
+        ],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+    setDeviceAutomaticClipboardUpdate.mockRejectedValueOnce(new Error("permission denied"));
+
+    render(Devices);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+
+    await fireEvent.click(toggle);
+
+    expect(await screen.findByText("permission denied")).toBeTruthy();
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(toggle.disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(setDeviceAutomaticClipboardUpdate).toHaveBeenLastCalledWith({
+      deviceId: "device-1",
+      enabled: false,
+    });
+    await waitFor(() => expect(toggle.checked).toBe(false));
+    expect(screen.queryByText("permission denied")).toBeNull();
+  });
+
+  it("keeps the automatic clipboard update switch off Friends devices", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [friends("device-2")],
+    });
+
+    render(Devices);
+
+    expect(
+      screen.queryByRole("checkbox", { name: "Automatically update clipboard on this device" }),
+    ).toBeNull();
   });
 
   it("retries a device that is offline", async () => {
@@ -618,6 +727,7 @@ function personal(
     peerRequireConfirmation?: boolean;
     peerRequireFileConfirmation?: boolean;
     allowRemoteSettings?: boolean;
+    automaticClipboardUpdateEnabled?: boolean;
     online?: boolean;
     path?: Path;
     protocolNewer?: boolean;
@@ -632,6 +742,7 @@ function personal(
     online: true,
     // The daemon allows the change of these settings until the user denies it.
     allowRemoteSettings: true,
+    automaticClipboardUpdateEnabled: true,
     ...fields,
   });
 }
