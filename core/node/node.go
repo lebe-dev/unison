@@ -340,8 +340,10 @@ func New(cfg Config) (*Node, error) {
 	}
 	cfg.ListenPacket = listen
 	cfg.Capabilities = append([]string(nil), cfg.Capabilities...)
-	if !slices.Contains(cfg.Capabilities, mediate.Capability) {
-		cfg.Capabilities = append(cfg.Capabilities, mediate.Capability)
+	for _, capability := range []string{mediate.Capability, clip.Capability} {
+		if !slices.Contains(cfg.Capabilities, capability) {
+			cfg.Capabilities = append(cfg.Capabilities, capability)
+		}
 	}
 	limits := cfg.Limits.withDefaults()
 
