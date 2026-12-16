@@ -51,7 +51,8 @@ Without cgo the operations return `ErrUnsupported`; a build that cannot open a k
 `platform/darwin/clipboard` implements the pasteboard. The pasteboard has no change notification, so
 the watcher polls the change counter every 300 ms.
 
-- text, HTML, a PNG image and the file URLs of every item are read;
+- text, HTML, a PNG image and the file URLs of every item are read; text and HTML above
+  64 MiB are skipped;
 - an image that offers both `public.png` and `public.tiff` is marked as a screenshot; the PNG is
   taken as is, and a TIFF alone is converted to PNG within the image limits of the pipeline;
 - a copied file arrives as its path, so copying a large file does not read it here;

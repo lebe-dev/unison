@@ -4,15 +4,17 @@ package clipboard
 
 /*
 #cgo CFLAGS: -x objective-c
-#cgo LDFLAGS: -framework AppKit
+#cgo LDFLAGS: -framework AppKit -framework ImageIO
 
 #import <AppKit/AppKit.h>
-#include <limits.h>
+#import <ImageIO/ImageIO.h>
 #include <stdlib.h>
 #include <string.h>
 
-// Limits of one pasteboard read, the same ones the pipeline applies to images.
+// Limits of one pasteboard read, the same ones the pipeline applies to a value
+// and to images.
 enum {
+	uc_max_value_bytes = 64 * 1024 * 1024,
 	uc_max_image_bytes = 64 * 1024 * 1024,
 	uc_max_image_side = 8192,
 	uc_max_image_pixels = 24 * 1024 * 1024,
@@ -59,22 +61,45 @@ static int uc_has_type(NSPasteboard *pb, NSString *type) {
 	return 0;
 }
 
-// uc_tiff_to_png converts TIFF data to PNG within the image limits. The result
-// is allocated with malloc.
+// uc_tiff_to_png converts TIFF data to PNG within the image limits. The
+// dimensions are checked before the image is decoded, so a small TIFF with
+// huge dimensions cannot make the process allocate the bitmap. The result is
+// allocated with malloc.
 static void *uc_tiff_to_png(NSData *tiff, size_t *len) {
-	NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:tiff];
+	CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)tiff, NULL);
+	if (source == NULL) {
+		return NULL;
+	}
+	CFDictionaryRef properties = CGImageSourceCopyPropertiesAtIndex(source, 0, NULL);
+	if (properties == NULL) {
+		CFRelease(source);
+		return NULL;
+	}
+	int64_t width = 0;
+	int64_t height = 0;
+	CFNumberRef width_value = CFDictionaryGetValue(properties, kCGImagePropertyPixelWidth);
+	CFNumberRef height_value = CFDictionaryGetValue(properties, kCGImagePropertyPixelHeight);
+	BOOL valid = width_value != NULL && height_value != NULL &&
+		CFNumberGetValue(width_value, kCFNumberSInt64Type, &width) &&
+		CFNumberGetValue(height_value, kCFNumberSInt64Type, &height);
+	CFRelease(properties);
+	if (!valid || width <= 0 || height <= 0 || width > uc_max_image_side ||
+		height > uc_max_image_side || width * height > uc_max_image_pixels) {
+		CFRelease(source);
+		return NULL;
+	}
+	CGImageRef image = CGImageSourceCreateImageAtIndex(source, 0, NULL);
+	CFRelease(source);
+	if (image == NULL) {
+		return NULL;
+	}
+	NSBitmapImageRep *rep = [[NSBitmapImageRep alloc] initWithCGImage:image];
+	CGImageRelease(image);
 	if (rep == nil) {
 		return NULL;
 	}
-	NSInteger width = [rep pixelsWide];
-	NSInteger height = [rep pixelsHigh];
-	if (width <= 0 || height <= 0 || width > uc_max_image_side || height > uc_max_image_side) {
-		return NULL;
-	}
-	if (width * height > uc_max_image_pixels) {
-		return NULL;
-	}
 	NSData *png = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
+	[rep release];
 	if (png == nil || png.length == 0 || png.length > uc_max_image_bytes) {
 		return NULL;
 	}
@@ -170,17 +195,17 @@ static NSInteger uc_poll(NSInteger previous, uc_snapshot *out, size_t max_files,
 		if (out->sensitive) {
 			return count;
 		}
-		// Go copies a buffer with an int length, so a larger payload is left
-		// out instead of crashing the daemon.
+		// Values above the limit of the pipeline are left out, so one huge
+		// pasteboard item cannot fill the memory of the daemon.
 		NSData *plain = [pb dataForType:@"public.utf8-plain-text"];
-		if (plain != nil && plain.length <= INT_MAX) {
+		if (plain != nil && plain.length <= uc_max_value_bytes) {
 			out->plain = uc_copy(plain.bytes, plain.length);
 			if (out->plain != NULL) {
 				out->plain_len = plain.length;
 			}
 		}
 		NSData *html = [pb dataForType:@"public.html"];
-		if (html != nil && html.length <= INT_MAX) {
+		if (html != nil && html.length <= uc_max_value_bytes) {
 			out->html = uc_copy(html.bytes, html.length);
 			if (out->html != NULL) {
 				out->html_len = html.length;
