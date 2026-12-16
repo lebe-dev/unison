@@ -126,6 +126,10 @@ type Peer struct {
 	// RequireConfirmation marks a Personal peer whose items are not applied
 	// without user confirmation.
 	RequireConfirmation bool
+	// Restricted marks a Personal peer in restricted mode due to inactivity.
+	// Automatic outcomes wait for the user and explicit local requests stay
+	// automatic.
+	Restricted bool
 }
 
 // Input describes one incoming item.
@@ -177,8 +181,24 @@ func BluetoothRefusal(kind model.Kind) error {
 }
 
 // Decide returns the outcome for in under cfg. It fails closed: an unknown
-// role, kind, source or path never grants an automatic apply.
+// role, kind, source or path never grants an automatic apply. A restricted
+// Personal peer converts an automatic outcome into a confirmation; denials,
+// metadata outcomes and explicit local requests stay unchanged.
 func Decide(cfg Config, in Input) Result {
+	return restrictDecision(decide(cfg, in), in)
+}
+
+// restrictDecision applies the inactivity restriction to a decided outcome.
+func restrictDecision(result Result, in Input) Result {
+	if result.Action == ActionAutoApply && in.Peer.Restricted && in.Peer.Role == model.RolePersonal && in.Source != model.SourceCLI {
+		result.Action = ActionConfirm
+		result.Eager = false
+	}
+	return result
+}
+
+// decide applies cfg to in without the inactivity restriction.
+func decide(cfg Config, in Input) Result {
 	if !valid(in) {
 		return Result{Action: ActionReject}
 	}

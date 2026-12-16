@@ -92,7 +92,8 @@ func (d *Decider) DecideItem(ctx context.Context, from model.DeviceID, item mode
 
 // DecideShare returns the outcome for files of size bytes a peer offers. The
 // trust store already decided whether the files of the peer wait for the user,
-// so the clipboard confirmation flag of the peer does not apply here.
+// so the clipboard confirmation flag of the peer does not apply here. A
+// restricted peer still requires confirmation for an automatic outcome.
 func (d *Decider) DecideShare(ctx context.Context, from model.DeviceID, size int64) (Result, error) {
 	peer, err := d.peer(ctx, from)
 	if err != nil {

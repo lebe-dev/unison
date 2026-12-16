@@ -17,9 +17,9 @@ import (
 
 // handleOffer decides what happens to an offer of a peer. A Personal peer is
 // accepted at once unless this device asks before it takes the files of the
-// peer or of every device; a Friends peer always waits for the local decision
-// and a peer the matrix refuses gets a rejection. The payloads are downloaded only after the
-// offer is accepted.
+// peer or of every device, or the peer is restricted by inactivity. A Friends
+// peer always waits for the local decision and a peer the matrix refuses gets
+// a rejection. The payloads are downloaded only after the offer is accepted.
 func (s *Service) handleOffer(ctx context.Context, sess *session.Session, msg *wirev1.ShareOffer) error {
 	peer := sess.DeviceID()
 	id, err := checkID(msg.GetTransferId())
@@ -52,10 +52,7 @@ func (s *Service) handleOffer(ctx context.Context, sess *session.Session, msg *w
 		name = peer.String()
 	}
 
-	decision := record.Decision(trust.ActionReceiveShare)
-	if decision == trust.Allow {
-		decision = s.networkDecision(ctx, peer, files)
-	}
+	decision := s.offerDecision(ctx, peer, record, files)
 	if decision == trust.Allow {
 		if err := s.checkOffer(ctx, files); err != nil {
 			s.log.Warn("refused an offer", "peer", peer, "error", err)
@@ -63,12 +60,38 @@ func (s *Service) handleOffer(ctx context.Context, sess *session.Session, msg *w
 		}
 		return s.startIncoming(ctx, sess, id, name, files)
 	}
-	if decision == trust.Confirm && pending < MaxPending && fromPeer < MaxPendingPerPeer {
-		return s.queueIncoming(ctx, sess, id, name, files)
+	if decision == trust.Confirm {
+		if record.Restricted {
+			if err := s.checkOffer(ctx, files); err != nil {
+				s.log.Warn("refused an offer", "peer", peer, "error", err)
+				return s.send(ctx, sess, decisionMessage(id, false))
+			}
+		}
+		if pending < MaxPending && fromPeer < MaxPendingPerPeer {
+			return s.queueIncoming(ctx, sess, id, name, files)
+		}
 	}
 
 	s.log.Info("refused a share offer", "peer", peer, "decision", decision.String())
 	return s.send(ctx, sess, decisionMessage(id, false))
+}
+
+// offerDecision combines the trust matrix with the network policy. A restricted
+// Personal peer waits for the user, but a network policy denial still rejects
+// the offer before that confirmation is applied.
+func (s *Service) offerDecision(ctx context.Context, peer model.DeviceID, record trust.Peer, files []File) trust.Decision {
+	decision := record.Decision(trust.ActionReceiveShare)
+	if decision == trust.Allow {
+		decision = s.networkDecision(ctx, peer, files)
+	} else if record.Restricted && decision == trust.Confirm {
+		if network := s.networkDecision(ctx, peer, files); network == trust.Deny {
+			decision = network
+		}
+	}
+	if decision == trust.Allow && record.Restricted {
+		decision = trust.Confirm
+	}
+	return decision
 }
 
 // networkDecision applies the network policy to an offer the trust store

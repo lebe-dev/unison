@@ -49,6 +49,35 @@ func TestDecisionMatrix(t *testing.T) {
 	}
 }
 
+func TestDecisionRestrictedPersonal(t *testing.T) {
+	restricted := Peer{Role: model.RolePersonal, Restricted: true}
+	tests := []struct {
+		action Action
+		want   Decision
+	}{
+		{ActionReceiveClipAnnounce, Allow},
+		{ActionApplyClipboard, Confirm},
+		{ActionSyncHistory, Allow},
+		{ActionFetchBlob, Allow},
+		{ActionReceiveShare, Confirm},
+		{ActionReceiveFiles, Confirm},
+		{ActionIntroduce, Allow},
+		{ActionRevoke, Allow},
+		{ActionSetRemotePolicy, Allow},
+		{ActionMediatedPair, Confirm},
+	}
+	for _, test := range tests {
+		t.Run(test.action.String(), func(t *testing.T) {
+			if got := restricted.Decision(test.action); got != test.want {
+				t.Errorf("decision %s, want %s", got, test.want)
+			}
+			if restricted.Allowed(test.action) != (test.want == Allow) {
+				t.Errorf("allowed %t, want %t", restricted.Allowed(test.action), test.want == Allow)
+			}
+		})
+	}
+}
+
 func TestMatrixCoversEveryAction(t *testing.T) {
 	if len(matrix) != int(ActionMediatedPair) {
 		t.Errorf("matrix has %d rows, want %d", len(matrix), int(ActionMediatedPair))

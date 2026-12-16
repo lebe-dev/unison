@@ -32,13 +32,13 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem, kind clip.Anno
 		if !ok {
 			// An offline peer still decides the bearer from the item: a text
 			// item starts a discovery burst. A live link that refuses the
-			// item is left alone. A disabled automatic capture is not queued
-			// for a live resend.
+			// item is left alone. A disabled or restricted automatic capture
+			// is not queued for a live resend.
 			if online, _ := l.status(); !online {
 				if kind == clip.AnnouncementSubmit {
-					n.noteTraffic(ctx, l, item, false)
-				} else if disabled, known := n.clipAutoApplyDisabled(ctx, l.id); !known || !disabled {
-					n.noteTraffic(ctx, l, item, false)
+					n.noteTraffic(ctx, l, item, kind, false)
+				} else if restricted, disabled, known := n.clipRecipient(ctx, l.id); !known || (!restricted && !disabled) {
+					n.noteTraffic(ctx, l, item, kind, false)
 				}
 			}
 			continue
@@ -48,7 +48,7 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem, kind clip.Anno
 			continue
 		}
 		// The kind of the item decides which bearer serves the peer.
-		n.noteTraffic(ctx, l, item, true)
+		n.noteTraffic(ctx, l, item, kind, true)
 		if err := sess.Send(ctx, clipMessage(item, historyOnly)); err != nil {
 			failures = append(failures, fmt.Errorf("peer %s: %w", peer.DeviceID(), err))
 			continue
@@ -67,15 +67,16 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem, kind clip.Anno
 
 // clipDelivery selects whether to announce an item to one online peer and
 // whether the announcement is history-only. Explicit submissions always use
-// the normal announcement. Automatic captures follow the live preference of
-// the peer: a disabled preference uses history-only delivery when the peer
-// accepts it and withholds the announcement otherwise.
+// the normal announcement. Automatic captures of a restricted peer are
+// withheld, including history-only announcements. Otherwise the live
+// preference of the peer applies: a disabled preference uses history-only
+// delivery when the peer accepts it and withholds the announcement otherwise.
 func (n *Node) clipDelivery(ctx context.Context, sess *session.Session, peer model.DeviceID, kind clip.AnnouncementKind) (send, historyOnly bool) {
 	if kind == clip.AnnouncementSubmit {
 		return true, false
 	}
-	disabled, known := n.clipAutoApplyDisabled(ctx, peer)
-	if !known {
+	restricted, disabled, known := n.clipRecipient(ctx, peer)
+	if !known || restricted {
 		return false, false
 	}
 	if !disabled {
@@ -87,15 +88,16 @@ func (n *Node) clipDelivery(ctx context.Context, sess *session.Session, peer mod
 	return true, true
 }
 
-// clipAutoApplyDisabled returns the live automatic clipboard update preference
-// of a peer. It reports known false when the preference cannot be read.
-func (n *Node) clipAutoApplyDisabled(ctx context.Context, peer model.DeviceID) (disabled, known bool) {
+// clipRecipient returns the live inactivity restriction and the automatic
+// clipboard update preference of a peer. It reports known false when the
+// record cannot be read.
+func (n *Node) clipRecipient(ctx context.Context, peer model.DeviceID) (restricted, disabled, known bool) {
 	record, err := n.trust.Get(ctx, peer)
 	if err != nil {
 		n.log.Warn("reading the automatic clipboard update preference failed", "peer", peer, "error", err)
-		return true, false
+		return false, false, false
 	}
-	return record.ClipboardAutoApplyDisabled, true
+	return record.Restricted, record.ClipboardAutoApplyDisabled, true
 }
 
 // clipMessage returns the announcement of one clipboard item.
@@ -146,10 +148,22 @@ func (n *Node) clipHandler(sess *session.Session) session.Handler {
 		if err != nil {
 			return fmt.Errorf("node: clip announcement: %w", err)
 		}
+		if announce.GetHistoryOnly() {
+			restricted, err := n.peerRestricted(ctx, sess.DeviceID())
+			if err != nil {
+				n.log.Warn("reading the inactivity restriction failed", "peer", sess.DeviceID(), "error", err)
+				return nil
+			}
+			if restricted {
+				n.log.Debug("deferred a history-only clipboard announcement",
+					"id", item.ID.String(), "peer", sess.DeviceID())
+				return nil
+			}
+		}
 		// The kind of the received item decides which bearer the link should
 		// use next: an image on a Bluetooth session asks for the relay.
 		if l := n.lookup(sess.DeviceID()); l != nil {
-			n.noteTraffic(ctx, l, item, true)
+			n.noteTraffic(ctx, l, item, clip.AnnouncementCapture, true)
 		}
 
 		select {
