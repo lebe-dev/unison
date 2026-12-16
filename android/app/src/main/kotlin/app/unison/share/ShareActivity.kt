@@ -108,6 +108,7 @@ class ShareActivity : ComponentActivity() {
                 metrics.widthPixels,
                 metrics.heightPixels,
                 referrer?.host ?: callingPackage,
+                blockedAuthority = "$packageName.files",
             )
         if (shared == null) {
             Toast.makeText(this, R.string.share_empty, Toast.LENGTH_SHORT).show()

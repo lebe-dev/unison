@@ -120,6 +120,19 @@ class ShareIntentsTest {
     }
 
     @Test
+    fun ownFileProviderStreamIsRefused() {
+        val uri = fileUri("private.bin", 8)
+        val intent =
+            Intent(Intent.ACTION_SEND)
+                .setType("application/octet-stream")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+
+        val content = ShareIntents.read(intent, context.contentResolver, blockedAuthority = "${context.packageName}.files")
+
+        assertNull(content)
+    }
+
+    @Test
     fun onlyFilesAllowFriends() {
         val text =
             ShareIntents.read(

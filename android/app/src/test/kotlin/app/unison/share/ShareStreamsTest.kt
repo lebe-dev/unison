@@ -23,6 +23,15 @@ class ShareStreamsTest {
     }
 
     @Test
+    fun ownFileProviderAuthorityIsRefused() {
+        assertFalse(ShareIntents.acceptsAuthority("content", "app.unison.files", "app.unison.files"))
+        assertFalse(ShareIntents.acceptsAuthority("content", "APP.UNISON.FILES", "app.unison.files"))
+        assertTrue(ShareIntents.acceptsAuthority("content", "com.example.provider", "app.unison.files"))
+        assertTrue(ShareIntents.acceptsAuthority("content", "app.unison.files", null))
+        assertFalse(ShareIntents.acceptsAuthority("file", "app.unison.files", null))
+    }
+
+    @Test
     fun screenshotNamesAndAlbumsAreDetected() {
         assertTrue(ShareIntents.looksLikeScreenshot("Pictures/Screenshots/20261130.png"))
         assertTrue(ShareIntents.looksLikeScreenshot("Screenshot_20261130.png"))

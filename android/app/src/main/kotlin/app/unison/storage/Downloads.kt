@@ -62,11 +62,10 @@ object Downloads {
                 Log.w(TAG, "cannot write an entry: ${e.message}")
                 null
             }
-        if (written == null) {
+        if (written == null || !publish(context, uri)) {
             discard(context, uri)
             return false
         }
-        publish(context, uri)
         return true
     }
 
@@ -74,16 +73,17 @@ object Downloads {
     fun publish(
         context: Context,
         uri: Uri,
-    ) {
+    ): Boolean {
         // Files in a picked folder are visible from the start.
         if (DocumentsContract.isDocumentUri(context, uri)) {
-            return
+            return true
         }
         val values = ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }
-        try {
-            context.contentResolver.update(uri, values, null, null)
+        return try {
+            context.contentResolver.update(uri, values, null, null) > 0
         } catch (e: Exception) {
             Log.w(TAG, "cannot publish an entry: ${e.message}")
+            false
         }
     }
 

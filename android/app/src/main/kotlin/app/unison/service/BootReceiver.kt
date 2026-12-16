@@ -14,8 +14,9 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
-        // The service itself waits for Wi-Fi in the Wi-Fi only mode.
-        if (UnisonSettings.operatingMode(context) == OperatingMode.APP_OPEN) {
+        // The service starts only after the first run screen, and it waits for
+        // Wi-Fi in the Wi-Fi only mode on its own.
+        if (!UnisonSettings.onboarded(context) || UnisonSettings.operatingMode(context) == OperatingMode.APP_OPEN) {
             return
         }
 

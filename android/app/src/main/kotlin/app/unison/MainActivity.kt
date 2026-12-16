@@ -179,7 +179,10 @@ class MainActivity : ComponentActivity() {
         requestedScreen.value = Destination.ofScreen(intent?.getStringExtra(EXTRA_SCREEN))
         lifecycleScope.launch {
             UpdateManager.pendingInstallIntent.collect { confirmation ->
-                runCatching { startActivity(confirmation) }
+                if (confirmation != null) {
+                    UpdateManager.takePendingInstallIntent()
+                    runCatching { startActivity(confirmation) }
+                }
             }
         }
         // A recreated activity has already taken the code of its intent; a code
@@ -759,9 +762,7 @@ class MainActivity : ComponentActivity() {
     private fun saveOperatingMode(mode: OperatingMode) {
         UnisonSettings.setOperatingMode(this, mode)
         operatingMode = mode
-        if (mode != OperatingMode.APP_OPEN) {
-            UnisonService.start(this)
-        }
+        UnisonService.start(this)
     }
 
     /** Stores the number of items each tab of the dashboard shows. */

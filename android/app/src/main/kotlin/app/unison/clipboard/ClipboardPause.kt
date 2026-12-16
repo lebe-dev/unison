@@ -9,6 +9,7 @@ import app.unison.core.CoreStarter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import unison.local.v1.Local
+import kotlin.coroutines.cancellation.CancellationException
 
 /** Pause duration offered by the pause dialog. */
 enum class PauseOption(
@@ -48,6 +49,8 @@ object ClipboardPause {
     suspend fun read(): Local.Pause? =
         try {
             withContext(Dispatchers.IO) { CoreClient().pause() }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.d(TAG, "pause state is not available: ${e.message}")
             null
@@ -74,6 +77,8 @@ object ClipboardPause {
                 CoreClient().setPause(request.mode, request.untilUnixMs)
             }
             true
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Log.w(TAG, "pause change failed: ${e.message}")
             false

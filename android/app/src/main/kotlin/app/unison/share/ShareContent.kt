@@ -55,11 +55,12 @@ object ShareIntents {
         screenWidth: Int = 0,
         screenHeight: Int = 0,
         sourcePackage: String? = null,
+        blockedAuthority: String? = null,
     ): ShareContent? {
         if (intent == null) {
             return null
         }
-        val uris = streams(intent)
+        val uris = streams(intent, blockedAuthority)
         if (uris.isNotEmpty()) {
             return files(uris, intent.type, screenshotHints(intent), sourcePackage, screenWidth, screenHeight, resolver)
         }
@@ -71,14 +72,19 @@ object ShareIntents {
     }
 
     /** Shared streams of the intent, in the order the sender put them. */
-    private fun streams(intent: Intent): List<Uri> {
+    private fun streams(
+        intent: Intent,
+        blockedAuthority: String?,
+    ): List<Uri> {
         val streams =
             when (intent.action) {
                 Intent.ACTION_SEND_MULTIPLE -> intent.multipleStreams()
                 Intent.ACTION_SEND -> listOfNotNull(intent.singleStream())
                 else -> emptyList()
             }
-        return (streams + clipStreams(intent)).distinct()
+        return (streams + clipStreams(intent))
+            .distinct()
+            .filter { acceptsAuthority(it.scheme, it.authority, blockedAuthority) }
     }
 
     private fun Intent.singleStream(): Uri? = IntentCompat.getParcelableExtra(this, Intent.EXTRA_STREAM, Uri::class.java)
@@ -115,7 +121,6 @@ object ShareIntents {
     ): ShareContent? {
         val files =
             uris
-                .filter { acceptsScheme(it.scheme) }
                 .mapNotNull { descriptorOf(it, type, hints, sourcePackage, screenWidth, screenHeight, resolver) }
         if (files.isEmpty()) {
             return null
@@ -129,6 +134,25 @@ object ShareIntents {
      * file of Unison that way.
      */
     fun acceptsScheme(scheme: String?): Boolean = scheme.equals(ContentResolver.SCHEME_CONTENT, ignoreCase = true)
+
+    /**
+     * True for a stream that is a content link and does not point at the file
+     * provider of this app. Unison can read its own cached files without a
+     * grant, so another app could otherwise hand over a private cache file.
+     */
+    fun acceptsAuthority(
+        scheme: String?,
+        authority: String?,
+        blockedAuthority: String?,
+    ): Boolean {
+        if (!acceptsScheme(scheme)) {
+            return false
+        }
+        if (blockedAuthority.isNullOrEmpty()) {
+            return true
+        }
+        return !authority.equals(blockedAuthority, ignoreCase = true)
+    }
 
     /** Name, size and type of one shared stream, or null when it cannot be read. */
     private fun descriptorOf(

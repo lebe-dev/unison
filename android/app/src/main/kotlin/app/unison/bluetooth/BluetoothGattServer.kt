@@ -136,7 +136,14 @@ class BluetoothGattServer(
             return
         }
         server = opened
-        if (!opened.addService(buildService())) {
+        val added =
+            try {
+                opened.addService(buildService())
+            } catch (e: SecurityException) {
+                Log.w(TAG, "the GATT service was not added: ${e.message}")
+                false
+            }
+        if (!added) {
             stop()
             sink.failed("the GATT service was not added")
         }
@@ -419,12 +426,17 @@ class BluetoothGattServer(
         val characteristic = downlink ?: return false
         val server = server ?: return false
         val started =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                server.notifyCharacteristicChanged(connection.device, characteristic, false, data) ==
-                    BluetoothStatusCodes.SUCCESS
-            } else {
-                characteristic.value = data
-                server.notifyCharacteristicChanged(connection.device, characteristic, false)
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    server.notifyCharacteristicChanged(connection.device, characteristic, false, data) ==
+                        BluetoothStatusCodes.SUCCESS
+                } else {
+                    characteristic.value = data
+                    server.notifyCharacteristicChanged(connection.device, characteristic, false)
+                }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "the downlink notification failed: ${e.message}")
+                false
             }
         if (started) {
             connection.sentKinds.addLast(SentKind.FRAGMENT)

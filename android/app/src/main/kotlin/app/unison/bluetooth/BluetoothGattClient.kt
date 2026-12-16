@@ -181,6 +181,28 @@ class BluetoothGattClient(
         link.close()
     }
 
+    /** Starts service discovery, false when the permission was revoked or the stack refused it. */
+    private fun discoverServices(gatt: BluetoothGatt): Boolean =
+        try {
+            gatt.discoverServices()
+        } catch (e: SecurityException) {
+            Log.w(TAG, "the service discovery failed: ${e.message}")
+            false
+        }
+
+    /** Enables or disables notifications of a characteristic, false when the permission was revoked. */
+    private fun setCharacteristicNotification(
+        gatt: BluetoothGatt,
+        characteristic: BluetoothGattCharacteristic,
+        enabled: Boolean,
+    ): Boolean =
+        try {
+            gatt.setCharacteristicNotification(characteristic, enabled)
+        } catch (e: SecurityException) {
+            Log.w(TAG, "the notification subscription failed: ${e.message}")
+            false
+        }
+
     private fun stopScan(scanId: String) {
         val callback = scans.remove(scanId) ?: return
         BluetoothMetrics.scanBurstFinished()
@@ -323,7 +345,7 @@ class BluetoothGattClient(
                     if (newState != BluetoothProfile.STATE_CONNECTED) {
                         return
                     }
-                    if (!gatt.discoverServices()) {
+                    if (!discoverServices(gatt)) {
                         finish()
                     }
                 }
@@ -486,7 +508,7 @@ class BluetoothGattClient(
             val characteristic = downlink ?: return
             step = Step.SUBSCRIBE_DOWNLINK
             stepTimeout()
-            if (!gatt.setCharacteristicNotification(characteristic, true) ||
+            if (!setCharacteristicNotification(gatt, characteristic, true) ||
                 !writeDescriptor(gatt, characteristic, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE)
             ) {
                 fail(BluetoothFailure.FAILED, "the downlink subscription failed")
@@ -497,7 +519,7 @@ class BluetoothGattClient(
             val characteristic = control ?: return
             step = Step.SUBSCRIBE_CONTROL
             stepTimeout()
-            if (!gatt.setCharacteristicNotification(characteristic, true) ||
+            if (!setCharacteristicNotification(gatt, characteristic, true) ||
                 !writeDescriptor(gatt, characteristic, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)
             ) {
                 fail(BluetoothFailure.FAILED, "the control subscription failed")
@@ -603,7 +625,7 @@ class BluetoothGattClient(
                     }
                     step = Step.DISCOVERING
                     stepTimeout()
-                    if (!gatt.discoverServices()) {
+                    if (!discoverServices(gatt)) {
                         fail(BluetoothFailure.FAILED, "the service discovery failed")
                     }
                 }

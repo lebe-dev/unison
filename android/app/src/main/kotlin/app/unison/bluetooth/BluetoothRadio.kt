@@ -118,9 +118,22 @@ class BluetoothRadio(
 
     /** State of the radio and its explanation. */
     fun status(): BluetoothStatus {
-        val adapter = adapter ?: return BluetoothStatus.of(false, false, permissions.state(), AdapterState.UNKNOWN)
+        val permission = permissions.state()
+        val adapter = adapter ?: return BluetoothStatus.of(false, false, permission, AdapterState.UNKNOWN)
         val bluetooth = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
-        val advertising = adapter.isMultipleAdvertisementSupported && adapter.bluetoothLeAdvertiser != null
+        // Reading the advertising capabilities needs the nearby devices permission;
+        // without it the permission itself is the reason the radio cannot run.
+        val advertising =
+            if (permission == BluetoothPermissionState.GRANTED) {
+                try {
+                    adapter.isMultipleAdvertisementSupported && adapter.bluetoothLeAdvertiser != null
+                } catch (e: SecurityException) {
+                    Log.w(TAG, "the advertising capabilities are not readable: ${e.message}")
+                    false
+                }
+            } else {
+                bluetooth
+            }
         val enabled =
             try {
                 adapter.isEnabled
@@ -128,12 +141,11 @@ class BluetoothRadio(
                 false
             }
         val state = if (enabled) AdapterState.ON else AdapterState.OFF
-        return BluetoothStatus.of(bluetooth, advertising, permissions.state(), state)
+        return BluetoothStatus.of(bluetooth, advertising, permission, state)
     }
 
     /** Starts one discovery burst for the service UUID. */
     fun startScan(callback: ScanCallback): Boolean {
-        val scanner = adapter?.bluetoothLeScanner ?: return false
         val filters =
             listOf(
                 ScanFilter
@@ -148,6 +160,7 @@ class BluetoothRadio(
                 .setCallbackType(ScanSettings.CALLBACK_TYPE_ALL_MATCHES)
                 .build()
         return try {
+            val scanner = adapter?.bluetoothLeScanner ?: return false
             scanner.startScan(filters, settings, callback)
             true
         } catch (e: SecurityException) {
@@ -166,16 +179,15 @@ class BluetoothRadio(
      * advertisement, and no scan response is configured, so a scan that ignores
      * scan responses still finds the service.
      */
-    fun startAdvertising(callback: AdvertiseCallback): Boolean {
-        val advertiser = adapter?.bluetoothLeAdvertiser ?: return false
-        return try {
+    fun startAdvertising(callback: AdvertiseCallback): Boolean =
+        try {
+            val advertiser = adapter?.bluetoothLeAdvertiser ?: return false
             advertiser.startAdvertising(advertiseSettings(), advertisement(), callback)
             true
         } catch (e: SecurityException) {
             Log.w(TAG, "advertising did not start: ${e.message}")
             false
         }
-    }
 
     /** Stops advertising. */
     fun stopAdvertising(callback: AdvertiseCallback) {
