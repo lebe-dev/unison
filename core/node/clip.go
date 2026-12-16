@@ -18,12 +18,10 @@ var (
 	_ clip.EventSink = (*Node)(nil)
 )
 
-// Announce delivers a captured clipboard item to the online Personal peers. It
-// is called by the pipeline for every item this device captures.
-func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
+// Announce delivers a clipboard item to the online Personal peers. It is
+// called by the pipeline for every item this device records.
+func (n *Node) Announce(ctx context.Context, item model.ClipItem, kind clip.AnnouncementKind) error {
 	n.publish(Event{Kind: EventClipboard, Local: true, Item: item})
-
-	msg := clipMessage(item)
 
 	var (
 		delivered int
@@ -34,15 +32,24 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
 		if !ok {
 			// An offline peer still decides the bearer from the item: a text
 			// item starts a discovery burst. A live link that refuses the
-			// item is left alone.
+			// item is left alone. A disabled automatic capture is not queued
+			// for a live resend.
 			if online, _ := l.status(); !online {
-				n.noteTraffic(ctx, l, item, false)
+				if kind == clip.AnnouncementSubmit {
+					n.noteTraffic(ctx, l, item, false)
+				} else if disabled, known := n.clipAutoApplyDisabled(ctx, l.id); !known || !disabled {
+					n.noteTraffic(ctx, l, item, false)
+				}
 			}
+			continue
+		}
+		send, historyOnly := n.clipDelivery(ctx, sess, peer.DeviceID(), kind)
+		if !send {
 			continue
 		}
 		// The kind of the item decides which bearer serves the peer.
 		n.noteTraffic(ctx, l, item, true)
-		if err := sess.Send(ctx, msg); err != nil {
+		if err := sess.Send(ctx, clipMessage(item, historyOnly)); err != nil {
 			failures = append(failures, fmt.Errorf("peer %s: %w", peer.DeviceID(), err))
 			continue
 		}
@@ -58,11 +65,47 @@ func (n *Node) Announce(ctx context.Context, item model.ClipItem) error {
 	return nil
 }
 
+// clipDelivery selects whether to announce an item to one online peer and
+// whether the announcement is history-only. Explicit submissions always use
+// the normal announcement. Automatic captures follow the live preference of
+// the peer: a disabled preference uses history-only delivery when the peer
+// accepts it and withholds the announcement otherwise.
+func (n *Node) clipDelivery(ctx context.Context, sess *session.Session, peer model.DeviceID, kind clip.AnnouncementKind) (send, historyOnly bool) {
+	if kind == clip.AnnouncementSubmit {
+		return true, false
+	}
+	disabled, known := n.clipAutoApplyDisabled(ctx, peer)
+	if !known {
+		return false, false
+	}
+	if !disabled {
+		return true, false
+	}
+	if !sess.HasCapability(clip.Capability) {
+		return false, false
+	}
+	return true, true
+}
+
+// clipAutoApplyDisabled returns the live automatic clipboard update preference
+// of a peer. It reports known false when the preference cannot be read.
+func (n *Node) clipAutoApplyDisabled(ctx context.Context, peer model.DeviceID) (disabled, known bool) {
+	record, err := n.trust.Get(ctx, peer)
+	if err != nil {
+		n.log.Warn("reading the automatic clipboard update preference failed", "peer", peer, "error", err)
+		return true, false
+	}
+	return record.ClipboardAutoApplyDisabled, true
+}
+
 // clipMessage returns the announcement of one clipboard item.
-func clipMessage(item model.ClipItem) *wirev1.ControlMessage {
+func clipMessage(item model.ClipItem, historyOnly bool) *wirev1.ControlMessage {
 	return &wirev1.ControlMessage{
 		Body: &wirev1.ControlMessage_ClipAnnounce{
-			ClipAnnounce: &wirev1.ClipAnnounce{Item: protoconv.ClipItemToProto(item)},
+			ClipAnnounce: &wirev1.ClipAnnounce{
+				Item:        protoconv.ClipItemToProto(item),
+				HistoryOnly: historyOnly,
+			},
 		},
 	}
 }

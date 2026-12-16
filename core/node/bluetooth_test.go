@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/lebe-dev/unison/core/bluetooth"
+	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/discovery"
 	"github.com/lebe-dev/unison/core/history"
 	"github.com/lebe-dev/unison/core/model"
@@ -362,7 +363,7 @@ func TestBluetoothImageNeedsRelay(t *testing.T) {
 	// An image cannot travel over Bluetooth, so the session returns to the
 	// relay on both sides.
 	item := model.ClipItem{Kind: model.KindImage}
-	if err := a.Announce(context.Background(), item); err != nil {
+	if err := a.Announce(context.Background(), item, clip.AnnouncementSubmit); err != nil {
 		t.Fatalf("announce an image: %v", err)
 	}
 	waitPath(t, a, b.DeviceID(), model.PathRelay)

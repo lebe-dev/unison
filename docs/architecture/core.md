@@ -213,6 +213,15 @@ An allowed incoming announcement marked as history-only is recorded and does not
 clipboard, download payloads or prompt the user. Pause, validation and policy apply to it like to
 any other announcement.
 
+The sender distinguishes automatic captures, including files captured from the clipboard, from
+explicit submissions. Explicit clipboard submissions and file offers keep the normal delivery and
+confirmation rules. For an automatic capture the sender reads its local preference for each online
+recipient: an enabled recipient gets a normal announcement, a disabled recipient that advertises
+`clip-history-only/1` gets a history-only announcement, and a disabled recipient without the
+capability or an offline recipient gets no live announcement and receives the entry through history
+reconciliation. Preference changes apply to subsequent captures without a reconnect, and entries
+already recorded in history are not applied retroactively.
+
 A pause silences both directions: nothing is captured or announced, and an incoming item is dropped
 without being recorded.
 

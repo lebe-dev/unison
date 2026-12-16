@@ -885,5 +885,5 @@ func bluetoothUsable(state ports.BluetoothState) bool {
 
 // announceClip sends one item on one session.
 func (n *Node) announceClip(ctx context.Context, sess *session.Session, item model.ClipItem) error {
-	return sess.Send(ctx, clipMessage(item))
+	return sess.Send(ctx, clipMessage(item, false))
 }

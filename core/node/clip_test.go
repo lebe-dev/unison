@@ -30,6 +30,13 @@ import (
 // clipNodes starts two paired nodes of the virtual network.
 func clipNodes(t *testing.T, base int) (*testNode, *testNode) {
 	t.Helper()
+	return clipNodesTuned(t, base, nil)
+}
+
+// clipNodesTuned starts two paired nodes and lets the test adjust each before
+// start.
+func clipNodesTuned(t *testing.T, base int, tune func(a, b *testNode)) (*testNode, *testNode) {
+	t.Helper()
 
 	network := vnet.NewNetwork()
 	t.Cleanup(func() { _ = network.Close() })
@@ -37,6 +44,9 @@ func clipNodes(t *testing.T, base int) (*testNode, *testNode) {
 
 	a := newTestNode(t, network, bus, base)
 	b := newTestNode(t, network, bus, base+1000)
+	if tune != nil {
+		tune(a, b)
+	}
 	a.start(t)
 	b.start(t)
 
@@ -47,6 +57,18 @@ func clipNodes(t *testing.T, base int) (*testNode, *testNode) {
 	small, large := smaller(a, b)
 	waitSingleConnection(t, small, large)
 	return a, b
+}
+
+// withoutClipCapability removes clip.Capability from a node so it behaves like
+// a device that does not accept history-only announcements.
+func withoutClipCapability(n *testNode) {
+	capabilities := make([]string, 0, len(n.cfg.Capabilities))
+	for _, capability := range n.cfg.Capabilities {
+		if capability != clip.Capability {
+			capabilities = append(capabilities, capability)
+		}
+	}
+	n.cfg.Capabilities = capabilities
 }
 
 // testImage draws a small test image.
@@ -532,6 +554,157 @@ func TestNodesReceiveHistoryOnlyAnnouncements(t *testing.T) {
 	}
 	if err := b.Clip().Resume(ctx); err != nil {
 		t.Fatalf("resume the pipeline: %v", err)
+	}
+}
+
+// TestNodesAutomaticCapturePreferenceHistoryOnly checks that a disabled
+// preference turns an automatic capture into a history-only announcement for a
+// supported recipient.
+func TestNodesAutomaticCapturePreferenceHistoryOnly(t *testing.T) {
+	a, b := clipNodes(t, 36000)
+	ctx := ctxOf(t)
+	events := b.subscribe(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+
+	a.clipboard.Emit(textSnapshot("history only capture"))
+	waitHistoryText(t, b, "history only capture")
+	if _, ok := b.clipboard.LastWrite(); ok {
+		t.Fatal("a disabled capture reached the recipient clipboard")
+	}
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+}
+
+// TestNodesExplicitSubmitIgnoresDisabledPreference checks that an explicit
+// clipboard submission keeps normal delivery and confirmation behavior.
+func TestNodesExplicitSubmitIgnoresDisabledPreference(t *testing.T) {
+	a, b := clipNodes(t, 37000)
+	ctx := ctxOf(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	submitText(t, a, "explicit submission applies")
+	waitClipboard(t, b.clipboard, "explicit submission applies")
+	waitHistoryText(t, b, "explicit submission applies")
+
+	// A file offer submitted explicitly stays a normal metadata item.
+	path := filepath.Join(t.TempDir(), "explicit.bin")
+	data := bytes.Repeat([]byte("explicit file "), 128)
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+	events := b.subscribe(t)
+	item, err := a.Clip().Submit(ctx, ports.Content{Representations: []ports.Representation{
+		{MIME: clip.MIMEUnisonFile, FilePath: path},
+	}})
+	if err != nil {
+		t.Fatalf("submit explicit file: %v", err)
+	}
+	event := waitEvent(t, events, EventClipDownload, a.DeviceID())
+	if event.Item.ID != item.ID {
+		t.Fatalf("download event is for %s, want %s", event.Item.ID, item.ID)
+	}
+}
+
+// TestNodesDisabledPreferenceLeavesOtherRecipientsNormal checks that a
+// disabled preference targets one recipient only.
+func TestNodesDisabledPreferenceLeavesOtherRecipientsNormal(t *testing.T) {
+	network := vnet.NewNetwork()
+	t.Cleanup(func() { _ = network.Close() })
+	bus := fake.NewBus()
+	a := newTestNode(t, network, bus, 38000)
+	b := newTestNode(t, network, bus, 39000)
+	c := newTestNode(t, network, bus, 40000)
+	for _, n := range []*testNode{a, b, c} {
+		n.start(t)
+	}
+	mesh(t, a, b, c)
+
+	ctx := ctxOf(t)
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	events := b.subscribe(t)
+
+	a.clipboard.Emit(textSnapshot("to every recipient"))
+	waitClipboard(t, c.clipboard, "to every recipient")
+	waitHistoryText(t, b, "to every recipient")
+	if _, ok := b.clipboard.LastWrite(); ok {
+		t.Fatal("the disabled recipient received the capture on its clipboard")
+	}
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+}
+
+// TestNodesDisabledCaptureWithholdsAnnouncementToOlderRecipient checks that a
+// disabled capture sends no live announcement to a recipient without the
+// history-only capability.
+func TestNodesDisabledCaptureWithholdsAnnouncementToOlderRecipient(t *testing.T) {
+	a, b := clipNodesTuned(t, 41000, func(_, b *testNode) {
+		withoutClipCapability(b)
+	})
+	ctx := ctxOf(t)
+	l := a.lookup(b.DeviceID())
+	if l == nil {
+		t.Fatalf("no link from %s to %s", a.DeviceID(), b.DeviceID())
+	}
+	sess, _, ok := l.onlineSession()
+	if !ok {
+		t.Fatalf("no session from %s to %s", a.DeviceID(), b.DeviceID())
+	}
+	if sess.HasCapability(clip.Capability) {
+		t.Fatalf("the older recipient still advertises %s", clip.Capability)
+	}
+	// Let the initial history exchange finish so only a live announcement
+	// could record the item on the recipient.
+	time.Sleep(300 * time.Millisecond)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	events := b.subscribe(t)
+
+	a.clipboard.Emit(textSnapshot("withheld from older"))
+	id := waitHistoryText(t, a, "withheld from older")
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+	if _, ok := b.clipboard.LastWrite(); ok {
+		t.Fatal("the older recipient received the disabled capture on its clipboard")
+	}
+	if _, err := b.History().Get(ctx, id); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the older recipient received the disabled live announcement: %v", err)
+	}
+}
+
+// TestNodesAutomaticCapturePreferenceAppliesLive checks that the preference is
+// read at announcement time: changing it affects subsequent captures without a
+// reconnect and does not apply earlier history entries retroactively.
+func TestNodesAutomaticCapturePreferenceAppliesLive(t *testing.T) {
+	a, b := clipNodes(t, 42000)
+	ctx := ctxOf(t)
+	events := b.subscribe(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	a.clipboard.Emit(textSnapshot("before enabling"))
+	waitHistoryText(t, b, "before enabling")
+	if _, ok := b.clipboard.LastWrite(); ok {
+		t.Fatal("the disabled capture reached the clipboard")
+	}
+	expectNoClipEvent(t, events, 250*time.Millisecond)
+
+	generation := a.generation(b.DeviceID())
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), true); err != nil {
+		t.Fatalf("enable automatic updates: %v", err)
+	}
+	expectNoClipEvent(t, events, 200*time.Millisecond)
+	a.clipboard.Emit(textSnapshot("after enabling"))
+	waitClipboard(t, b.clipboard, "after enabling")
+	waitHistoryText(t, b, "after enabling")
+	if got := a.generation(b.DeviceID()); got != generation {
+		t.Fatalf("the session was replaced from %d to %d", generation, got)
 	}
 }
 
