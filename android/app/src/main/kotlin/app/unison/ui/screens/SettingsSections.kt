@@ -46,6 +46,7 @@ import app.unison.ui.pauseLabel
 import app.unison.ui.state.CoreState
 import app.unison.ui.state.DashboardLimit
 import app.unison.ui.state.DeviceNames
+import app.unison.ui.state.InactivityThreshold
 import kotlinx.coroutines.delay
 import unison.local.v1.Local
 
@@ -386,6 +387,64 @@ internal fun FileConfirmation(
     )
 }
 
+/** Inactivity threshold of Personal devices, in positive whole days. */
+@Composable
+internal fun InactivityThresholdSection(
+    days: Long,
+    onSave: (Long) -> Unit,
+) {
+    var draft by rememberSaveable(days) { mutableStateOf(days.toString()) }
+    var invalid by rememberSaveable(days) { mutableStateOf(false) }
+    val stored = days.toString()
+
+    SectionTitle(text = stringResource(R.string.settings_section_inactivity))
+    Text(
+        text = stringResource(R.string.settings_inactivity_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .testTag(INACTIVITY_THRESHOLD_TAG),
+            label = { Text(text = stringResource(R.string.settings_inactivity_days)) },
+            singleLine = true,
+            isError = invalid,
+        )
+        TextButton(
+            onClick = {
+                val parsed = InactivityThreshold.parse(draft)
+                invalid = parsed == null
+                if (parsed != null) {
+                    onSave(parsed)
+                }
+            },
+            enabled = draft.trim() != stored,
+            modifier = Modifier.testTag(INACTIVITY_THRESHOLD_SAVE_TAG),
+        ) {
+            Text(text = stringResource(R.string.action_save))
+        }
+    }
+    if (invalid) {
+        Text(
+            text = stringResource(R.string.settings_inactivity_invalid),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
 /** Removal of the advertising parameters from the links of the clipboard. */
 @Composable
 internal fun Links(
@@ -660,6 +719,12 @@ internal const val CONFIRMATION_TAG = "settings.confirmation"
 
 /** Tag of the switch of the files confirmation of this device. */
 internal const val FILE_CONFIRMATION_TAG = "settings.confirmation.files"
+
+/** Tag of the inactivity threshold field. */
+internal const val INACTIVITY_THRESHOLD_TAG = "settings.inactivity_threshold"
+
+/** Tag of the button that saves the inactivity threshold. */
+internal const val INACTIVITY_THRESHOLD_SAVE_TAG = "settings.inactivity_threshold.save"
 
 /** Tag of the switch of the error reporting. */
 internal const val DIAGNOSTICS_TAG = "settings.diagnostics"

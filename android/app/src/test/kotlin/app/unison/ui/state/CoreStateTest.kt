@@ -63,6 +63,23 @@ class CoreStateTest {
         assertTrue(kept.stripTracking)
     }
 
+    @Test
+    fun inactivityThresholdDefaultsToSevenDays() {
+        assertEquals(7L, CoreState().inactivityThresholdDays)
+        assertEquals(7L, CoreState(settings = Local.Settings.getDefaultInstance()).inactivityThresholdDays)
+
+        val configured =
+            CoreState(
+                settings =
+                    Local.Settings
+                        .newBuilder()
+                        .setInactivityThresholdDays(14)
+                        .build(),
+            )
+
+        assertEquals(14L, configured.inactivityThresholdDays)
+    }
+
     private fun statusOf(vararg devices: Local.Device): Local.GetStatusResponse =
         Local.GetStatusResponse
             .newBuilder()

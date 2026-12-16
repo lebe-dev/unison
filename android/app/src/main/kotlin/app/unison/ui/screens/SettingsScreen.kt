@@ -140,6 +140,12 @@ private fun SettingsPageContent(
                 )
             }
             SettingsCard {
+                InactivityThresholdSection(
+                    days = state.inactivityThresholdDays,
+                    onSave = clipboard.onInactivityThresholdChange,
+                )
+            }
+            SettingsCard {
                 RemoteSettingsPermission(
                     allowed = state.allowsRemoteSettings,
                     onChange = clipboard.onAllowRemoteSettingsChange,
