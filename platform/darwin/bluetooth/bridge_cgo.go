@@ -43,8 +43,18 @@ func (darwinPlatform) Capability() ports.BluetoothState {
 
 // Open starts a radio session and waits until both managers are ready.
 func (darwinPlatform) Open(ctx context.Context, cfg platformbluetooth.Config) (platformbluetooth.Session, error) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	timeout := boundedDeadline(ctx, openTimeout)
 	if timeout <= 0 {
+		if ctx != nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		return nil, context.DeadlineExceeded
 	}
 	status := C.unbtp_open(pointer(cfg.Metadata), C.int(len(cfg.Metadata)), cbool(cfg.Advertise), C.int(sliceMillis(timeout)))
@@ -92,8 +102,18 @@ func (s *darwinSession) NextCandidate(wait time.Duration) (platformbluetooth.Can
 
 // Connect opens a link to a candidate.
 func (s *darwinSession) Connect(ctx context.Context, id string) (platformbluetooth.Link, error) {
+	if ctx != nil {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+	}
 	timeout := boundedDeadline(ctx, connectTimeout)
 	if timeout <= 0 {
+		if ctx != nil {
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+		}
 		return nil, context.DeadlineExceeded
 	}
 	cID := C.CString(id)

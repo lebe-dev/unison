@@ -3,9 +3,13 @@
 package bluetooth
 
 import (
+	"context"
+	"errors"
 	"testing"
+	"time"
 
 	corebt "github.com/lebe-dev/unison/core/bluetooth"
+	"github.com/lebe-dev/unison/internal/platformbluetooth"
 )
 
 // TestBridgeCodesMatchTheGoConstants pins the C result and state codes to the
@@ -48,6 +52,35 @@ func TestBridgeUUIDsMatchTheContract(t *testing.T) {
 		if uuid != want[i] {
 			t.Fatalf("UUID %d: bridge %q, contract %q", i, uuid, want[i])
 		}
+	}
+}
+
+// TestOpenHonorsCanceledContext checks that a canceled start does not wait for
+// the CoreBluetooth timeout.
+func TestOpenHonorsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	started := time.Now()
+	_, err := darwinPlatform{}.Open(ctx, platformbluetooth.Config{Metadata: []byte{1, 0, 0}})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Open error = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("Open took %v for a canceled context", elapsed)
+	}
+}
+
+// TestConnectHonorsCanceledContext checks that a canceled dial returns at once.
+func TestConnectHonorsCanceledContext(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	started := time.Now()
+	_, err := (&darwinSession{}).Connect(ctx, "peer-1")
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("Connect error = %v, want context.Canceled", err)
+	}
+	if elapsed := time.Since(started); elapsed > time.Second {
+		t.Fatalf("Connect took %v for a canceled context", elapsed)
 	}
 }
 
