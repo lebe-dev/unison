@@ -8,11 +8,23 @@ import (
 	"github.com/lebe-dev/unison/core/model"
 )
 
+// AnnouncementKind distinguishes automatically captured clipboard items from
+// explicit submissions.
+type AnnouncementKind uint8
+
+// Announcement kinds.
+const (
+	// AnnouncementCapture is an item captured by the clipboard watcher.
+	AnnouncementCapture AnnouncementKind = iota
+	// AnnouncementSubmit is an item submitted explicitly to the pipeline.
+	AnnouncementSubmit
+)
+
 // Announcer delivers captured items to the peers that may receive them.
 type Announcer interface {
-	// Announce sends item to the remote devices. An item is announced once,
-	// right after it is created.
-	Announce(ctx context.Context, item model.ClipItem) error
+	// Announce sends item to the remote devices with the given kind. An item
+	// is announced once, right after it is created.
+	Announce(ctx context.Context, item model.ClipItem, kind AnnouncementKind) error
 }
 
 // Decision is the outcome of the simple policy for an incoming item.

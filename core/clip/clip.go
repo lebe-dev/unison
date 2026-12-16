@@ -361,7 +361,7 @@ func (p *Pipeline) capture(ctx context.Context, content ports.Content) error {
 		p.log.Debug("dropped clipboard content while paused")
 		return nil
 	}
-	_, _, err = p.record(ctx, content)
+	_, _, err = p.record(ctx, content, AnnouncementCapture)
 	return err
 }
 
@@ -376,7 +376,7 @@ func (p *Pipeline) Submit(ctx context.Context, content ports.Content) (model.Cli
 	if paused {
 		return model.ClipItem{}, ErrPaused
 	}
-	item, ok, err := p.record(ctx, content)
+	item, ok, err := p.record(ctx, content, AnnouncementSubmit)
 	if err != nil {
 		return model.ClipItem{}, err
 	}
@@ -386,9 +386,10 @@ func (p *Pipeline) Submit(ctx context.Context, content ports.Content) (model.Cli
 	return item, nil
 }
 
-// record turns content into an item, stores it and announces it. The item is
-// left out when the content has no payload the pipeline can carry.
-func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.ClipItem, bool, error) {
+// record turns content into an item, stores it and announces it with the given
+// kind. The item is left out when the content has no payload the pipeline can
+// carry.
+func (p *Pipeline) record(ctx context.Context, content ports.Content, announcement AnnouncementKind) (model.ClipItem, bool, error) {
 	content = p.cleanTracking(content)
 	kind, payloads, err := p.classify(content)
 	if err != nil {
@@ -413,7 +414,7 @@ func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.Cli
 	if p.announcer == nil {
 		return item, true, nil
 	}
-	if err := p.announcer.Announce(ctx, item); err != nil {
+	if err := p.announcer.Announce(ctx, item, announcement); err != nil {
 		return model.ClipItem{}, false, fmt.Errorf("clip: announce item: %w", err)
 	}
 	return item, true, nil

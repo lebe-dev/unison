@@ -32,7 +32,7 @@ type fixture struct {
 	keys     *fake.Keystore
 	board    *fake.Clipboard
 	clock    *fake.Clock
-	announce chan model.ClipItem
+	announce chan recordedAnnouncement
 	setup    func(*Options)
 
 	db     *store.Store
@@ -56,7 +56,7 @@ func newFixtureWith(t *testing.T, setup func(*Options)) *fixture {
 		keys:     fake.NewKeystore(),
 		board:    fake.NewClipboard(),
 		clock:    fake.NewClock(time.Date(2026, 11, 15, 12, 0, 0, 0, time.UTC)),
-		announce: make(chan model.ClipItem, 16),
+		announce: make(chan recordedAnnouncement, 16),
 		setup:    setup,
 	}
 	t.Cleanup(f.stop)
@@ -134,16 +134,16 @@ func (f *fixture) deliver() {
 	time.Sleep(10 * time.Millisecond)
 }
 
-// waitItem returns the next announced item, moving the fake clock past the
-// debounce window.
-func (f *fixture) waitItem() model.ClipItem {
+// waitAnnouncement returns the next announcement, moving the fake clock past
+// the debounce window.
+func (f *fixture) waitAnnouncement() recordedAnnouncement {
 	f.t.Helper()
 
 	timeout := time.After(2 * time.Second)
 	for {
 		select {
-		case item := <-f.announce:
-			return item
+		case announcement := <-f.announce:
+			return announcement
 		case <-timeout:
 			f.t.Fatal("no item announced")
 		default:
@@ -151,6 +151,12 @@ func (f *fixture) waitItem() model.ClipItem {
 		f.clock.Advance(step)
 		time.Sleep(time.Millisecond)
 	}
+}
+
+// waitItem returns the next announced item.
+func (f *fixture) waitItem() model.ClipItem {
+	f.t.Helper()
+	return f.waitAnnouncement().item
 }
 
 // expectNoItem fails when an item is announced while the clock moves past the
@@ -163,19 +169,25 @@ func (f *fixture) expectNoItem() {
 		time.Sleep(time.Millisecond)
 	}
 	select {
-	case item := <-f.announce:
-		f.t.Fatalf("unexpected item %s", item.ID)
+	case announcement := <-f.announce:
+		f.t.Fatalf("unexpected item %s", announcement.item.ID)
 	default:
 	}
 }
 
-// recordingAnnouncer collects announced items.
-type recordingAnnouncer struct {
-	items chan model.ClipItem
+// recordedAnnouncement is an announced item and its announcement kind.
+type recordedAnnouncement struct {
+	item model.ClipItem
+	kind AnnouncementKind
 }
 
-func (a *recordingAnnouncer) Announce(_ context.Context, item model.ClipItem) error {
-	a.items <- item
+// recordingAnnouncer collects announced items.
+type recordingAnnouncer struct {
+	items chan recordedAnnouncement
+}
+
+func (a *recordingAnnouncer) Announce(_ context.Context, item model.ClipItem, kind AnnouncementKind) error {
+	a.items <- recordedAnnouncement{item: item, kind: kind}
 	return nil
 }
 
