@@ -49,8 +49,8 @@ const (
 	// EventHistory reports a change of the history: an entry was recorded,
 	// deleted or expired, whoever produced it.
 	EventHistory
-	// EventDeviceUpdated reports changed confirmation flags of a paired
-	// device, on this device or on that one.
+	// EventDeviceUpdated reports changed confirmation flags or restriction
+	// state of a paired device, on this device or on that one.
 	EventDeviceUpdated
 	// EventPeerUnreachable reports an offline paired device that stopped
 	// answering on its known addresses. Err lists the addresses and the

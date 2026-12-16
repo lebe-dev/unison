@@ -185,6 +185,7 @@ func deviceToProto(peer trust.Peer, state model.PeerState, supportsMediated ...b
 		PeerRequireFileConfirmation:     peer.ConfirmRemote.Files,
 		AllowRemoteSettings:             !peer.RemoteSettingsDenied,
 		AutomaticClipboardUpdateEnabled: !peer.ClipboardAutoApplyDisabled,
+		Restricted:                      peer.Restricted,
 		Revoked:                         peer.Revoked,
 		AddedAtUnixMs:                   unixMilli(peer.AddedAt),
 		LastSeenAtUnixMs:                unixMilli(peer.LastSeenAt),

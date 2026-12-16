@@ -132,3 +132,30 @@ func (n *Node) SetBluetoothPreferText(ctx context.Context, prefer bool) error {
 	n.reportBluetooth(ctx)
 	return nil
 }
+
+// InactivityThresholdDays returns the stored inactivity threshold of Personal
+// devices in positive whole days.
+func (n *Node) InactivityThresholdDays(ctx context.Context) (int, error) {
+	if err := n.usable(); err != nil {
+		return 0, err
+	}
+	days, err := n.trust.InactivityThresholdDays(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("node: read the inactivity threshold: %w", err)
+	}
+	return days, nil
+}
+
+// SetInactivityThresholdDays stores the inactivity threshold of Personal
+// devices in positive whole days. A change applies to later admissions; the
+// existing restrictions stay in force.
+func (n *Node) SetInactivityThresholdDays(ctx context.Context, days int) error {
+	if err := n.usable(); err != nil {
+		return err
+	}
+	if err := n.trust.SetInactivityThresholdDays(ctx, days); err != nil {
+		return fmt.Errorf("node: store the inactivity threshold: %w", err)
+	}
+	n.log.Info("inactivity threshold changed", "days", days)
+	return nil
+}
