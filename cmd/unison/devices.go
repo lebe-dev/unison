@@ -31,6 +31,8 @@ func (a *app) devices(ctx context.Context, args []string) error {
 		return a.devicesRemote(ctx, rest)
 	case "auto":
 		return a.devicesAuto(ctx, rest)
+	case "restore":
+		return a.devicesRestore(ctx, rest)
 	case "address":
 		return a.devicesAddress(ctx, rest)
 	case "retry":
@@ -302,6 +304,56 @@ func (a *app) devicesAuto(ctx context.Context, args []string) error {
 		return a.writeJSON(&localv1.SetDeviceAutomaticClipboardUpdateResponse{})
 	}
 	a.info("automatic clipboard update for %s is %s", fingerprintOf(device.GetDeviceId()), onOff(enabled))
+	return nil
+}
+
+// devicesRestore clears the inactivity restriction of a Personal device and
+// resumes exchange under the saved settings.
+func (a *app) devicesRestore(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("devices restore")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) != 1 {
+		return a.usageError("devices restore needs one device")
+	}
+	reference := positional[0]
+	if reference == "self" {
+		return a.usageError("devices restore needs a paired device, not self")
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	devices, err := a.devicesOf(ctx, client)
+	if err != nil {
+		return err
+	}
+	device, err := resolveDevice(devices, reference)
+	if err != nil {
+		return err
+	}
+	response, err := client.RestoreDevice(ctx, connect.NewRequest(&localv1.RestoreDeviceRequest{
+		DeviceId: device.GetDeviceId(),
+	}))
+	if err != nil {
+		return fmt.Errorf("restore the device: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(response.Msg)
+	}
+	restored := response.Msg.GetDevice()
+	label := deviceLabel(device.GetDeviceId(), device.GetName())
+	if restored != nil {
+		label = deviceLabel(restored.GetDeviceId(), restored.GetName())
+	}
+	if restored.GetRestricted() {
+		a.info("%s is still restricted", label)
+		return nil
+	}
+	a.info("restored %s", label)
 	return nil
 }
 

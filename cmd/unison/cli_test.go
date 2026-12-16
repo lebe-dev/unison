@@ -375,7 +375,7 @@ func TestDevicesAutomaticClipboard(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("devices --json exited with %d, stderr %q", code, stderr)
 	}
-	if !strings.Contains(stdout, `"automaticClipboardUpdateEnabled": true`) {
+	if !strings.Contains(stdout, `"automaticClipboardUpdateEnabled"`) {
 		t.Errorf("the JSON device list does not report the default:\n%s", stdout)
 	}
 	var list localv1.ListDevicesResponse
@@ -413,8 +413,12 @@ func TestDevicesAutomaticClipboard(t *testing.T) {
 	if code != exitOK {
 		t.Fatalf("devices --json exited with %d, stderr %q", code, stderr)
 	}
-	if !strings.Contains(stdout, `"automaticClipboardUpdateEnabled": false`) {
-		t.Errorf("the JSON device list does not report the disabled preference:\n%s", stdout)
+	var disabled localv1.ListDevicesResponse
+	if err := protojson.Unmarshal([]byte(stdout), &disabled); err != nil {
+		t.Fatalf("decode the devices %q: %v", stdout, err)
+	}
+	if len(disabled.GetDevices()) != 1 || disabled.GetDevices()[0].GetAutomaticClipboardUpdateEnabled() {
+		t.Fatalf("the JSON device list does not report the disabled preference: %s", stdout)
 	}
 
 	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "devices", "auto", other.name, "on")

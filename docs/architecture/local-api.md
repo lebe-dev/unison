@@ -269,14 +269,15 @@ usage: unison [--endpoint path] [--json] <command> [arguments]
 | Command | Purpose |
 |---------|---------|
 | `status` | daemon, network, address, Bluetooth state and peers |
-| `devices` | list, address, rename, confirm and revoke |
+| `devices` | list, address, rename, confirm, restore and revoke |
 | `pair` | open a window, list open devices, confirm the code, or join with `--qr` |
 | `clip` | `get` prints the last item, `set` copies standard input to the clipboard |
 | `history` | list, fetch and copy recorded items |
 | `send` | offer a file or standard input to the devices of `--to` |
 | `pause` | pause or resume the clipboard synchronization |
-| `settings` | print and change the settings, including the lifetimes |
+| `settings` | print and change the settings, including the lifetimes and the inactivity threshold |
 | `settings bluetooth` | print or change the Bluetooth path, its text preference and its limit |
+| `settings inactivity` | print or change the inactivity threshold of Personal devices |
 | `policy` | print the network policy |
 | `relay` | print, set and turn off the relay access |
 | `friends` | start and stop the search for Friends devices |
@@ -286,6 +287,13 @@ usage: unison [--endpoint path] [--json] <command> [arguments]
 A device is addressed by a unique prefix of its fingerprint, a prefix of its device ID or its name.
 Output is plain text by default and the JSON form of the API messages with `--json`. The command
 exits with 0 on success, 1 on a failure and 2 when it cannot reach the daemon.
+
+`devices` shows the restricted state of a Personal device in the `RESTRICTED` column and in the
+`restricted` field of the JSON form; `status` marks a restricted online peer with `restricted`.
+`devices restore <device>` asks the daemon to restore trust, prints the device returned by the
+daemon and reports the restriction cleared only after a successful call. `settings` prints the
+inactivity threshold and `settings inactivity [<days>]` prints or changes it in positive whole
+days; a change applies to later admissions and keeps existing restrictions.
 
 ## Error reporting
 

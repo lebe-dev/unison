@@ -131,3 +131,21 @@ func TestPlatformText(t *testing.T) {
 		})
 	}
 }
+
+func TestWriteStatusRestrictedPeer(t *testing.T) {
+	var out safeBuffer
+	a := &app{stdout: &out}
+	a.writeStatus(&localv1.GetStatusResponse{
+		Running: true,
+		Devices: []*localv1.Device{{
+			DeviceId:   "peer",
+			Name:       "two",
+			Online:     true,
+			Path:       localv1.Path_PATH_LAN,
+			Restricted: true,
+		}},
+	})
+	if got := out.String(); !strings.Contains(got, "peer        two online lan restricted") {
+		t.Errorf("the status does not report the restricted peer:\n%s", got)
+	}
+}

@@ -108,7 +108,11 @@ func (a *app) writeStatus(status *localv1.GetStatusResponse) {
 	a.field("peers", fmt.Sprintf("%d online, %d offline", online, offline))
 	for _, device := range status.GetDevices() {
 		if device.GetOnline() {
-			a.field("peer", fmt.Sprintf("%s %s", device.GetName(), deviceState(device)))
+			state := deviceState(device)
+			if device.GetRestricted() {
+				state += " restricted"
+			}
+			a.field("peer", fmt.Sprintf("%s %s", device.GetName(), state))
 		}
 	}
 }

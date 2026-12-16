@@ -279,6 +279,8 @@ commands:
                               flags of this device remotely
   devices auto <id> on|off    update the clipboard of the device automatically
                               with captured items
+  devices restore <id>        clear the inactivity restriction of a Personal
+                              device and resume normal exchange
   devices revoke <id|self> [--yes]
                               revoke a device or leave the group; the device is
                               cut off and never trusted again
@@ -328,6 +330,9 @@ commands:
                               local network is available
   settings bluetooth limit <size>
                               largest text item for Bluetooth, like 64k
+  settings inactivity [<days>]
+                              show or change the inactivity threshold of
+                              Personal devices in positive whole days
   settings export [path]      write the settings as a JSON file, or print the
                               document when no path is given
   settings import <path|->    apply the settings of a JSON file; keys the file
