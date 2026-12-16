@@ -750,6 +750,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 // link without a report is closed by the timer of subscribedNow instead of
 // running at a different size.
 - (void)linkReady:(UNBTPPeripheralLink *)link {
+  BOOL rejected = NO;
   [_cond lock];
   if (link.closed || link.accepted) {
     [_cond unlock];
@@ -760,16 +761,20 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
     return;
   }
   link.mtu = link.reported;
-  link.accepted = YES;
   if (_accepted.count < (NSUInteger)UNBTPPeerLimit) {
+    link.accepted = YES;
     [_accepted addObject:link];
+    [_cond broadcast];
   } else {
-    link.closed = YES;
-    link.lost = YES;
-    [link.inbound removeAllObjects];
+    // The Go side never receives the handle of a rejected link, so no reader
+    // can close it later. Drop the handle and detach the link here.
+    [_links removeObjectForKey:@(link.handle)];
+    rejected = YES;
   }
-  [_cond broadcast];
   [_cond unlock];
+  if (rejected) {
+    [self failLink:link lost:YES];
+  }
 }
 
 #pragma mark - Session
@@ -790,6 +795,10 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   int status = UNBTP_ERR_TIMEOUT;
   [_cond lock];
   for (;;) {
+    if (!_opened || _closed) {
+      status = UNBTP_ERR_CLOSED;
+      break;
+    }
     int central = _centralState;
     int peripheral = _peripheralState;
     if (central == UNBTP_STATE_UNSUPPORTED || peripheral == UNBTP_STATE_UNSUPPORTED) {
@@ -923,6 +932,7 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   _scanned = YES;
   [_cond lock];
   [_burst removeAllObjects];
+  [_candidates removeAllObjects];
   [_cond unlock];
   [_central scanForPeripheralsWithServices:@[ [CBUUID UUIDWithString:UNBTPServiceUUID] ]
                                    options:@{CBCentralManagerScanOptionAllowDuplicatesKey : @NO}];
@@ -987,11 +997,10 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
   if (metadata != nil && open) {
     peer.metadata = metadata;
     if (_scanned && _centralLinkByUUID[peer.peripheral.identifier.UUIDString] == nil &&
-        ![_burst containsObject:peer.peerID]) {
+        ![_burst containsObject:peer.peerID] &&
+        _candidates.count < (NSUInteger)UNBTPCandidateLimit) {
       [_burst addObject:peer.peerID];
-      if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
-        [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : metadata}];
-      }
+      [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : metadata}];
       [_cond broadcast];
       cancelNow = NO;
     }
@@ -1064,11 +1073,10 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
       peer.generation++;
       _reading++;
       begin = YES;
-    } else if (peer.metadata != nil) {
+    } else if (peer.metadata != nil &&
+               _candidates.count < (NSUInteger)UNBTPCandidateLimit) {
       [_burst addObject:peer.peerID];
-      if (_candidates.count < (NSUInteger)UNBTPCandidateLimit) {
-        [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : peer.metadata}];
-      }
+      [_candidates addObject:@{@"id" : peer.peerID, @"metadata" : peer.metadata}];
       [_cond broadcast];
     }
   }
@@ -1518,6 +1526,24 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
 
 - (void)peripheralManager:(CBPeripheralManager *)peripheral
     didReceiveWriteRequests:(NSArray<CBATTRequest *> *)requests {
+  if (requests.count == 0) {
+    return;
+  }
+  // CoreBluetooth requires exactly one response per callback and treats the
+  // requests as one atomic unit. Validate them first, then apply all of them
+  // and respond once.
+  if (![self sessionOpen]) {
+    [peripheral respondToRequest:requests.firstObject withResult:CBATTErrorRequestNotSupported];
+    return;
+  }
+  for (CBATTRequest *request in requests) {
+    CBUUID *uuid = request.characteristic.UUID;
+    if (![uuid isEqual:[CBUUID UUIDWithString:UNBTPUplinkUUID]] &&
+        ![uuid isEqual:[CBUUID UUIDWithString:UNBTPControlUUID]]) {
+      [peripheral respondToRequest:request withResult:CBATTErrorRequestNotSupported];
+      return;
+    }
+  }
   for (CBATTRequest *request in requests) {
     if ([request.characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTPUplinkUUID]]) {
       [_cond lock];
@@ -1528,16 +1554,14 @@ static void UNBTPCopyString(NSString *value, char *buf, int cap);
       }
       continue;
     }
-    if ([request.characteristic.UUID isEqual:[CBUUID UUIDWithString:UNBTPControlUUID]]) {
-      [_cond lock];
-      UNBTPPeripheralLink *link = [self peripheralLinkLocked:request.central create:YES];
-      [_cond unlock];
-      if (link != nil) {
-        [link controlValue:request.value];
-      }
-      [peripheral respondToRequest:request withResult:CBATTErrorSuccess];
+    [_cond lock];
+    UNBTPPeripheralLink *link = [self peripheralLinkLocked:request.central create:YES];
+    [_cond unlock];
+    if (link != nil) {
+      [link controlValue:request.value];
     }
   }
+  [peripheral respondToRequest:requests.firstObject withResult:CBATTErrorSuccess];
 }
 
 - (void)peripheralManager:(CBPeripheralManager *)peripheral
