@@ -708,6 +708,116 @@ func TestNodesAutomaticCapturePreferenceAppliesLive(t *testing.T) {
 	}
 }
 
+// TestNodesOfflineDisabledRecipientCatchesUpWithoutApply checks that an
+// offline recipient with disabled automatic updates receives missed captures
+// through history reconciliation without changing its clipboard.
+func TestNodesOfflineDisabledRecipientCatchesUpWithoutApply(t *testing.T) {
+	network := vnet.NewNetwork()
+	t.Cleanup(func() { _ = network.Close() })
+	bus := fake.NewBus()
+	a := newTestNodeWith(t, network, bus, 60500, t.TempDir(), fake.NewKeystore(), fastTransport)
+	b := newTestNodeWith(t, network, bus, 61500, t.TempDir(), fake.NewKeystore(), fastTransport)
+	for _, n := range []*testNode{a, b} {
+		n.start(t)
+	}
+	a.pair(t, b)
+	b.pair(t, a)
+	waitOnline(t, a, b.DeviceID())
+	waitOnline(t, b, a.DeviceID())
+	small, large := smaller(a, b)
+	waitSingleConnection(t, small, large)
+	ctx := ctxOf(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	if err := b.clipboard.Write(ctx, ports.Content{
+		Representations: []ports.Representation{{MIME: clip.MIMETextPlain, Data: []byte("keep me")}},
+	}); err != nil {
+		t.Fatalf("seed the clipboard: %v", err)
+	}
+
+	b.sockets.disconnect()
+	waitOffline(t, a, b.DeviceID())
+	waitOffline(t, b, a.DeviceID())
+
+	a.clipboard.Emit(textSnapshot("missed while offline"))
+	missedID := waitHistoryText(t, a, "missed while offline")
+
+	b.sockets.reconnect()
+	waitOnline(t, a, b.DeviceID())
+	waitOnline(t, b, a.DeviceID())
+	waitHistoryItem(t, b, missedID)
+	requireClipboardText(t, b.clipboard, "keep me")
+}
+
+// TestNodesOlderRecipientDisabledCaptureCatchesUp checks that a disabled
+// capture is not announced live to a recipient without history-only support
+// and reaches its history through reconciliation on reconnect.
+func TestNodesOlderRecipientDisabledCaptureCatchesUp(t *testing.T) {
+	a, b := clipNodesTuned(t, 60600, func(_, b *testNode) {
+		withoutClipCapability(b)
+	})
+	ctx := ctxOf(t)
+	events := b.subscribe(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	if err := b.clipboard.Write(ctx, ports.Content{
+		Representations: []ports.Representation{{MIME: clip.MIMETextPlain, Data: []byte("keep me")}},
+	}); err != nil {
+		t.Fatalf("seed the clipboard: %v", err)
+	}
+
+	a.clipboard.Emit(textSnapshot("missed from older"))
+	missedID := waitHistoryText(t, a, "missed from older")
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+	if _, err := b.History().Get(ctx, missedID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the older recipient received the live announcement: %v", err)
+	}
+	requireClipboardText(t, b.clipboard, "keep me")
+
+	resync(t, a, b)
+	waitHistoryItem(t, b, missedID)
+	requireClipboardText(t, b.clipboard, "keep me")
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+}
+
+// TestNodesOlderRecipientCatchUpSurvivesLiveCapture checks that a live entry
+// delivered after re-enabling automatic updates does not hide the missed
+// disabled capture from reconciliation, and that catch-up does not apply the
+// missed entry retroactively.
+func TestNodesOlderRecipientCatchUpSurvivesLiveCapture(t *testing.T) {
+	a, b := clipNodesTuned(t, 60700, func(_, b *testNode) {
+		withoutClipCapability(b)
+	})
+	ctx := ctxOf(t)
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), false); err != nil {
+		t.Fatalf("disable automatic updates: %v", err)
+	}
+	a.clipboard.Emit(textSnapshot("missed from older"))
+	missedID := waitHistoryText(t, a, "missed from older")
+
+	if err := a.SetAutomaticClipboardUpdate(ctx, b.DeviceID(), true); err != nil {
+		t.Fatalf("enable automatic updates: %v", err)
+	}
+	a.clipboard.Emit(textSnapshot("live after enabling"))
+	liveID := waitHistoryText(t, a, "live after enabling")
+	waitClipboard(t, b.clipboard, "live after enabling")
+	if _, err := b.History().Get(ctx, missedID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the older recipient received the disabled capture live: %v", err)
+	}
+
+	events := b.subscribe(t)
+	resync(t, a, b)
+	waitHistoryItem(t, b, missedID)
+	waitHistoryItem(t, b, liveID)
+	requireClipboardText(t, b.clipboard, "live after enabling")
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+}
+
 // TestNodesHistoryOnlySkipsConfirmationPrompt checks that a history-only item
 // from a peer that requires confirmation is recorded without an apply prompt.
 func TestNodesHistoryOnlySkipsConfirmationPrompt(t *testing.T) {

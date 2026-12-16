@@ -153,15 +153,20 @@ func (s *Store) handleBatch(ctx context.Context, peer Sender, batch *wirev1.Hist
 		s.log.Warn("history batch cut at the exchange limit",
 			"peer", peer.DeviceID(), "items", len(items), "accepted", accepted)
 	}
-	var recorded bool
+	var (
+		recorded bool
+		dropped  bool
+	)
 	for _, raw := range items[:accepted] {
 		item, err := protoconv.ClipItemFromProto(raw)
 		if err != nil {
+			dropped = true
 			s.log.Warn("history entry dropped", "peer", peer.DeviceID(), "error", err)
 			continue
 		}
-		inserted, err := s.record(ctx, item)
+		inserted, err := s.record(ctx, item, !dropped)
 		if err != nil {
+			dropped = true
 			s.log.Warn("history entry not recorded", "peer", peer.DeviceID(), "error", err)
 			continue
 		}

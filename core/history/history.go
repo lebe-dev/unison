@@ -228,7 +228,7 @@ func (s *Store) Origin() model.DeviceID {
 // Append records one item. An entry that is already known is kept, so items
 // that arrive twice are recorded once.
 func (s *Store) Append(ctx context.Context, item model.ClipItem) error {
-	inserted, err := s.record(ctx, item)
+	inserted, err := s.record(ctx, item, false)
 	if err != nil {
 		return err
 	}
@@ -253,8 +253,10 @@ func (s *Store) AppendLocal(ctx context.Context, item model.ClipItem) (model.Cli
 	return item, nil
 }
 
-// record writes one entry and reports whether it was new.
-func (s *Store) record(ctx context.Context, item model.ClipItem) (bool, error) {
+// record writes one entry and reports whether it was new. fromBatch reports
+// that the entry arrived through history reconciliation, so lower sequences
+// left out by the peer were removed there and the version can pass them.
+func (s *Store) record(ctx context.Context, item model.ClipItem, fromBatch bool) (bool, error) {
 	if err := validate(item); err != nil {
 		return false, err
 	}
@@ -271,18 +273,24 @@ func (s *Store) record(ctx context.Context, item model.ClipItem) (bool, error) {
 	var inserted bool
 	err = s.db.WithTx(ctx, func(tx *sql.Tx) error {
 		var err error
-		if inserted, err = insertItem(ctx, tx, item, payload); err != nil || !inserted {
+		inserted, err = insertItem(ctx, tx, item, payload)
+		if err != nil {
 			return err
 		}
-		if err := addReferences(ctx, tx, item, present); err != nil {
-			return err
-		}
-		if item.Origin == s.origin {
-			if err := advanceSequence(ctx, tx, item.Origin, item.Seq); err != nil {
+		if inserted {
+			if err := addReferences(ctx, tx, item, present); err != nil {
 				return err
 			}
+			if item.Origin == s.origin {
+				if err := advanceSequence(ctx, tx, item.Origin, item.Seq); err != nil {
+					return err
+				}
+			}
 		}
-		return recordVector(ctx, tx, item.Origin, item.Seq)
+		if item.Origin == s.origin {
+			return recordVector(ctx, tx, item.Origin, item.Seq)
+		}
+		return reconcileVector(ctx, tx, item.Origin, item.Seq, fromBatch)
 	})
 	if err != nil {
 		return false, err
@@ -478,6 +486,61 @@ func recordVector(ctx context.Context, tx *sql.Tx, origin model.DeviceID, seq ui
 		return fmt.Errorf("history: record version: %w", err)
 	}
 	return nil
+}
+
+// reconcileVector advances the version of a remote origin over the consecutive
+// entries stored on this device. An entry from a history batch may also pass
+// lower sequences the origin no longer holds, while a live entry leaves the
+// version below the gap so reconciliation still asks for the missed items.
+func reconcileVector(ctx context.Context, tx *sql.Tx, origin model.DeviceID, seq uint64, skipGaps bool) error {
+	var stored int64
+	err := tx.QueryRowContext(ctx,
+		`SELECT seq FROM history_vectors WHERE origin = ?`, origin[:]).Scan(&stored)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return fmt.Errorf("history: read version: %w", err)
+	}
+	current := uint64(max(stored, 0))
+	if seq <= current {
+		return nil
+	}
+
+	start := current
+	if skipGaps && seq > current+1 {
+		start = seq - 1
+	}
+	rows, err := tx.QueryContext(ctx, `
+		SELECT seq FROM history_items
+		WHERE origin = ? AND seq > ?
+		ORDER BY seq`, origin[:], int64(start))
+	if err != nil {
+		return fmt.Errorf("history: read consecutive entries: %w", err)
+	}
+	next := start + 1
+	for rows.Next() {
+		var value int64
+		if err := rows.Scan(&value); err != nil {
+			_ = rows.Close()
+			return fmt.Errorf("history: read consecutive entry: %w", err)
+		}
+		storedSeq := uint64(value)
+		if storedSeq > next {
+			break
+		}
+		if storedSeq == next {
+			next++
+		}
+	}
+	if err := rows.Err(); err != nil {
+		_ = rows.Close()
+		return fmt.Errorf("history: read consecutive entries: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("history: read consecutive entries: %w", err)
+	}
+	if next <= current+1 {
+		return nil
+	}
+	return recordVector(ctx, tx, origin, next-1)
 }
 
 // advanceSequence keeps the sequence counter of this device above a recorded

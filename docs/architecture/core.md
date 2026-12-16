@@ -277,6 +277,8 @@ the version vector that outlives the cleanup of expired entries.
 
 - captured and received items are recorded together with the payload description of every blob, so
   the local API can tell a stored payload from one that still has to be downloaded;
+- the version vector of an origin tracks the highest sequence accounted for without gaps, so an entry
+  recorded out of order does not hide entries missed before it;
 - a manual deletion adds a tombstone with the id of the deleted item, and the tombstone travels like
   any other entry;
 - expiry is decided by the origin device and carried in the item, so an expired item disappears on
@@ -289,7 +291,9 @@ the version vector that outlives the cleanup of expired entries.
 
 When a session with a Personal peer opens, both sides send their version vector and answer with the
 entries the peer misses, oldest first, up to 64 entries or 512 KiB per batch and 4096 entries or
-16 MiB per exchange. Payloads are not part of the exchange.
+16 MiB per exchange. Payloads are not part of the exchange. A batch advances the receiver over
+sequences the sender no longer holds after expiry cleanup, while an entry recorded from a live
+announcement leaves the gap open so the next exchange still requests the missed entries.
 
 ## Share
 

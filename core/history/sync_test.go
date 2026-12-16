@@ -72,6 +72,74 @@ func TestSyncConverges(t *testing.T) {
 	}
 }
 
+func TestSyncDeliversMissedEntriesAfterHigherSequence(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	first := textItem(testID(1), a.origin, 1, "first", testTime, DefaultTextTTL)
+	second := textItem(testID(2), a.origin, 2, "second", testTime.Add(time.Second), DefaultTextTTL)
+	third := textItem(testID(3), a.origin, 3, "third", testTime.Add(2*time.Second), DefaultTextTTL)
+	for _, item := range []model.ClipItem{first, second, third} {
+		a.append(item)
+	}
+
+	// A live announcement records the higher sequence before the reconnect.
+	b.append(third)
+	vector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+	if vector[a.origin] != 0 {
+		t.Fatalf("vector of b is %d for the missed origin, want 0", vector[a.origin])
+	}
+
+	syncBoth(t, a, b)
+
+	if got := b.count(itemsTable); got != 3 {
+		t.Fatalf("device b holds %d entries, want 3", got)
+	}
+	vector, err = b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b after the exchange: %v", err)
+	}
+	if vector[a.origin] != 3 {
+		t.Fatalf("vector of b is %d for the origin, want 3", vector[a.origin])
+	}
+}
+
+func TestSyncAdvancesPastExpiredGap(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	short := textItem(testID(1), a.origin, 1, "short", testTime, time.Minute)
+	shortSecond := textItem(testID(2), a.origin, 2, "short second", testTime, time.Minute)
+	kept := textItem(testID(3), a.origin, 3, "kept", testTime, DefaultTextTTL)
+	a.append(short)
+	a.append(shortSecond)
+	a.append(kept)
+
+	a.clock.Advance(2 * time.Hour)
+	if removed, err := a.store.Cleanup(ctx); err != nil || removed != 2 {
+		t.Fatalf("cleanup removed %d entries with error %v, want 2", removed, err)
+	}
+	b.append(kept)
+
+	syncBoth(t, a, b)
+
+	if got := b.count(itemsTable); got != 1 {
+		t.Fatalf("device b holds %d entries, want 1", got)
+	}
+	vector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+	if vector[a.origin] != 3 {
+		t.Fatalf("vector of b is %d for the origin, want 3", vector[a.origin])
+	}
+}
+
 func TestSyncSecondExchangeSendsNothing(t *testing.T) {
 	a := newFixture(t, testDevice(1))
 	b := newFixture(t, testDevice(2))

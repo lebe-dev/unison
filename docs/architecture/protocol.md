@@ -337,7 +337,9 @@ the capability.
 When a session with a Personal peer opens, both sides send `history-sync` with the version vector of
 their history. `history-batch` answers with the entries the peer misses, oldest first, up to 64
 entries or 512 KiB per batch and 4096 entries and 16 MiB per exchange, so a large gap is filled over
-several exchanges. Payloads are not part of the exchange: they are fetched as blobs.
+several exchanges. A vector names the highest sequence accounted for without gaps: an entry recorded
+from a live announcement does not move it past missing lower sequences. Payloads are not part of the
+exchange: they are fetched as blobs.
 
 ### Blobs
 
