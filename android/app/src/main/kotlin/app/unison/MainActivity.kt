@@ -54,6 +54,7 @@ import app.unison.service.UnisonService
 import app.unison.service.UnisonSettings
 import app.unison.settingsfile.SettingsFile
 import app.unison.settingsfile.SettingsFileTransfer
+import app.unison.share.FileShareRecipients
 import app.unison.storage.Downloads
 import app.unison.storage.DownloadsFolder
 import app.unison.ui.BottomBarItems
@@ -162,6 +163,7 @@ class MainActivity : ComponentActivity() {
                 localAddresses = LocalAddresses(this)::ipv4,
                 dashboardLimit = dashboardLimit,
                 openDownloadsFolder = { Downloads.openFolder(this) },
+                fileShareRecipients = FileShareRecipients.shared(this),
             )
         onboarded = UnisonSettings.onboarded(this)
         deviceName = UnisonSettings.deviceName(this)

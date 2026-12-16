@@ -7,6 +7,8 @@ import app.unison.core.CoreApi
 import app.unison.core.CoreException
 import app.unison.history.HistorySaver
 import app.unison.history.HistorySender
+import app.unison.share.FileShareRecipientStorage
+import app.unison.share.FileShareRecipients
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -54,6 +56,7 @@ class AppStateTest {
         val journalSettings = mutableListOf<Boolean>()
         val stripTrackingSettings = mutableListOf<Boolean>()
         var confirmationFailure: Exception? = null
+        var revokeFailure: Exception? = null
         val revoked = mutableListOf<String>()
         val renamed = mutableListOf<Pair<String, String>>()
         var requests: List<Local.ShareRequest> = emptyList()
@@ -268,6 +271,7 @@ class AppStateTest {
         }
 
         override suspend fun revokeDevice(deviceId: String) {
+            revokeFailure?.let { throw it }
             revoked += deviceId
         }
 
@@ -463,6 +467,21 @@ class AppStateTest {
                 .setSessionId(sessionId)
                 .setState(Local.MediatedPairState.MEDIATED_PAIR_STATE_CANCELED)
                 .build()
+        }
+    }
+
+    private class FakeRecipientStorage : FileShareRecipientStorage {
+        val values = mutableMapOf<String, Set<String>>()
+        var writes = 0
+
+        override fun read(localDeviceId: String): Set<String>? = values[localDeviceId]
+
+        override fun write(
+            localDeviceId: String,
+            deviceIds: Set<String>,
+        ) {
+            writes++
+            values[localDeviceId] = deviceIds
         }
     }
 
@@ -1704,6 +1723,114 @@ class AppStateTest {
         }
 
     @Test
+    fun revokeRemovesRememberedRecipientWithPickerClosed() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "self",
+                    device("device-a", online = true),
+                    device("device-b", online = false),
+                )
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+            state.refresh()
+            advanceUntilIdle()
+
+            state.revokeDevice("device-b")
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun failedRevokeKeepsRememberedRecipient() =
+        runTest {
+            val core = FakeCore()
+            core.response = status("self", device("device-a"), device("device-b"))
+            core.revokeFailure = IllegalStateException("core is busy")
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+            state.refresh()
+            advanceUntilIdle()
+
+            state.revokeDevice("device-b")
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+            assertTrue(core.revoked.isEmpty())
+            state.close()
+        }
+
+    @Test
+    fun refreshPrunesRemovedAndRevokedRecipientsButKeepsOffline() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "self",
+                    device("device-a", online = false),
+                    device("device-b", revoked = true),
+                    device("device-d"),
+                )
+            val storage =
+                FakeRecipientStorage().apply {
+                    values["self"] = setOf("device-a", "device-b", "device-c")
+                }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun runningStatusWithEmptyPairedListClearsSavedSelectionAndKeepsEmptySet() =
+        runTest {
+            val core = FakeCore()
+            core.response = status("self")
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertTrue(storage.values.containsKey("self"))
+            assertEquals(emptySet<String>(), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun failedOrNonRunningRefreshPreservesSavedSelection() =
+        runTest {
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val core = FakeCore()
+            core.failure = IllegalStateException("core is busy")
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+
+            core.failure = null
+            core.response = status("self", device("device-a"), running = false)
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
     fun renameUsesTheDeviceId() =
         runTest {
             val core = FakeCore()
@@ -2377,6 +2504,7 @@ class AppStateTest {
         held: HeldItems = HeldItems(),
         dashboardLimit: Int = DashboardLimit.DEFAULT,
         openDownloadsFolder: () -> Boolean = { false },
+        recipients: FileShareRecipients? = null,
     ): AppState =
         AppState(
             core = core,
@@ -2387,6 +2515,7 @@ class AppStateTest {
             held = held,
             dashboardLimit = dashboardLimit,
             openDownloadsFolder = openDownloadsFolder,
+            fileShareRecipients = recipients,
         )
 
     /** One call of setDeviceConfirmation. */
@@ -2417,6 +2546,33 @@ class AppStateTest {
                         .setOnline(true)
                         .build(),
                 ).build()
+
+        fun status(
+            localDeviceId: String,
+            vararg devices: Local.Device,
+            running: Boolean = true,
+        ): Local.GetStatusResponse =
+            Local.GetStatusResponse
+                .newBuilder()
+                .setDeviceId(localDeviceId)
+                .setDeviceName("Pixel")
+                .setRunning(running)
+                .addAllDevices(devices.toList())
+                .build()
+
+        fun device(
+            id: String,
+            online: Boolean = true,
+            revoked: Boolean = false,
+        ): Local.Device =
+            Local.Device
+                .newBuilder()
+                .setDeviceId(id)
+                .setName(id)
+                .setRole(Local.Role.ROLE_PERSONAL)
+                .setOnline(online)
+                .setRevoked(revoked)
+                .build()
 
         fun entry(
             id: String,

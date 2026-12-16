@@ -18,26 +18,44 @@ import app.unison.ui.screens.ShareScreen
 import app.unison.ui.state.CoreFailure
 import app.unison.ui.state.CoreState
 import app.unison.ui.theme.UnisonTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import unison.local.v1.Local
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Share target: sends content of another app to the paired devices. */
 class ShareActivity : ComponentActivity() {
     private lateinit var core: CoreApi
+    private lateinit var recipients: FileShareRecipients
+    private lateinit var session: ShareRecipientsSession
     private var content by mutableStateOf<ShareContent?>(null)
     private var state by mutableStateOf(CoreState())
     private var selection by mutableStateOf<Set<String>>(emptySet())
-    private var preselected = false
     private var sending by mutableStateOf(false)
+    private var localDeviceId = ""
+    private var loadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         core = RunningCore(this)
-        selection = savedInstanceState?.getStringArrayList(KEY_SELECTION)?.toSet().orEmpty()
-        preselected = savedInstanceState?.getBoolean(KEY_PRESELECTED) == true
-
+        recipients = FileShareRecipients.shared(this)
+        session = ShareRecipientsSession(recipients)
+        if (savedInstanceState != null) {
+            session.draft.restore(
+                savedInstanceState.getLong(KEY_GENERATION, 0L),
+                savedInstanceState.getBoolean(KEY_INITIALIZED),
+                savedInstanceState.getStringArrayList(KEY_SELECTION)?.toSet().orEmpty(),
+            )
+            selection = session.draft.selection
+        }
+        lifecycleScope.launch {
+            recipients.removals.collect { removed ->
+                if (content is ShareContent.Files && removed.localDeviceId == localDeviceId) {
+                    session.drop(removed.deviceId)
+                    selection = session.draft.selection
+                }
+            }
+        }
         setContent {
             UnisonTheme {
                 content?.let { shared ->
@@ -54,7 +72,7 @@ class ShareActivity : ComponentActivity() {
                 }
             }
         }
-        takeContent(intent)
+        takeContent(intent, resetDraft = savedInstanceState == null)
     }
 
     override fun onStart() {
@@ -66,19 +84,22 @@ class ShareActivity : ComponentActivity() {
 
     /**
      * The activity is a single instance, so another share reaches the running
-     * one: the content is replaced and the devices are read again.
+     * one: the content is replaced and a fresh draft is initialized.
      */
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        takeContent(intent)
+        takeContent(intent, resetDraft = true)
         if (content != null) {
             load()
         }
     }
 
     /** Reads the shared content and closes the screen when it carries nothing to send. */
-    private fun takeContent(intent: Intent?) {
+    private fun takeContent(
+        intent: Intent?,
+        resetDraft: Boolean,
+    ) {
         val metrics = resources.displayMetrics
         val shared =
             ShareIntents.read(
@@ -94,79 +115,121 @@ class ShareActivity : ComponentActivity() {
             return
         }
         content = shared
-        selection = emptySet()
-        preselected = false
-        sending = false
+        if (resetDraft) {
+            session.draft.newDraft()
+            selection = session.draft.selection
+            sending = false
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putStringArrayList(KEY_SELECTION, ArrayList(selection))
-        outState.putBoolean(KEY_PRESELECTED, preselected)
+        outState.putLong(KEY_GENERATION, session.draft.generation)
+        outState.putBoolean(KEY_INITIALIZED, session.draft.initialized)
+        outState.putStringArrayList(KEY_SELECTION, ArrayList(session.draft.selection))
     }
 
     /** Reads the devices of the core. */
     private fun load() {
+        val shared = content ?: return
+        loadJob?.cancel()
         state = state.copy(loading = true, failure = null)
-        lifecycleScope.launch {
-            state =
-                try {
-                    CoreState(loading = false, status = core.status())
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    CoreState(loading = false, failure = failureOf(e))
+        val loadToken = session.draft.beginLoad()
+        val ownerToken = session.beginLoad(shared is ShareContent.Files)
+        loadJob =
+            lifecycleScope.launch {
+                val status =
+                    try {
+                        core.status()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        if (session.draft.isCurrent(loadToken)) {
+                            state = CoreState(loading = false, failure = failureOf(e))
+                        }
+                        return@launch
+                    }
+                if (!session.draft.isCurrent(loadToken)) {
+                    return@launch
                 }
-            selectDefaults()
-        }
-    }
-
-    /** Picks every online Personal device the first time the list arrives. */
-    private fun selectDefaults() {
-        val offered = devices().map { it.deviceId }.toSet()
-        selection = selection.intersect(offered)
-        if (preselected) {
-            return
-        }
-        preselected = true
-        selection =
-            state
-                .devices(Local.Role.ROLE_PERSONAL)
-                .filter { it.online }
-                .map { it.deviceId }
-                .toSet()
+                if (!status.running) {
+                    state = CoreState(loading = false, failure = CoreFailure.STOPPED)
+                    return@launch
+                }
+                if (shared is ShareContent.Files) {
+                    val result = session.reconcileFiles(status, ownerToken ?: return@launch)
+                    if (!session.draft.isCurrent(loadToken)) {
+                        return@launch
+                    }
+                    if (result == null || !result.applied) {
+                        state = state.copy(loading = false)
+                        return@launch
+                    }
+                    localDeviceId = status.deviceId
+                    state = CoreState(loading = false, status = status)
+                    session.applyFileStatus(status, result.saved)
+                    selection = session.draft.selection
+                } else {
+                    localDeviceId = status.deviceId
+                    state = CoreState(loading = false, status = status)
+                }
+            }
     }
 
     private fun toggle(
         deviceId: String,
         selected: Boolean,
     ) {
-        selection = if (selected) selection + deviceId else selection - deviceId
+        session.toggle(deviceId, selected)
+        selection = session.draft.selection
     }
 
-    /** Devices the screen offers; Friends receive files only. */
-    private fun devices(): List<Local.Device> =
-        state.devices(Local.Role.ROLE_PERSONAL) +
-            if (content?.allowsFriends == true) state.devices(Local.Role.ROLE_FRIENDS) else emptyList()
-
-    /** Hands the content to the core and closes the screen when it started. */
+    /** Saves the file selection on Send, hands the content to the core and closes when it started. */
     private fun send() {
         val shared = content ?: return
         if (sending) {
             return
         }
-        val targets =
-            devices()
-                .filter { it.online && it.deviceId in selection }
-                .map { it.deviceId }
-        sending = true
-        lifecycleScope.launch {
-            val outcome = ShareSender.send(this@ShareActivity, shared, targets)
-            sending = false
-            Toast.makeText(this@ShareActivity, outcome.message, Toast.LENGTH_SHORT).show()
-            if (outcome == ShareOutcome.STARTED) {
-                finish()
+        val status = state.status ?: return
+        if (!status.running) {
+            return
+        }
+        val generation = session.draft.generation
+        when (shared) {
+            is ShareContent.Files -> {
+                val prepared = session.prepareFileSend(status) ?: return
+                sending = true
+                lifecycleScope.launch {
+                    val outcome =
+                        session.sendPreparedFiles(prepared) { targets ->
+                            ShareSender.send(this@ShareActivity, shared, targets)
+                        }
+                    if (session.draft.generation == generation) {
+                        showOutcome(outcome)
+                    }
+                }
             }
+            is ShareContent.Text -> {
+                val targets = session.prepareTextSend(status) ?: return
+                sending = true
+                lifecycleScope.launch {
+                    val outcome =
+                        session.sendText(targets) {
+                            ShareSender.send(this@ShareActivity, shared, it)
+                        }
+                    if (session.draft.generation == generation) {
+                        showOutcome(outcome)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showOutcome(outcome: ShareOutcome) {
+        sending = false
+        Toast.makeText(this, outcome.message, Toast.LENGTH_SHORT).show()
+        if (outcome == ShareOutcome.STARTED) {
+            finish()
         }
     }
 
@@ -175,6 +238,7 @@ class ShareActivity : ComponentActivity() {
 
     private companion object {
         const val KEY_SELECTION = "selection"
-        const val KEY_PRESELECTED = "preselected"
+        const val KEY_INITIALIZED = "initialized"
+        const val KEY_GENERATION = "generation"
     }
 }

@@ -13,6 +13,7 @@ import app.unison.history.HistorySaver
 import app.unison.history.HistorySender
 import app.unison.pairing.PairingLink
 import app.unison.service.IncomingFiles
+import app.unison.share.FileShareRecipients
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -48,6 +49,7 @@ class AppState(
     private val held: HeldItems = HeldItems.shared,
     dashboardLimit: Int = DashboardLimit.DEFAULT,
     private val openDownloadsFolder: () -> Boolean = { false },
+    private val fileShareRecipients: FileShareRecipients? = null,
 ) {
     private val savedHistoryIds = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(CoreState())
@@ -161,7 +163,11 @@ class AppState(
             scope.launch {
                 mutableState.update { it.copy(loading = it.status == null, failure = null) }
                 try {
+                    val recipientToken = fileShareRecipients?.beginStatusRead()
                     val status = core.status()
+                    if (status.running && fileShareRecipients != null && recipientToken != null) {
+                        fileShareRecipients.reconcile(recipientToken, status)
+                    }
                     val settings = loadSettings()
                     val relay = loadRelay()
                     val mediated = loadMediated()
@@ -679,6 +685,11 @@ class AppState(
         scope.launch {
             try {
                 core.revokeDevice(deviceId)
+                val localDeviceId =
+                    mutableState.value.status
+                        ?.deviceId
+                        .orEmpty()
+                fileShareRecipients?.remove(localDeviceId, deviceId)
                 mutableNotices.tryEmit(R.string.devices_removed)
                 refresh()
             } catch (e: CancellationException) {
