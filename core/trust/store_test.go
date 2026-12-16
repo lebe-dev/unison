@@ -115,6 +115,8 @@ func TestAddAndGet(t *testing.T) {
 	peer.IntroducedBy = introducer.Public.DeviceID
 	peer.AddedAt = time.UnixMilli(1_700_000_000_000)
 	peer.LastSeenAt = time.UnixMilli(1_700_000_100_000)
+	peer.LastContactAt = time.UnixMilli(1_700_000_050_000)
+	peer.Restricted = true
 	peer.LastAddrs = []string{"192.168.1.10:5353"}
 
 	if err := ts.Add(ctx, peer); err != nil {
@@ -763,6 +765,12 @@ func assertPeerEqual(t *testing.T, got, want Peer) {
 	}
 	if got.LastSeenAt.UnixMilli() != want.LastSeenAt.UnixMilli() {
 		t.Errorf("last seen %v, want %v", got.LastSeenAt, want.LastSeenAt)
+	}
+	if got.LastContactAt.UnixMilli() != want.LastContactAt.UnixMilli() {
+		t.Errorf("last contact %v, want %v", got.LastContactAt, want.LastContactAt)
+	}
+	if got.Restricted != want.Restricted {
+		t.Errorf("restricted %t, want %t", got.Restricted, want.Restricted)
 	}
 	if !slices.Equal(got.LastAddrs, want.LastAddrs) {
 		t.Errorf("addresses %q, want %q", got.LastAddrs, want.LastAddrs)

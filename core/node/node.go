@@ -296,6 +296,11 @@ type Node struct {
 	// addrMu serializes the read-modify-write cycles on the cached addresses.
 	addrMu sync.Mutex
 
+	// peerMu guards peerLocks, the per-peer serialization of admission,
+	// restoration and contact updates.
+	peerMu    sync.Mutex
+	peerLocks map[model.DeviceID]*sync.Mutex
+
 	// life serializes Start and Stop.
 	life sync.Mutex
 
@@ -363,6 +368,7 @@ func New(cfg Config) (*Node, error) {
 		friendsSig: make(chan struct{}, 1),
 		btSig:      make(chan struct{}, 1),
 		btSeen:     make(map[string]bluetoothCandidate),
+		peerLocks:  make(map[model.DeviceID]*sync.Mutex),
 		btMetrics:  bluetooth.NewMetrics(),
 		// A device that has not reported its network is treated as online:
 		// the desktop daemon has no network monitor of its own.
@@ -502,6 +508,9 @@ func (n *Node) Network() model.NetworkState {
 func (n *Node) AddPeer(ctx context.Context, peer trust.Peer) error {
 	if err := n.usable(); err != nil {
 		return err
+	}
+	if peer.LastContactAt.IsZero() && peer.LastSeenAt.IsZero() && peer.AddedAt.IsZero() {
+		peer.LastContactAt = n.clock.Now()
 	}
 	if err := n.trust.Add(ctx, peer); err != nil {
 		return err
