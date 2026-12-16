@@ -244,6 +244,102 @@ func TestDecidePeer(t *testing.T) {
 	}
 }
 
+func TestDecideRestrictedPersonal(t *testing.T) {
+	restricted := Peer{Role: model.RolePersonal, Restricted: true}
+	tests := []struct {
+		name    string
+		peer    Peer
+		network model.NetworkState
+		path    model.Path
+		kind    model.Kind
+		size    int64
+		source  model.Source
+		config  *Config
+		want    Action
+	}{
+		{name: "clipboard text", peer: restricted, network: wifi, path: model.PathLAN, kind: model.KindText, size: smallSize, source: model.SourceClipboard, want: ActionConfirm},
+		{name: "share files", peer: restricted, network: wifi, path: model.PathLAN, kind: model.KindFiles, size: smallSize, source: model.SourceShare, want: ActionConfirm},
+		{name: "explicit local request", peer: restricted, network: wifi, path: model.PathLAN, kind: model.KindFiles, size: smallSize, source: model.SourceCLI, want: ActionAutoApply},
+		{
+			name:    "above the size limit",
+			peer:    restricted,
+			network: wifi,
+			path:    model.PathLAN,
+			kind:    model.KindImage,
+			size:    DefaultLANMaxSize + 1,
+			source:  model.SourceClipboard,
+			want:    ActionMetadataOnly,
+		},
+		{
+			name:    "bluetooth image",
+			peer:    restricted,
+			network: wifi,
+			path:    model.PathBluetooth,
+			kind:    model.KindImage,
+			size:    smallSize,
+			source:  model.SourceClipboard,
+			want:    ActionMetadataOnly,
+		},
+		{
+			name:    "relay disallowed",
+			peer:    restricted,
+			network: roaming,
+			path:    model.PathRelay,
+			kind:    model.KindText,
+			size:    smallSize,
+			source:  model.SourceClipboard,
+			want:    ActionReject,
+		},
+		{
+			name:    "policy reject",
+			peer:    restricted,
+			network: wifi,
+			path:    model.PathLAN,
+			kind:    model.KindText,
+			size:    smallSize,
+			source:  model.SourceClipboard,
+			config: func() *Config {
+				cfg := Default()
+				cfg.Unmetered.Text = Cell{Action: ActionReject}
+				return &cfg
+			}(),
+			want: ActionReject,
+		},
+		{
+			name:    "relay files stay metadata",
+			peer:    restricted,
+			network: wifi,
+			path:    model.PathRelay,
+			kind:    model.KindFiles,
+			size:    smallSize,
+			source:  model.SourceShare,
+			want:    ActionMetadataOnly,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := Default()
+			if test.config != nil {
+				cfg = *test.config
+			}
+			got := Decide(cfg, Input{
+				Peer:    test.peer,
+				Network: test.network,
+				Path:    test.path,
+				Kind:    test.kind,
+				Size:    test.size,
+				Source:  test.source,
+			})
+			if got.Action != test.want {
+				t.Fatalf("action: got %s, want %s", got.Action, test.want)
+			}
+			if got.Eager && got.Action != ActionAutoApply {
+				t.Fatalf("%s item is fetched eagerly", got.Action)
+			}
+		})
+	}
+}
+
 func TestDecideExplicitOffline(t *testing.T) {
 	got := Decide(Default(), Input{
 		Peer:    personal,

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/lebe-dev/unison/core/bluetooth"
+	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/discovery"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/ports"
@@ -42,6 +43,12 @@ type bluetoothCandidate struct {
 	seen     time.Time
 }
 
+// bluetoothPending is a clipboard item waiting for a Bluetooth session.
+type bluetoothPending struct {
+	item model.ClipItem
+	kind clip.AnnouncementKind
+}
+
 // bluetoothBurst is one bounded discovery burst. It serves every peer that
 // needs a Bluetooth text path when it started.
 type bluetoothBurst struct {
@@ -50,7 +57,7 @@ type bluetoothBurst struct {
 	want map[model.DeviceID]struct{}
 	// pending holds the text items that had no bearer and are announced again
 	// once a session opens.
-	pending map[model.DeviceID]model.ClipItem
+	pending map[model.DeviceID]bluetoothPending
 	// tried holds the peer and candidate pairs already dialed by the burst.
 	tried map[string]struct{}
 }
@@ -352,7 +359,7 @@ func (n *Node) bluetoothMetadataLoop(ctx context.Context) {
 // session towards the bearer that serves it: a text item without a local
 // network starts a bounded discovery burst, and a non-text item on a Bluetooth
 // session asks for the relay.
-func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, delivered bool) {
+func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, kind clip.AnnouncementKind, delivered bool) {
 	l.noteTraffic(item.Kind)
 	l.noteBluetoothText(textBytes(item))
 	if l.pathIs(model.PathLAN) {
@@ -379,7 +386,7 @@ func (n *Node) noteTraffic(ctx context.Context, l *link, item model.ClipItem, de
 	if !prefer || !n.bluetoothRunning() {
 		return
 	}
-	n.startBluetoothBurst(l.id, item, !delivered)
+	n.startBluetoothBurst(l.id, bluetoothPending{item: item, kind: kind}, !delivered)
 }
 
 // retryBluetooth starts a bounded discovery burst when the user explicitly
@@ -392,13 +399,13 @@ func (n *Node) retryBluetooth(ctx context.Context, l *link) {
 	if err != nil || !prefer || !n.bluetoothRunning() {
 		return
 	}
-	n.startBluetoothBurst(l.id, model.ClipItem{}, false)
+	n.startBluetoothBurst(l.id, bluetoothPending{}, false)
 }
 
 // startBluetoothBurst looks for the peer over Bluetooth. One burst serves every
 // peer that needs a text path when it starts, so a second item does not start a
 // second scan.
-func (n *Node) startBluetoothBurst(peer model.DeviceID, item model.ClipItem, resend bool) {
+func (n *Node) startBluetoothBurst(peer model.DeviceID, pending bluetoothPending, resend bool) {
 	runCtx := n.runContext()
 	if runCtx == nil {
 		return
@@ -412,7 +419,7 @@ func (n *Node) startBluetoothBurst(peer model.DeviceID, item model.ClipItem, res
 	if burst := n.btBurst; burst != nil {
 		burst.want[peer] = struct{}{}
 		if resend {
-			burst.pending[peer] = item
+			burst.pending[peer] = pending
 		}
 		n.btMu.Unlock()
 		return
@@ -422,11 +429,11 @@ func (n *Node) startBluetoothBurst(peer model.DeviceID, item model.ClipItem, res
 	burst := &bluetoothBurst{
 		cancel:  cancel,
 		want:    map[model.DeviceID]struct{}{peer: {}},
-		pending: make(map[model.DeviceID]model.ClipItem),
+		pending: make(map[model.DeviceID]bluetoothPending),
 		tried:   make(map[string]struct{}),
 	}
 	if resend {
-		burst.pending[peer] = item
+		burst.pending[peer] = pending
 	}
 	n.btBurst = burst
 	n.btMu.Unlock()
@@ -477,7 +484,7 @@ func (n *Node) handleBluetoothCandidate(ctx context.Context, burst *bluetoothBur
 
 	n.btMu.Lock()
 	peers := make([]model.DeviceID, 0, len(burst.want))
-	items := make(map[model.DeviceID]model.ClipItem, len(burst.want))
+	items := make(map[model.DeviceID]bluetoothPending, len(burst.want))
 	for peer := range burst.want {
 		key := peer.String() + "\x00" + candidate.ID
 		if _, ok := burst.tried[key]; ok {
@@ -485,28 +492,34 @@ func (n *Node) handleBluetoothCandidate(ctx context.Context, burst *bluetoothBur
 		}
 		burst.tried[key] = struct{}{}
 		peers = append(peers, peer)
-		if item, ok := burst.pending[peer]; ok {
-			items[peer] = item
+		if pending, ok := burst.pending[peer]; ok {
+			items[peer] = pending
 		}
 	}
 	n.btMu.Unlock()
 
 	for _, peer := range peers {
-		item := items[peer]
+		pending := items[peer]
 		dialCtx := n.bluetoothSessionContext()
 		if dialCtx == nil {
 			continue
 		}
-		n.spawn(func() { n.tryBluetoothCandidate(dialCtx, peer, item, candidate) })
+		n.spawn(func() { n.tryBluetoothPending(dialCtx, peer, pending, candidate) })
 	}
 }
 
-// tryBluetoothCandidate dials one candidate for one peer. A failed attempt backs
+// tryBluetoothCandidate dials one candidate for one peer with an explicitly
+// supplied item.
+func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, item model.ClipItem, candidate ports.BluetoothCandidate) {
+	n.tryBluetoothPending(ctx, peer, bluetoothPending{item: item, kind: clip.AnnouncementSubmit}, candidate)
+}
+
+// tryBluetoothPending dials one candidate for one peer. A failed attempt backs
 // off the Bluetooth path only and never marks the peer unreachable. The dial
 // outlives the discovery burst under the radio session and DialTimeout, so a
 // candidate found near the end of the scan still has time to finish the GATT
 // setup and QUIC handshake.
-func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, item model.ClipItem, candidate ports.BluetoothCandidate) {
+func (n *Node) tryBluetoothPending(ctx context.Context, peer model.DeviceID, pending bluetoothPending, candidate ports.BluetoothCandidate) {
 	if ctx.Err() != nil || !n.bluetoothRunning() {
 		return
 	}
@@ -547,10 +560,10 @@ func (n *Node) tryBluetoothCandidate(ctx context.Context, peer model.DeviceID, i
 		return
 	}
 	l.bluetoothConnected()
-	if item.ID.IsZero() {
+	if pending.item.ID.IsZero() {
 		return
 	}
-	if err := n.announceClip(runCtx, sess, item); err != nil {
+	if err := n.announceClip(runCtx, sess, pending.item, pending.kind); err != nil {
 		n.log.Debug("clipboard announcement over Bluetooth failed", "peer", peer, "error", err)
 	}
 }
@@ -883,7 +896,12 @@ func bluetoothUsable(state ports.BluetoothState) bool {
 	return state.Supported && state.Permission == ports.PermissionGranted && state.Adapter == ports.AdapterOn
 }
 
-// announceClip sends one item on one session.
-func (n *Node) announceClip(ctx context.Context, sess *session.Session, item model.ClipItem) error {
-	return sess.Send(ctx, clipMessage(item, false))
+// announceClip sends one item on one session after applying the same
+// delivery rules as the regular clipboard path.
+func (n *Node) announceClip(ctx context.Context, sess *session.Session, item model.ClipItem, kind clip.AnnouncementKind) error {
+	send, historyOnly := n.clipDelivery(ctx, sess, sess.DeviceID(), kind)
+	if !send {
+		return nil
+	}
+	return sess.Send(ctx, clipMessage(item, historyOnly))
 }

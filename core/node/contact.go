@@ -32,6 +32,16 @@ func (n *Node) lockPeer(id model.DeviceID) func() {
 	return lock.Unlock
 }
 
+// peerRestricted reports whether automatic exchange with the peer is
+// restricted. An error means the stored record cannot be read.
+func (n *Node) peerRestricted(ctx context.Context, id model.DeviceID) (bool, error) {
+	peer, err := n.trust.Get(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("node: read peer %s: %w", id, err)
+	}
+	return peer.Restricted, nil
+}
+
 // admitSession evaluates and persists the admission state of an
 // authenticated session. The admission runs after the handshake and before the
 // session dispatches application messages.

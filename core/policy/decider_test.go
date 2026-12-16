@@ -197,6 +197,7 @@ func TestItemSize(t *testing.T) {
 func TestDeciderDecideShare(t *testing.T) {
 	var from model.DeviceID
 	clipboardFlag := Peer{Role: model.RolePersonal, RequireConfirmation: true}
+	restricted := Peer{Role: model.RolePersonal, Restricted: true}
 
 	tests := []struct {
 		name string
@@ -210,6 +211,7 @@ func TestDeciderDecideShare(t *testing.T) {
 		{name: "over the relay", src: fakeSources{peer: personal, network: wifi, path: model.PathRelay}, size: smallSize, want: ActionMetadataOnly},
 		{name: "relay on roaming", src: fakeSources{peer: personal, network: roaming, path: model.PathRelay}, size: smallSize, want: ActionReject},
 		{name: "clipboard flag does not hold a share", src: fakeSources{peer: clipboardFlag, network: wifi, path: model.PathLAN}, size: smallSize, want: ActionAutoApply},
+		{name: "restricted peer waits for confirmation", src: fakeSources{peer: restricted, network: wifi, path: model.PathLAN}, size: smallSize, want: ActionConfirm},
 	}
 
 	for _, test := range tests {

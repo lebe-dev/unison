@@ -1,0 +1,316 @@
+package node
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/lebe-dev/unison/core/blob"
+	"github.com/lebe-dev/unison/core/clip"
+	"github.com/lebe-dev/unison/core/history"
+	"github.com/lebe-dev/unison/core/model"
+	"github.com/lebe-dev/unison/core/policy"
+	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/core/share"
+)
+
+// restrictPeer stores an inactivity restriction for peer on n.
+func restrictPeer(t *testing.T, n *testNode, peer model.DeviceID) {
+	t.Helper()
+
+	ctx := context.Background()
+	if _, err := n.Trust().Admit(ctx, peer, time.Now().Add(8*24*time.Hour), false); err != nil {
+		t.Fatalf("restrict peer: %v", err)
+	}
+	record, err := n.Trust().Get(ctx, peer)
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !record.Restricted {
+		t.Fatal("the peer is not restricted")
+	}
+}
+
+// TestNodesRestrictedClipRequiresApply checks that a restricted Personal peer
+// needs the Apply flow for every incoming clipboard item, that explicit
+// submissions keep their path, that policy denials still apply and that
+// approving an item leaves the peer restricted.
+func TestNodesRestrictedClipRequiresApply(t *testing.T) {
+	a, b := clipNodes(t, 33000)
+	ctx := ctxOf(t)
+	events := b.subscribe(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	a.clipboard.Emit(textSnapshot("restricted automatic"))
+	first := waitEvent(t, events, EventClipApply, a.DeviceID())
+	if _, ok := b.clipboard.LastWrite(); ok {
+		t.Fatal("a restricted automatic item reached the clipboard")
+	}
+	if _, err := b.History().Get(ctx, first.Item.ID); err != nil {
+		t.Fatalf("the held item is not in the history: %v", err)
+	}
+
+	submitText(t, a, "restricted explicit")
+	second := waitEvent(t, events, EventClipApply, a.DeviceID())
+	if second.Item.ID == first.Item.ID {
+		t.Fatal("the explicit submission reused the held item")
+	}
+	if err := b.Clip().ApplyHistory(ctx, first.Item); err != nil {
+		t.Fatalf("apply the first item: %v", err)
+	}
+	waitClipboard(t, b.clipboard, "restricted automatic")
+	requireClipboardText(t, b.clipboard, "restricted automatic")
+	if err := b.Clip().ApplyHistory(ctx, second.Item); err != nil {
+		t.Fatalf("apply the second item: %v", err)
+	}
+	waitClipboard(t, b.clipboard, "restricted explicit")
+
+	record, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !record.Restricted {
+		t.Fatal("approving an item restored the peer")
+	}
+
+	config := b.Policy().Config()
+	config.Unmetered.Text = policy.Cell{Action: policy.ActionReject}
+	b.Policy().SetConfig(config)
+	live := b.subscribe(t)
+	a.clipboard.Emit(textSnapshot("restricted rejected"))
+	waitHistoryText(t, a, "restricted rejected")
+	expectNoClipEvent(t, live, 300*time.Millisecond)
+	if texts := historyTexts(t, b); containsText(texts, "restricted rejected") {
+		t.Fatalf("a rejected restricted item reached the history: %v", texts)
+	}
+}
+
+// containsText reports whether texts holds want.
+func containsText(texts []string, want string) bool {
+	for _, text := range texts {
+		if text == want {
+			return true
+		}
+	}
+	return false
+}
+
+// TestNodesRestrictedHistoryOnlyDeferred checks that a restricted peer cannot
+// deliver a live history-only announcement and that history catch-up after
+// restoration records it without applying it.
+func TestNodesRestrictedHistoryOnlyDeferred(t *testing.T) {
+	a, b := clipNodes(t, 34000)
+	ctx := ctxOf(t)
+	events := b.subscribe(t)
+	if err := b.clipboard.Write(ctx, ports.Content{
+		Representations: []ports.Representation{{MIME: clip.MIMETextPlain, Data: []byte("keep me")}},
+	}); err != nil {
+		t.Fatalf("seed the clipboard: %v", err)
+	}
+	restrictPeer(t, b, a.DeviceID())
+
+	item := announcedItem(
+		a.DeviceID(), clipID(91), 100, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("deferred history")},
+	)
+	if err := a.History().Append(ctx, item); err != nil {
+		t.Fatalf("record the sender history item: %v", err)
+	}
+	sendHistoryOnlyAnnounce(t, a, b, item)
+	time.Sleep(300 * time.Millisecond)
+	if _, err := b.History().Get(ctx, item.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the restricted peer recorded the live history-only item: %v", err)
+	}
+	expectNoClipEvent(t, events, 100*time.Millisecond)
+
+	if _, err := b.Trust().RestoreTrust(ctx, a.DeviceID(), time.Now()); err != nil {
+		t.Fatalf("restore trust: %v", err)
+	}
+	resync(t, a, b)
+	waitHistoryItem(t, b, item.ID)
+	requireClipboardText(t, b.clipboard, "keep me")
+	expectNoClipEvent(t, events, 300*time.Millisecond)
+
+	stored, err := b.History().Get(ctx, item.ID)
+	if err != nil {
+		t.Fatalf("read the caught-up item: %v", err)
+	}
+	if err := b.Clip().ApplyHistory(ctx, stored.ClipItem); err != nil {
+		t.Fatalf("apply the caught-up item: %v", err)
+	}
+	waitClipboard(t, b.clipboard, "deferred history")
+}
+
+// TestBluetoothRestrictedSkipsDeferredClipboard checks that a restricted peer
+// gets no automatic clipboard item through the deferred Bluetooth path or a
+// live Bluetooth session, while an explicit submission still uses that path.
+func TestBluetoothRestrictedSkipsDeferredClipboard(t *testing.T) {
+	pair := startBluetoothPair(t, 25400)
+	enableBluetooth(t, pair.a, pair.b)
+	blockLocalNetwork(t, pair.a, pair.b)
+	waitOffline(t, pair.a, pair.b.DeviceID())
+	waitOffline(t, pair.b, pair.a.DeviceID())
+	restrictPeer(t, pair.a, pair.b.DeviceID())
+
+	pair.a.clipboard.Emit(textSnapshot("suppressed deferred"))
+	waitHistoryText(t, pair.a, "suppressed deferred")
+	time.Sleep(400 * time.Millisecond)
+	pair.a.btMu.Lock()
+	burst := pair.a.btBurst
+	pair.a.btMu.Unlock()
+	if burst != nil {
+		t.Fatal("the restricted automatic capture started a Bluetooth burst")
+	}
+	if pair.b.online(pair.a.DeviceID()) {
+		t.Fatal("the restricted automatic capture opened a Bluetooth session")
+	}
+	if _, ok := pair.b.clipboard.LastWrite(); ok {
+		t.Fatal("the restricted automatic capture reached the clipboard")
+	}
+
+	submitText(t, pair.a, "explicit deferred")
+	waitPath(t, pair.a, pair.b.DeviceID(), model.PathBluetooth)
+	waitPath(t, pair.b, pair.a.DeviceID(), model.PathBluetooth)
+	waitClipboard(t, pair.b.clipboard, "explicit deferred")
+
+	live := pair.b.subscribe(t)
+	pair.a.clipboard.Emit(textSnapshot("suppressed live"))
+	waitHistoryText(t, pair.a, "suppressed live")
+	expectNoClipEvent(t, live, 400*time.Millisecond)
+	requireClipboardText(t, pair.b.clipboard, "explicit deferred")
+}
+
+// waitShareRequests waits until the node holds want pending incoming offers.
+func waitShareRequests(t *testing.T, n *testNode, want int) []share.Transfer {
+	t.Helper()
+
+	deadline := time.Now().Add(testTimeout)
+	for time.Now().Before(deadline) {
+		requests := n.Share().Requests()
+		if len(requests) == want {
+			return requests
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("the node holds %d pending offers within %v, want %d", len(n.Share().Requests()), testTimeout, want)
+	return nil
+}
+
+// TestShareRestrictedPeerWaitsForAccept checks that every file offer of a
+// restricted Personal peer waits for its own Accept action, that accepting one
+// offer does not approve another and that the peer stays restricted.
+func TestShareRestrictedPeerWaitsForAccept(t *testing.T) {
+	a, b := shareNodes(t, 35000, model.RolePersonal)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	path1, data1 := shareFile(t, "first.bin", 1<<20)
+	path2, data2 := shareFile(t, "second.bin", 2<<20)
+	ids1, err := a.Share().SendPaths(ctx, []string{path1}, []model.DeviceID{b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send the first file: %v", err)
+	}
+	requests := waitShareRequests(t, b, 1)
+	firstID := requests[0].ID
+	ids2, err := a.Share().SendPaths(ctx, []string{path2}, []model.DeviceID{b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send the second file: %v", err)
+	}
+	requests = waitShareRequests(t, b, 2)
+	var secondID string
+	for _, request := range requests {
+		if request.ID != firstID {
+			secondID = request.ID
+		}
+	}
+	if secondID == "" {
+		t.Fatalf("the second offer is missing from %+v", requests)
+	}
+	if names := downloads(t, b); len(names) != 0 {
+		t.Fatalf("undecided restricted offers wrote %v", names)
+	}
+
+	if err := b.Share().Accept(ctx, firstID); err != nil {
+		t.Fatalf("accept the first offer: %v", err)
+	}
+	done1 := waitTransfer(t, b, firstID, share.StateDone)
+	if got := readSaved(t, b, filepath.Base(done1.Paths[0])); !bytes.Equal(got, data1) {
+		t.Fatal("the first saved file differs from the source")
+	}
+	waitTransfer(t, a, ids1[0], share.StateDone)
+	if state, err := b.Share().Transfer(secondID); err != nil || state.State != share.StatePending {
+		t.Fatalf("the second offer is %s (%v), want pending", state.State, err)
+	}
+
+	if err := b.Share().Accept(ctx, secondID); err != nil {
+		t.Fatalf("accept the second offer: %v", err)
+	}
+	done2 := waitTransfer(t, b, secondID, share.StateDone)
+	if got := readSaved(t, b, filepath.Base(done2.Paths[0])); !bytes.Equal(got, data2) {
+		t.Fatal("the second saved file differs from the source")
+	}
+	waitTransfer(t, a, ids2[0], share.StateDone)
+
+	record, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !record.Restricted {
+		t.Fatal("accepting an offer restored the peer")
+	}
+}
+
+// TestShareRestrictedStillAppliesDenials checks that the inactivity restriction
+// does not bypass a policy rejection or the blob size limit.
+func TestShareRestrictedStillAppliesDenials(t *testing.T) {
+	a, b := shareNodes(t, 36000, model.RolePersonal)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	config := b.Policy().Config()
+	config.Unmetered.Files.Action = policy.ActionReject
+	b.Policy().SetConfig(config)
+
+	path, _ := shareFile(t, "refused.bin", 1<<10)
+	ids, err := a.Share().SendPaths(ctx, []string{path}, []model.DeviceID{b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send the refused file: %v", err)
+	}
+	waitTransfer(t, a, ids[0], share.StateDeclined)
+	if requests := b.Share().Requests(); len(requests) != 0 {
+		t.Fatalf("a refused restricted offer waits for a decision: %+v", requests)
+	}
+	if names := downloads(t, b); len(names) != 0 {
+		t.Fatalf("a refused restricted offer wrote %v", names)
+	}
+
+	config = b.Policy().Config()
+	config.Unmetered.Files.Action = policy.ActionAutoApply
+	b.Policy().SetConfig(config)
+	if err := b.Store().Settings().SetInt(ctx, blob.SettingMaxSize, 1<<20); err != nil {
+		t.Fatalf("set the blob limit: %v", err)
+	}
+	huge, _ := shareFile(t, "huge.bin", 1<<20+1)
+	ids, err = a.Share().SendPaths(ctx, []string{huge}, []model.DeviceID{b.DeviceID()})
+	if err != nil {
+		t.Fatalf("send the oversized file: %v", err)
+	}
+	waitTransfer(t, a, ids[0], share.StateDeclined)
+	if requests := b.Share().Requests(); len(requests) != 0 {
+		t.Fatalf("an oversized restricted offer waits for a decision: %+v", requests)
+	}
+	if names := downloads(t, b); len(names) != 0 {
+		t.Fatalf("an oversized restricted offer wrote %v", names)
+	}
+
+	record, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !record.Restricted {
+		t.Fatal("a decision changed the restriction")
+	}
+}
