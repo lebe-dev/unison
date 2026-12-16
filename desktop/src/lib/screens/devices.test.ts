@@ -26,7 +26,9 @@ import {
 } from "../api/gen/unison/local/v1/local_pb";
 import { client } from "../api/client";
 import { daemon } from "../daemon.svelte";
+import { shareRecipientsKey } from "../fileShareRecipients";
 import { mediated } from "../mediated.svelte";
+import { transfers } from "../transfers.svelte";
 import Devices from "./Devices.svelte";
 
 vi.mock("../api/client", () => ({
@@ -62,10 +64,14 @@ function setUserAgent(userAgent: string): void {
 
 afterEach(() => {
   setUserAgent(originalUserAgent);
+  transfers.clearDraft();
+  localStorage.clear();
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  transfers.clearDraft();
   mediated.pairs = [];
   mediated.notice = null;
   mediated.answering = [];
@@ -483,6 +489,60 @@ describe("devices screen", () => {
     await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
 
     expect(revokeDevice).not.toHaveBeenCalled();
+  });
+
+  it("removes a revoked device from saved file share recipients with the picker closed", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    getStatus.mockResolvedValue(
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [friends("device-2")],
+      }),
+    );
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-2"])));
+  });
+
+  it("drops a revoked device from an open share draft", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    transfers.offer(["/tmp/a.bin"]);
+    expect(transfers.targets).toEqual(["device-1", "device-2"]);
+    getStatus.mockResolvedValue(
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [friends("device-2")],
+      }),
+    );
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-2"])));
+    expect(transfers.targets).toEqual(["device-2"]);
+  });
+
+  it("keeps the saved file share recipients when revoking fails", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    revokeDevice.mockRejectedValue(new Error("connection lost"));
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    expect(await screen.findByText("connection lost")).toBeTruthy();
+    expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-1", "device-2"]));
   });
 
   it("keeps the name typed while the status refreshes", async () => {

@@ -10,6 +10,7 @@ import {
 } from "./api/gen/unison/local/v1/local_pb";
 import { updateTray, type PauseChoice } from "./tray";
 import { daemonStatus, installDaemon, type DaemonStatus } from "./daemonStatus";
+import { observeShareRecipientStatus } from "./fileShareRecipients";
 import { deviceLabel } from "./format";
 import { getLocale, translate } from "./i18n";
 
@@ -30,8 +31,7 @@ const ONE_HOUR = 60 * 60_000;
  * produce an event.
  */
 class DaemonStore {
-  /** Last status of the daemon, absent when it does not answer. */
-  status = $state<GetStatusResponse | null>(null);
+  #status = $state<GetStatusResponse | null>(null);
   /** Reason of the last failure, absent when the daemon answers. */
   error = $state<string | null>(null);
   /** State of the daemon as the app started it. */
@@ -50,9 +50,23 @@ class DaemonStore {
 
   #running = false;
   #waitToken = 0;
+  #statusRequest = 0;
   #statusTimer: ReturnType<typeof setInterval> | null = null;
   #events = new Set<(event: DaemonEvent) => void>();
   #stream: AbortController | null = null;
+
+  /** Last status of the daemon, absent when it does not answer. Every running
+   * snapshot reconciles the file share recipients. */
+  get status(): GetStatusResponse | null {
+    return this.#status;
+  }
+
+  set status(value: GetStatusResponse | null) {
+    this.#status = value;
+    if (value?.running) {
+      observeShareRecipientStatus(value.deviceId, value.devices);
+    }
+  }
 
   get connected(): boolean {
     return this.status?.running ?? false;
@@ -188,6 +202,7 @@ class DaemonStore {
   stop(): void {
     this.#running = false;
     this.#waitToken++;
+    this.#statusRequest++;
     this.connecting = false;
     if (this.#statusTimer) {
       clearInterval(this.#statusTimer);
@@ -213,17 +228,29 @@ class DaemonStore {
     };
   }
 
-  /** refresh reloads the status of the daemon. */
+  /** refresh reloads the status of the daemon. A newer request wins, so a
+   * late answer of an older one cannot overwrite newer devices or cleanup. */
   async refresh(): Promise<void> {
+    const request = ++this.#statusRequest;
     try {
-      this.status = await client.getStatus({});
+      const status = await client.getStatus({});
+      if (request !== this.#statusRequest) {
+        return;
+      }
+      this.status = status;
       this.error = null;
       this.installError = null;
       this.startup = { state: "running", reason: null, install: "off" };
     } catch (error) {
+      if (request !== this.#statusRequest) {
+        return;
+      }
       this.status = null;
       this.error = messageOf(error);
-      await this.#loadStart();
+      await this.#loadStart(request);
+      if (request !== this.#statusRequest) {
+        return;
+      }
     }
     this.#syncTray();
   }
@@ -304,9 +331,12 @@ class DaemonStore {
   }
 
   /** #loadStart reads why the app could not start the daemon. */
-  async #loadStart(): Promise<void> {
+  async #loadStart(request: number): Promise<void> {
     try {
-      this.startup = await daemonStatus();
+      const startup = await daemonStatus();
+      if (request === this.#statusRequest) {
+        this.startup = startup;
+      }
     } catch (error) {
       // The state of an earlier status stays, because the command is the only
       // source of the reason and it is missing only outside the app window.

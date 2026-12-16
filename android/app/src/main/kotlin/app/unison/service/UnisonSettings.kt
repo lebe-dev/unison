@@ -72,6 +72,9 @@ object UnisonSettings {
     /** Names of the optional bottom bar items the user hid. */
     const val KEY_HIDDEN_NAV_ITEMS = "navigation.hidden"
 
+    /** Prefix of the saved file-share recipient IDs; the full key appends the local device ID. */
+    const val KEY_FILE_SHARE_RECIPIENTS_PREFIX = "share.file_recipients."
+
     /** Hide the secrets that the screens find in the clipboard texts. */
     const val KEY_MASK_SENSITIVE = "privacy.mask_sensitive"
 

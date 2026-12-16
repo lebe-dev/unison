@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import {
   DeviceSchema,
   EventKind,
@@ -10,6 +10,8 @@ import {
   Role,
 } from "./lib/api/gen/unison/local/v1/local_pb";
 import { daemon } from "./lib/daemon.svelte";
+import { onSharedFiles } from "./lib/share";
+import { transfers } from "./lib/transfers.svelte";
 import App from "./App.svelte";
 
 vi.mock("./lib/notifications.svelte", () => ({
@@ -79,7 +81,13 @@ vi.mock("./lib/pairing.svelte", () => ({
 }));
 
 vi.mock("./lib/transfers.svelte", () => ({
-  transfers: { start: vi.fn(), stop: vi.fn(), offer: vi.fn(), send: vi.fn() },
+  transfers: {
+    start: vi.fn(),
+    stop: vi.fn(),
+    refresh: vi.fn(),
+    offer: vi.fn(),
+    send: vi.fn(),
+  },
 }));
 
 vi.mock("./lib/requests.svelte", () => ({
@@ -104,6 +112,21 @@ describe("startup screen", () => {
     const navigation = screen.getByRole("navigation", { name: "Sections" });
     expect(within(navigation).getAllByRole("button")[0].textContent).toContain("Dashboard");
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
+  });
+});
+
+describe("shared files", () => {
+  it("offers the files of a macOS share through the transfers flow", async () => {
+    vi.mocked(transfers.offer).mockClear();
+    vi.mocked(onSharedFiles).mockImplementationOnce((handler) => {
+      handler(["/tmp/shared.bin"]);
+      return Promise.resolve(() => {});
+    });
+
+    render(App);
+
+    await waitFor(() => expect(transfers.offer).toHaveBeenCalledWith(["/tmp/shared.bin"]));
+    expect(screen.getByRole("heading", { name: "Transfers" })).toBeTruthy();
   });
 });
 

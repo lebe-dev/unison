@@ -254,9 +254,32 @@ cancels its notification.
 ## Share target
 
 `ShareActivity` is the share target of other apps. It accepts streams from `content://` URIs and
-text, lists the online Personal devices for both and the Friends devices for files, and hands every
+text, lists the paired devices for files and the online Personal devices for text, and hands every
 file to the core with `SubmitFile`. It reads its content again when another share arrives while it
 is open, and the devices again when it comes back to the front. The limit is 32 files.
+
+For file shares the confirmed recipient checkboxes are remembered per local device ID in the
+app-private `unison.settings` SharedPreferences under `share.file_recipients.<localDeviceId>` as a
+set of peer device IDs. An absent record gives the first-share defaults: online Personal devices are
+checked and Friends stay unchecked. A saved selection, including an empty one, is restored after a
+successful running core status and is intersected with paired non-revoked devices; saved offline
+devices stay checked as disabled rows. Active checkbox edits survive status refreshes and activity
+recreation. A replacement share intent resets the draft and initializes a fresh one, and stale loads
+are ignored. Canceling, clearing, or replacing an unconfirmed draft keeps the last confirmed
+selection.
+
+Pressing Send with at least one checked online eligible device saves the checked paired non-revoked
+IDs, including offline ones, off the UI thread before dispatch, then passes only the checked online
+IDs to `ShareSender` and closes the screen. A send failure or partial result does not change the
+saved selection, and nothing is saved or sent when no checked online device is eligible. Text shares
+never read or write the file-share preference and keep sending to every online Personal device.
+
+A successful local revoke and every successful running core status refresh, in the app state and in
+the share target, remove saved IDs that are no longer paired or are revoked, including while the
+picker is closed, and drop them from the active draft. Paired offline devices are kept. Pruning the
+last ID keeps a saved empty set instead of returning to the first-share defaults. Failed, loading,
+and stopped status reads leave the saved selection untouched; a running status with an empty paired
+list clears every saved ID.
 
 ## Pairing
 

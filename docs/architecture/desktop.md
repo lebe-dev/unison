@@ -78,6 +78,31 @@ changelog, the progress and the retry, or puts the release aside.
 The `dashboard` store follows the events of the daemon and reloads the tabs, capped by the configured
 number. The History screen keeps its own store and is not affected by the Dashboard.
 
+### File share recipients
+
+The Transfers screen and the macOS share sheet use one recipient preference per local device.
+`transfers.offer` stages the files; when the daemon status is not available yet, the draft waits for
+the first running status. The confirmed selection is stored in `localStorage` under
+`unison.fileShareRecipients.<local device ID>` as the set of peer device IDs. An absent, malformed or
+unreadable record uses the first-share defaults, which check every online paired non-revoked device.
+A saved empty list is a confirmed empty selection and checks nothing. Restored IDs are intersected
+with paired non-revoked devices, including offline ones, and new devices stay unchecked. Pending
+checkbox edits survive status refreshes and a replacement draft starts again from the last confirmed
+selection.
+
+Send saves the checked paired non-revoked IDs, including offline ones, before the daemon call and
+submits only the checked online IDs. Send stays disabled without such an ID, and a failed or partial
+transfer keeps the selection that Send confirmed. Clear removes only the draft, and the draft
+disappears only after a successful send. Explicit-recipient sends from the tray or history use
+`transfers.send` and leave the preference unchanged.
+
+A successful running status from `GetStatus` and a successful local revoke remove IDs that are no
+longer paired or are revoked from both the stored selection and an open draft, even with the picker
+closed. Failed, loading and stopped statuses leave the saved selection alone. A running status with
+an empty paired list clears all saved IDs, and pruning the last ID keeps a saved empty list so
+defaults do not check other devices again. The status store ignores late answers of older refreshes
+so a stale snapshot cannot restore a removed ID.
+
 ## Bluetooth
 
 The Bluetooth section is in Settings > Network, after the paired devices and before the relay. It

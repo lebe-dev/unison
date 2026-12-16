@@ -12,6 +12,7 @@
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { errorText } from "../errors";
+  import { forgetShareRecipient } from "../fileShareRecipients";
   import { t } from "../i18n";
   import { mediated } from "../mediated.svelte";
   import NetworkIssue from "../NetworkIssue.svelte";
@@ -245,6 +246,7 @@
   async function revoke(device: Device): Promise<void> {
     await runBusy(t("devices.revokeFailed"), async () => {
       await client.revokeDevice({ deviceId: device.deviceId });
+      forgetShareRecipient(daemon.deviceID, device.deviceId);
       revoking = null;
       await daemon.refresh();
       return t("devices.revoked", { name: device.name || t("common.theDeviceGenitive") });
