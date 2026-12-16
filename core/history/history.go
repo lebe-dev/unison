@@ -157,6 +157,10 @@ type Options struct {
 	// Fetch downloads one payload from the peers. Without it Fetch cannot
 	// restore a missing payload.
 	Fetch func(ctx context.Context, hash [32]byte, size uint64) error
+	// Restricted reports whether automatic history exchange with the peer is
+	// paused. An error treats the peer as restricted. Without it every peer is
+	// allowed.
+	Restricted func(ctx context.Context, peer model.DeviceID) (bool, error)
 	// Clock is the time source. The system clock is used when nil.
 	Clock ports.Clock
 	// Logger receives history events. Nothing is logged when nil.
@@ -176,6 +180,7 @@ type Store struct {
 	payloads Payloads
 	clip     ports.Clipboard
 	fetch    func(ctx context.Context, hash [32]byte, size uint64) error
+	restrict func(ctx context.Context, peer model.DeviceID) (bool, error)
 	clock    ports.Clock
 	log      *slog.Logger
 	interval time.Duration
@@ -201,6 +206,7 @@ func New(opts Options) (*Store, error) {
 		payloads: opts.Payloads,
 		clip:     opts.Clipboard,
 		fetch:    opts.Fetch,
+		restrict: opts.Restricted,
 		clock:    opts.Clock,
 		log:      opts.Logger,
 		interval: opts.CleanupInterval,

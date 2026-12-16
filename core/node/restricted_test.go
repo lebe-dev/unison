@@ -9,12 +9,17 @@ import (
 	"time"
 
 	"github.com/lebe-dev/unison/core/blob"
+	"github.com/lebe-dev/unison/core/blob/transfer"
 	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/history"
 	"github.com/lebe-dev/unison/core/model"
+	"github.com/lebe-dev/unison/core/model/protoconv"
 	"github.com/lebe-dev/unison/core/policy"
 	"github.com/lebe-dev/unison/core/ports"
+	"github.com/lebe-dev/unison/core/session"
 	"github.com/lebe-dev/unison/core/share"
+	"github.com/lebe-dev/unison/core/trust"
+	wirev1 "github.com/lebe-dev/unison/proto/unison/wire/v1"
 )
 
 // restrictPeer stores an inactivity restriction for peer on n.
@@ -312,5 +317,194 @@ func TestShareRestrictedStillAppliesDenials(t *testing.T) {
 	}
 	if !record.Restricted {
 		t.Fatal("a decision changed the restriction")
+	}
+}
+
+// onlineSessionOf returns the live session of n with peer.
+func onlineSessionOf(t *testing.T, n *testNode, peer model.DeviceID) *session.Session {
+	t.Helper()
+
+	l := n.lookup(peer)
+	if l == nil {
+		t.Fatalf("the node has no link to %s", peer)
+	}
+	sess, _, ok := l.onlineSession()
+	if !ok {
+		t.Fatalf("the node has no session with %s", peer)
+	}
+	return sess
+}
+
+// TestNodesRestrictedHistoryPaused checks that a restricted peer neither
+// starts a history exchange nor answers a version vector nor accepts a batch,
+// while its entries and version vector stay intact. Clearing the restriction
+// resumes the exchange on the live session.
+func TestNodesRestrictedHistoryPaused(t *testing.T) {
+	a, b := clipNodes(t, 37000)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+
+	own := announcedItem(
+		b.DeviceID(), clipID(201), 1, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("kept on b")},
+	)
+	if err := b.History().Append(ctx, own); err != nil {
+		t.Fatalf("record the item of b: %v", err)
+	}
+	blocked := announcedItem(
+		a.DeviceID(), clipID(202), 100, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("paused history")},
+	)
+	if err := a.History().Append(ctx, blocked); err != nil {
+		t.Fatalf("record the item of a: %v", err)
+	}
+	unsolicited := announcedItem(
+		a.DeviceID(), clipID(203), 101, model.KindText, clip.DefaultTextTTL,
+		[]model.Representation{inlineTextRep("unsolicited batch")},
+	)
+
+	beforeVector, err := b.History().Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+
+	// The incoming version vector and batch from a are ignored by b.
+	toB := onlineSessionOf(t, a, b.DeviceID())
+	if err := a.History().Sync(ctx, toB); err != nil {
+		t.Fatalf("send the version vector: %v", err)
+	}
+	batch := &wirev1.ControlMessage{Body: &wirev1.ControlMessage_HistoryBatch{
+		HistoryBatch: &wirev1.HistoryBatch{Items: []*wirev1.ClipItem{protoconv.ClipItemToProto(unsolicited)}},
+	}}
+	if err := toB.Send(ctx, batch); err != nil {
+		t.Fatalf("send the history batch: %v", err)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if _, err := b.History().Get(ctx, blocked.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the restricted node recorded the incoming item: %v", err)
+	}
+	if _, err := b.History().Get(ctx, unsolicited.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the restricted node recorded the unsolicited batch: %v", err)
+	}
+
+	// A reconnect starts no exchange with the restricted peer in either
+	// direction, and the entries and vector of b stay intact.
+	resync(t, a, b)
+	time.Sleep(400 * time.Millisecond)
+	if _, err := b.History().Get(ctx, blocked.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("a reconnect delivered the history item to the restricted peer: %v", err)
+	}
+	if _, err := a.History().Get(ctx, own.ID); !errors.Is(err, history.ErrNotFound) {
+		t.Fatalf("the restricted peer started a sync on reconnect: %v", err)
+	}
+	afterVector, err := b.History().Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b after the pause: %v", err)
+	}
+	if len(afterVector) != len(beforeVector) {
+		t.Fatalf("vector of b changed from %v to %v", beforeVector, afterVector)
+	}
+	for origin, seq := range beforeVector {
+		if afterVector[origin] != seq {
+			t.Fatalf("vector of b changed from %v to %v", beforeVector, afterVector)
+		}
+	}
+	if _, err := b.History().Get(ctx, own.ID); err != nil {
+		t.Fatalf("the entry of b was lost: %v", err)
+	}
+
+	// Clearing the restriction resumes the exchange on the connected session.
+	if _, err := b.Trust().RestoreTrust(ctx, a.DeviceID(), time.Now()); err != nil {
+		t.Fatalf("restore trust: %v", err)
+	}
+	b.startHistorySync(onlineSessionOf(t, b, a.DeviceID()))
+	waitHistoryItem(t, b, blocked.ID)
+	a.startHistorySync(onlineSessionOf(t, a, b.DeviceID()))
+	waitHistoryItem(t, a, own.ID)
+}
+
+// TestNodesRestrictedBlobAccess checks that a restricted peer is excluded as
+// a payload source and that a restricted requester gets no availability or
+// history payload.
+func TestNodesRestrictedBlobAccess(t *testing.T) {
+	a, b := clipNodes(t, 38000)
+	ctx := ctxOf(t)
+
+	data := []byte("history payload that stays unavailable")
+	info, err := a.Blobs().Put(ctx, bytes.NewReader(data), int64(len(data)))
+	if err != nil {
+		t.Fatalf("put the payload on a: %v", err)
+	}
+
+	restrictPeer(t, b, a.DeviceID())
+	if peers := b.BlobPeers(); len(peers) != 0 {
+		t.Fatalf("b offers %d blob peers while a is restricted", len(peers))
+	}
+	item := announcedItem(
+		a.DeviceID(), clipID(210), 1, model.KindImage, clip.DefaultImageTTL,
+		[]model.Representation{{MIME: clip.MIMEImagePNG, Size: uint64(len(data)), Hash: info.Hash}},
+	)
+	if err := b.History().Append(ctx, item); err != nil {
+		t.Fatalf("record the history item on b: %v", err)
+	}
+	if _, _, err := b.History().Fetch(ctx, item.ID, ""); !errors.Is(err, history.ErrNoSource) {
+		t.Fatalf("fetch from a restricted source = %v, want %v", err, history.ErrNoSource)
+	}
+
+	if _, err := b.Trust().RestoreTrust(ctx, a.DeviceID(), time.Now()); err != nil {
+		t.Fatalf("restore trust on b: %v", err)
+	}
+	restrictPeer(t, a, b.DeviceID())
+	if peers := waitBlobPeers(t, b, 1); len(peers) != 1 {
+		t.Fatalf("b reports %d blob peers, want 1", len(peers))
+	}
+
+	if _, _, err := b.History().Fetch(ctx, item.ID, ""); !errors.Is(err, history.ErrNoSource) {
+		t.Fatalf("fetch from a denying source = %v, want %v", err, history.ErrNoSource)
+	}
+	sess := onlineSessionOf(t, b, a.DeviceID())
+	if _, err := b.Fetcher().Fetch(ctx, transfer.FetchRequest{
+		Hash:    info.Hash,
+		Peers:   []transfer.Peer{sess},
+		Trusted: true,
+	}); !errors.Is(err, transfer.ErrDenied) {
+		t.Fatalf("history payload request = %v, want %v", err, transfer.ErrDenied)
+	}
+	if has, err := b.Blobs().Has(ctx, info.Hash); err != nil || has {
+		t.Fatalf("the denied payload reached the blob store of b: %v, %v", has, err)
+	}
+}
+
+// TestShareRestrictedPeerExplicitSendCompletes checks that an explicit file
+// send from a restricted peer still completes while the peer stays restricted.
+func TestShareRestrictedPeerExplicitSendCompletes(t *testing.T) {
+	a, b := shareNodes(t, 39000, model.RolePersonal)
+	ctx := ctxOf(t)
+	restrictPeer(t, b, a.DeviceID())
+	if err := a.SetConfirmation(ctx, b.DeviceID(), trust.ScopeFiles, true); err != nil {
+		t.Fatalf("require confirmation for the files: %v", err)
+	}
+
+	path, data := shareFile(t, "explicit.bin", 2<<20)
+	ids, err := b.Share().SendPaths(ctx, []string{path}, []model.DeviceID{a.DeviceID()})
+	if err != nil {
+		t.Fatalf("send the file: %v", err)
+	}
+	requests := waitShareRequests(t, a, 1)
+	if err := a.Share().Accept(ctx, requests[0].ID); err != nil {
+		t.Fatalf("accept the offer: %v", err)
+	}
+	done := waitTransfer(t, a, requests[0].ID, share.StateDone)
+	if got := readSaved(t, a, filepath.Base(done.Paths[0])); !bytes.Equal(got, data) {
+		t.Fatal("the saved file differs from the source")
+	}
+	waitTransfer(t, b, ids[0], share.StateDone)
+
+	record, err := b.Trust().Get(ctx, a.DeviceID())
+	if err != nil {
+		t.Fatalf("read the restricted peer: %v", err)
+	}
+	if !record.Restricted {
+		t.Fatal("the explicit send restored the peer")
 	}
 }

@@ -58,15 +58,17 @@ func (n *Node) openBlobs(db *store.Store) error {
 		return err
 	}
 	service, err := transfer.NewService(transfer.ServiceOptions{
-		Blobs:  blobs,
-		Logger: n.log,
+		Blobs:      blobs,
+		Restricted: n.peerRestricted,
+		Logger:     n.log,
 	})
 	if err != nil {
 		return err
 	}
 	fetcher, err := transfer.NewFetcher(transfer.FetchOptions{
-		Blobs:  blobs,
-		Logger: n.log,
+		Blobs:      blobs,
+		Restricted: n.peerRestricted,
+		Logger:     n.log,
 	})
 	if err != nil {
 		return err
@@ -157,10 +159,15 @@ func (n *Node) Policy() *policy.Decider {
 // connection is left out: that bearer carries clipboard text only, so an image,
 // a file or a history blob never travels over it.
 func (n *Node) BlobPeers() []transfer.Peer {
+	ctx := context.Background()
 	var peers []transfer.Peer
 	for _, l := range n.linkList() {
 		sess, peer, ok := l.onlineSession()
 		if !ok || !peer.Allowed(trust.ActionFetchBlob) || l.pathIs(model.PathBluetooth) {
+			continue
+		}
+		restricted, err := n.peerRestricted(ctx, l.id)
+		if err != nil || restricted {
 			continue
 		}
 		peers = append(peers, sess)

@@ -332,6 +332,11 @@ writing the clipboard, downloading its payload or prompting the user. Pause, val
 still apply. For an automatic capture the sender withholds the live announcement to a peer without
 the capability.
 
+While a Personal peer is restricted by inactivity, automatic announcements, including history-only
+ones, are withheld from it and its incoming history-only announcements are deferred to catch-up.
+Incoming clipboard items wait for the local decision, while explicit submissions keep their normal
+path.
+
 ### History
 
 When a session with a Personal peer opens, both sides send `history-sync` with the version vector of
@@ -340,6 +345,10 @@ entries or 512 KiB per batch and 4096 entries and 16 MiB per exchange, so a larg
 several exchanges. A vector names the highest sequence accounted for without gaps: an entry recorded
 from a live announcement does not move it past missing lower sequences. Payloads are not part of the
 exchange: they are fetched as blobs.
+
+A restricted Personal peer pauses the history exchange in both directions: no version vector is
+sent or answered and no batch is recorded. Stored entries and the version vector stay intact;
+restoring trust resumes the exchange on the connected session.
 
 ### Blobs
 
@@ -356,6 +365,10 @@ A fetch uses at most 16 sources and 2 concurrent requests per peer, and drops a 
 corrupt, out of order or unexpected frame. The same mechanism serves an accepted share with the
 `share.request` payload type and the transfer ID of the offer.
 
+A restricted peer is left out of the sources of a history fetch and its availability answers are
+ignored. For a restricted requester `have-blob` reports no blob and `blob.request` streams without a
+transfer ID are denied; `share.request` streams stay under the transfer ID and share authorizer.
+
 ### Share
 
 The sender offers files with `share-offer`. The trust matrix decides the answer: a Personal peer
@@ -367,6 +380,11 @@ user, and a `reject` cell declines it. The files are fetched with the sizes of t
 bound. `share-decision` carries the answer,
 `share-cancel` stops a transfer from either side and `share-result` reports the outcome back to the
 sender.
+
+A restricted Personal peer waits for the local decision on every offer, with policy denials and blob
+size limits still applied. An explicit send or acceptance still completes under the same transfer
+and size checks, and the sender serves `share.request` for the authorized transfer while restricted.
+Approving an offer leaves the restriction in force.
 
 ### Trust
 

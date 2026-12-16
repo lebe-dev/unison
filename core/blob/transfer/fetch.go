@@ -36,6 +36,11 @@ type FetchOptions struct {
 	// FrameTimeout bounds one frame read or write of a blob stream.
 	// DefaultFrameTimeout is used when zero.
 	FrameTimeout time.Duration
+	// Restricted reports whether a peer is restricted by inactivity. Requests
+	// for blobs of the history skip a restricted source and answers from it
+	// are ignored. An error treats the peer as restricted. Without it no peer
+	// is restricted.
+	Restricted func(ctx context.Context, peer model.DeviceID) (bool, error)
 	// Logger receives transfer events. Nothing is logged when nil.
 	Logger *slog.Logger
 }
@@ -47,6 +52,7 @@ type Fetcher struct {
 	perPeer      int
 	haveTimeout  time.Duration
 	frameTimeout time.Duration
+	restricted   func(ctx context.Context, peer model.DeviceID) (bool, error)
 	log          *slog.Logger
 
 	locks hashLocks
@@ -66,6 +72,7 @@ func NewFetcher(opts FetchOptions) (*Fetcher, error) {
 		perPeer:      opts.PerPeerRequests,
 		haveTimeout:  opts.HaveTimeout,
 		frameTimeout: opts.FrameTimeout,
+		restricted:   opts.Restricted,
 		log:          opts.Logger,
 		waiters:      make(map[[32]byte][]*haveWaiter),
 	}
@@ -92,8 +99,8 @@ func NewFetcher(opts FetchOptions) (*Fetcher, error) {
 // fetcher sends.
 func (f *Fetcher) Register(sess *session.Session) error {
 	peer := sess.DeviceID()
-	return sess.Handle(session.KindHaveBlobResp, func(_ context.Context, msg *wirev1.ControlMessage) error {
-		f.answer(peer, msg.GetHaveBlobResp())
+	return sess.Handle(session.KindHaveBlobResp, func(ctx context.Context, msg *wirev1.ControlMessage) error {
+		f.answer(ctx, peer, msg.GetHaveBlobResp())
 		return nil
 	})
 }
@@ -234,6 +241,7 @@ func (f *Fetcher) query(ctx context.Context, request FetchRequest, peers []Peer)
 		return srcs
 	}
 
+	peers = f.allowedPeers(ctx, peers)
 	have := make([]bool, len(peers))
 	var wg sync.WaitGroup
 	for i, peer := range peers {
@@ -311,9 +319,42 @@ func (f *Fetcher) unwatch(hash [32]byte, ch chan bool) {
 	}
 }
 
+// allowedPeers returns the peers a request for a blob of the history may use.
+func (f *Fetcher) allowedPeers(ctx context.Context, peers []Peer) []Peer {
+	if f.restricted == nil {
+		return peers
+	}
+	allowed := make([]Peer, 0, len(peers))
+	for _, peer := range peers {
+		if f.peerRestricted(ctx, peer.DeviceID()) {
+			continue
+		}
+		allowed = append(allowed, peer)
+	}
+	return allowed
+}
+
+// peerRestricted reports whether peer is restricted by inactivity. A read
+// failure treats the peer as restricted.
+func (f *Fetcher) peerRestricted(ctx context.Context, peer model.DeviceID) bool {
+	if f.restricted == nil {
+		return false
+	}
+	restricted, err := f.restricted(ctx, peer)
+	if err != nil {
+		f.log.Debug("reading the blob restriction failed", "peer", peer, "error", err)
+		return true
+	}
+	return restricted
+}
+
 // answer delivers an availability answer to the query of its peer.
-func (f *Fetcher) answer(peer model.DeviceID, msg *wirev1.HaveBlobResp) {
+func (f *Fetcher) answer(ctx context.Context, peer model.DeviceID, msg *wirev1.HaveBlobResp) {
 	if len(msg.GetHash()) != 32 {
+		return
+	}
+	if f.peerRestricted(ctx, peer) {
+		f.log.Debug("ignored a blob answer of a restricted peer", "peer", peer)
 		return
 	}
 	var hash [32]byte
