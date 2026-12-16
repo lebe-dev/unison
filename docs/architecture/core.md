@@ -209,6 +209,10 @@ Incoming items are decided by `core/policy`:
 | confirm | the item is recorded and waits for the user |
 | auto | the item is applied at once, up to the size limit of the cell |
 
+An allowed incoming announcement marked as history-only is recorded and does not write the
+clipboard, download payloads or prompt the user. Pause, validation and policy apply to it like to
+any other announcement.
+
 A pause silences both directions: nothing is captured or announced, and an incoming item is dropped
 without being recorded.
 

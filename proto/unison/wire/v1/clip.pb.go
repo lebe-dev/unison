@@ -23,8 +23,11 @@ const (
 
 // Announcement of a new clip item.
 type ClipAnnounce struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Item          *ClipItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Item  *ClipItem              `protobuf:"bytes,1,opt,name=item,proto3" json:"item,omitempty"`
+	// history_only asks the receiver to record the item without applying it to
+	// the clipboard or prompting the user.
+	HistoryOnly   bool `protobuf:"varint,2,opt,name=history_only,json=historyOnly,proto3" json:"history_only,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -64,6 +67,13 @@ func (x *ClipAnnounce) GetItem() *ClipItem {
 		return x.Item
 	}
 	return nil
+}
+
+func (x *ClipAnnounce) GetHistoryOnly() bool {
+	if x != nil {
+		return x.HistoryOnly
+	}
+	return false
 }
 
 // Version vector of the sender.
@@ -161,9 +171,10 @@ var File_unison_wire_v1_clip_proto protoreflect.FileDescriptor
 
 const file_unison_wire_v1_clip_proto_rawDesc = "" +
 	"\n" +
-	"\x19unison/wire/v1/clip.proto\x12\x0eunison.wire.v1\x1a\x1aunison/wire/v1/types.proto\"<\n" +
+	"\x19unison/wire/v1/clip.proto\x12\x0eunison.wire.v1\x1a\x1aunison/wire/v1/types.proto\"_\n" +
 	"\fClipAnnounce\x12,\n" +
-	"\x04item\x18\x01 \x01(\v2\x18.unison.wire.v1.ClipItemR\x04item\"\x89\x01\n" +
+	"\x04item\x18\x01 \x01(\v2\x18.unison.wire.v1.ClipItemR\x04item\x12!\n" +
+	"\fhistory_only\x18\x02 \x01(\bR\vhistoryOnly\"\x89\x01\n" +
 	"\vHistorySync\x12?\n" +
 	"\x06vector\x18\x01 \x03(\v2'.unison.wire.v1.HistorySync.VectorEntryR\x06vector\x1a9\n" +
 	"\vVectorEntry\x12\x10\n" +

@@ -83,13 +83,14 @@ func (n *Node) Report(_ context.Context, event clip.Event) {
 // limit of announcements is far below the size of the queue.
 const clipQueueSize = 64
 
-// clipJob is one announced clipboard item that waits to be applied.
+// clipJob is one announced clipboard item that waits to be handled.
 type clipJob struct {
-	from model.DeviceID
-	item model.ClipItem
+	from        model.DeviceID
+	item        model.ClipItem
+	historyOnly bool
 }
 
-// clipHandler queues the clipboard items a peer announces. Applying an item may
+// clipHandler queues the clipboard items a peer announces. Handling an item may
 // download its payload, and the answer to the availability query comes over the
 // control stream the handler runs on, so the handler returns at once.
 func (n *Node) clipHandler(sess *session.Session) session.Handler {
@@ -109,7 +110,7 @@ func (n *Node) clipHandler(sess *session.Session) session.Handler {
 		}
 
 		select {
-		case n.incoming <- clipJob{from: sess.DeviceID(), item: item}:
+		case n.incoming <- clipJob{from: sess.DeviceID(), item: item, historyOnly: announce.GetHistoryOnly()}:
 		default:
 			n.log.Warn("incoming clipboard queue is full", "id", item.ID.String(), "peer", sess.DeviceID())
 		}
@@ -117,18 +118,22 @@ func (n *Node) clipHandler(sess *session.Session) session.Handler {
 	}
 }
 
-// clipIncoming applies the announced items in the order they arrived.
+// clipIncoming handles the announced items in the order they arrived.
 func (n *Node) clipIncoming(ctx context.Context) {
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case job := <-n.incoming:
-			if err := n.clip.Apply(ctx, job.from, job.item); err != nil {
+			delivery := clip.DeliveryApply
+			if job.historyOnly {
+				delivery = clip.DeliveryHistoryOnly
+			}
+			if err := n.clip.ApplyDelivery(ctx, job.from, job.item, delivery); err != nil {
 				if ctx.Err() != nil {
 					return
 				}
-				n.log.Warn("applying an incoming clip item failed",
+				n.log.Warn("handling an incoming clip item failed",
 					"id", job.item.ID.String(), "peer", job.from, "error", err)
 			}
 		}

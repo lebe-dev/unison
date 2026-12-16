@@ -9,6 +9,9 @@ import "unison/wire/v1/types.proto";
 // Announcement of a new clip item.
 message ClipAnnounce {
   ClipItem item = 1;
+  // history_only asks the receiver to record the item without applying it to
+  // the clipboard or prompting the user.
+  bool history_only = 2;
 }
 
 // Version vector of the sender.

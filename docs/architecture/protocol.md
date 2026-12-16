@@ -326,6 +326,9 @@ device was last reachable. A pairing window is also the only time the pairing li
 `clip-announce` carries the item metadata and its representations when the payload is small enough
 to travel inline. An item above 64 KiB carries hashes only and the receiver fetches the payload from
 the blob protocol. An announcement from a device that Unison wrote itself is ignored on the origin.
+A node announces `clip-history-only/1` in Hello. A sender may set `history_only` on `clip-announce`:
+an allowed item is recorded in the history without writing the clipboard, downloading its payload or
+prompting the user. Pause, validation and policy still apply.
 
 ### History
 

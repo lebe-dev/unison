@@ -35,6 +35,9 @@ const (
 	maxPayloadBytes = 64 << 20
 	// captureQueue is the number of captures waiting to be hashed.
 	captureQueue = 8
+	// Capability is the name the node announces in Hello when it accepts
+	// history-only announcements.
+	Capability = "clip-history-only/1"
 )
 
 // MIME types the pipeline knows by name.
