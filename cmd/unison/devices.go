@@ -29,6 +29,8 @@ func (a *app) devices(ctx context.Context, args []string) error {
 		return a.devicesConfirm(ctx, rest)
 	case "remote":
 		return a.devicesRemote(ctx, rest)
+	case "auto":
+		return a.devicesAuto(ctx, rest)
 	case "address":
 		return a.devicesAddress(ctx, rest)
 	case "retry":
@@ -253,6 +255,53 @@ func (a *app) devicesRemote(ctx context.Context, args []string) error {
 		return a.writeJSON(&localv1.SetDeviceRemoteSettingsResponse{})
 	}
 	a.info("remote settings for %s are %s", fingerprintOf(device.GetDeviceId()), onOff(allow))
+	return nil
+}
+
+// devicesAuto sets whether this device updates the clipboard of a Personal
+// device automatically with captured items. The preference is stored locally,
+// so the device may be offline.
+func (a *app) devicesAuto(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("devices auto")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) != 2 {
+		return a.usageError("devices auto needs a device and on or off")
+	}
+	reference := positional[0]
+	enabled, err := onOffValue(positional[1])
+	if err != nil {
+		return a.usageError("%v", err)
+	}
+	if reference == "self" {
+		return a.usageError("devices auto needs a paired device, not self")
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	devices, err := a.devicesOf(ctx, client)
+	if err != nil {
+		return err
+	}
+	device, err := resolveDevice(devices, reference)
+	if err != nil {
+		return err
+	}
+	request := &localv1.SetDeviceAutomaticClipboardUpdateRequest{
+		DeviceId: device.GetDeviceId(),
+		Enabled:  enabled,
+	}
+	if _, err := client.SetDeviceAutomaticClipboardUpdate(ctx, connect.NewRequest(request)); err != nil {
+		return fmt.Errorf("set the automatic clipboard update: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(&localv1.SetDeviceAutomaticClipboardUpdateResponse{})
+	}
+	a.info("automatic clipboard update for %s is %s", fingerprintOf(device.GetDeviceId()), onOff(enabled))
 	return nil
 }
 

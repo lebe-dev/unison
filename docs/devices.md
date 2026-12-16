@@ -322,6 +322,42 @@ unison devices confirm <id> on                # this device asks about the clipb
 unison devices confirm --files --peer <id> on # <id> asks about the files of this device
 ```
 
+## Automatic clipboard updates
+
+By default, a copy captured on one Personal device updates the clipboard of every other Personal
+device. Each paired Personal device has a switch in its details, "Automatically update clipboard on
+this device", that turns automatic updates from this device to that one off and on. It is on by
+default, including for devices that were paired earlier, and belongs to the sending device, so you
+can change it while the receiving device is offline. Other recipients and delivery in the reverse
+direction keep their own settings.
+
+From the command line, `unison devices` shows the preference in the `AUTO CLIP` column and with
+`--json` in the `automaticClipboardUpdateEnabled` field. Change it for a Personal device with:
+
+```sh
+unison devices auto <id> on|off   # works while the device is offline
+```
+
+`devices auto` accepts a paired Personal device. It refuses `self`, an unknown device and a Friends
+device. Friends devices do not have the switch.
+
+When the switch is off, an item captured automatically on this device is not applied to the
+clipboard of the receiving device. The item still goes to the shared history. On an online device
+that supports history-only delivery, the allowed item appears in the history at once without
+changing the clipboard and without an apply prompt. Its pause, network and trust rules still apply.
+A recipient that is offline or runs an older version without support for history-only delivery
+catches up through the normal history reconciliation on reconnect, where the item becomes
+available without being written to the clipboard. The sender withholds the live announcement from
+an older recipient, so the item is never applied there.
+
+You can copy an item from the history on the receiving device whenever you need it; the normal
+history copy behavior applies it to the clipboard. Re-enabling automatic updates affects subsequent
+captures only, and items already delivered to the history are not applied retroactively.
+
+The preference covers items captured automatically from the clipboard of the sending device,
+including files copied to it. Explicit clipboard submissions and file transfers keep their normal
+delivery and confirmation rules.
+
 ## Revocation
 
 Revoking a device removes it from active connectivity and blocks automatic reconnection and stale

@@ -199,6 +199,29 @@ daemon, which marks its own clipboard write, so the copy is not announced to the
 and images are copied as their content, and a file item is saved to the received files folder and
 put on the clipboard as the files themselves.
 
+## Automatic clipboard updates
+
+By default, a text or image captured on another Personal device updates the clipboard of this
+device. The sending device can turn this off for this device only with the switch "Automatically
+update clipboard on this device" in the details of this device; the preference is stored on the
+sending device and can be changed while this device is offline. From the command line,
+`unison devices` shows the preference in the `AUTO CLIP` column and with `--json` in
+`automaticClipboardUpdateEnabled`, and `unison devices auto <id> on|off` changes it. See
+[Devices and pairing](devices.md#automatic-clipboard-updates).
+
+With automatic updates off, an item captured automatically on the sending device remains available
+in the shared history, but it does not replace the clipboard of this device and no apply prompt
+appears. An online device that supports history-only delivery records the allowed item in the
+history at once; pause, network and trust rules still apply. An offline device, or one running an
+older version without support for history-only delivery, catches up through normal history
+reconciliation on reconnect and receives the item in the history without applying it. Copying an
+item from the history works as usual and applies it to the clipboard of this device.
+
+The preference applies only to items captured automatically from the clipboard of the sending
+device, including files copied to its clipboard. Explicit clipboard submissions and file offers keep
+their normal behavior. Re-enabling automatic updates affects later captures only; entries already in
+the history are not applied retroactively.
+
 ## Holding items until you apply them
 
 A device that asks before it applies the clipboard of another device does not apply its items. They

@@ -72,6 +72,18 @@ func TestCommandFlagsInAnyPosition(t *testing.T) {
 			[]string{"devices", "confirm", "phone", "--json", "on", "--endpoint", endpoint},
 		},
 		{
+			"devices auto after the arguments",
+			[]string{"devices", "auto", "phone", "on", "--json", "--endpoint", endpoint},
+		},
+		{
+			"devices auto before the arguments",
+			[]string{"--json", "--endpoint", endpoint, "devices", "auto", "phone", "on"},
+		},
+		{
+			"devices auto between the arguments",
+			[]string{"devices", "auto", "phone", "--json", "on", "--endpoint", endpoint},
+		},
+		{
 			"devices revoke after the arguments",
 			[]string{"devices", "revoke", "phone", "--yes", "--endpoint", endpoint},
 		},
@@ -239,6 +251,9 @@ func TestCommandMissingArguments(t *testing.T) {
 		{[]string{"devices", "rename", "phone"}, "needs an id and a name"},
 		{[]string{"devices", "confirm", "phone"}, "needs a device and on or off"},
 		{[]string{"devices", "confirm", "phone", "on", "off"}, "needs a device and on or off"},
+		{[]string{"devices", "auto"}, "needs a device and on or off"},
+		{[]string{"devices", "auto", "phone"}, "needs a device and on or off"},
+		{[]string{"devices", "auto", "phone", "on", "off"}, "needs a device and on or off"},
 		{[]string{"devices", "revoke"}, "needs one device"},
 		{[]string{"devices", "revoke", "--yes"}, "needs one device"},
 		{[]string{"history", "fetch", "--json"}, "takes one item id"},
@@ -286,6 +301,7 @@ func TestCommandHelpAfterArguments(t *testing.T) {
 		{[]string{"devices", "address", "phone", "127.0.0.1:5000", "--help"}, "devices address"},
 		{[]string{"devices", "rename", "phone", "work", "-h"}, "devices rename"},
 		{[]string{"devices", "confirm", "phone", "on", "-h"}, "devices confirm"},
+		{[]string{"devices", "auto", "phone", "on", "-h"}, "devices auto"},
 		{[]string{"devices", "revoke", "phone", "--yes", "-h"}, "devices revoke"},
 		{[]string{"history", "fetch", "0123", "-o", "out", "-h"}, "history fetch"},
 		{[]string{"history", "apply", "0123", "--help"}, "history apply"},

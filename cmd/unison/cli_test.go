@@ -348,6 +348,147 @@ func TestDevicesRemote(t *testing.T) {
 	}
 }
 
+// TestDevicesAutomaticClipboard checks the preference in the device list and
+// changing it for an offline recipient.
+func TestDevicesAutomaticClipboard(t *testing.T) {
+	network, bus := newNetwork(t)
+	device := newDevice(t, network, bus, 375, api.Options{})
+	other := newDevice(t, network, bus, 385, api.Options{})
+	device.start(t)
+	other.start(t)
+	device.pair(t, other)
+	stopDevice(t, other)
+	requireOffline(t, device, other.DeviceID())
+
+	code, stdout, stderr := runCommand(t, "", "--endpoint", device.endpoint, "devices")
+	if code != exitOK {
+		t.Fatalf("devices exited with %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "AUTO CLIP") {
+		t.Errorf("the device list has no automatic update column:\n%s", stdout)
+	}
+	if got := deviceTableRow(t, stdout, other.name); got[len(got)-1] != "on" {
+		t.Errorf("the automatic update column is %q, want on:\n%s", got[len(got)-1], stdout)
+	}
+
+	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "--json", "devices")
+	if code != exitOK {
+		t.Fatalf("devices --json exited with %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, `"automaticClipboardUpdateEnabled": true`) {
+		t.Errorf("the JSON device list does not report the default:\n%s", stdout)
+	}
+	var list localv1.ListDevicesResponse
+	if err := protojson.Unmarshal([]byte(stdout), &list); err != nil {
+		t.Fatalf("decode the devices %q: %v", stdout, err)
+	}
+	if len(list.GetDevices()) != 1 || !list.GetDevices()[0].GetAutomaticClipboardUpdateEnabled() {
+		t.Fatalf("the default automatic update preference is off: %s", stdout)
+	}
+
+	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "devices", "auto", other.name, "off")
+	if code != exitOK {
+		t.Fatalf("devices auto off exited with %d, stderr %q", code, stderr)
+	}
+	fingerprint := fingerprintOf(other.DeviceID().String())
+	if !strings.Contains(stdout, "automatic clipboard update for "+fingerprint+" is off") {
+		t.Errorf("the command does not report the preference:\n%s", stdout)
+	}
+	peer, err := device.Trust().Get(t.Context(), other.DeviceID())
+	if err != nil {
+		t.Fatalf("read the device: %v", err)
+	}
+	if !peer.ClipboardAutoApplyDisabled {
+		t.Fatal("automatic clipboard updates are still enabled")
+	}
+
+	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "devices")
+	if code != exitOK {
+		t.Fatalf("devices exited with %d, stderr %q", code, stderr)
+	}
+	if got := deviceTableRow(t, stdout, other.name); got[len(got)-1] != "off" {
+		t.Errorf("the automatic update column is %q, want off:\n%s", got[len(got)-1], stdout)
+	}
+	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "--json", "devices")
+	if code != exitOK {
+		t.Fatalf("devices --json exited with %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, `"automaticClipboardUpdateEnabled": false`) {
+		t.Errorf("the JSON device list does not report the disabled preference:\n%s", stdout)
+	}
+
+	code, stdout, stderr = runCommand(t, "", "--endpoint", device.endpoint, "devices", "auto", other.name, "on")
+	if code != exitOK {
+		t.Fatalf("devices auto on exited with %d, stderr %q", code, stderr)
+	}
+	if !strings.Contains(stdout, "automatic clipboard update for "+fingerprint+" is on") {
+		t.Errorf("the command does not report the preference:\n%s", stdout)
+	}
+	peer, err = device.Trust().Get(t.Context(), other.DeviceID())
+	if err != nil {
+		t.Fatalf("read the device: %v", err)
+	}
+	if peer.ClipboardAutoApplyDisabled {
+		t.Fatal("automatic clipboard updates are still disabled")
+	}
+}
+
+// TestDevicesAutomaticClipboardInvalid checks the refused arguments and
+// recipients.
+func TestDevicesAutomaticClipboardInvalid(t *testing.T) {
+	network, bus := newNetwork(t)
+	device := newDevice(t, network, bus, 440, api.Options{})
+	friend := newDevice(t, network, bus, 450, api.Options{})
+	device.start(t)
+	friend.start(t)
+	err := device.AddPeer(t.Context(), trust.Peer{
+		Public:   friend.Identity().Public(),
+		Name:     friend.name,
+		Platform: model.PlatformMacOS,
+		Role:     model.RoleFriends,
+	})
+	if err != nil {
+		t.Fatalf("add the Friends device: %v", err)
+	}
+
+	cases := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"missing arguments", []string{"devices", "auto"}, "needs a device and on or off"},
+		{"missing state", []string{"devices", "auto", friend.name}, "needs a device and on or off"},
+		{"invalid state", []string{"devices", "auto", friend.name, "maybe"}, "on or off"},
+		{"self", []string{"devices", "auto", "self", "off"}, "not self"},
+		{"unknown", []string{"devices", "auto", "phone", "off"}, "no device matches"},
+		{"friends", []string{"devices", "auto", friend.name, "off"}, "personal devices only"},
+	}
+	for _, test := range cases {
+		code, _, stderr := runCommand(t, "", append([]string{"--endpoint", device.endpoint}, test.args...)...)
+		if code != exitFailure {
+			t.Errorf("%s: %v exited with %d, want %d", test.name, test.args, code, exitFailure)
+			continue
+		}
+		if !strings.Contains(stderr, test.want) {
+			t.Errorf("%s: the error does not report %q:\n%s", test.name, test.want, stderr)
+		}
+	}
+}
+
+// deviceTableRow returns the fields of the device row in the table.
+func deviceTableRow(t *testing.T, output, name string) []string {
+	t.Helper()
+
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) > 1 && fields[1] == name {
+			return fields
+		}
+	}
+	t.Fatalf("no row for %s in the table:\n%s", name, output)
+	return nil
+}
+
 // waitFlags waits until the record of a peer on the device satisfies ok.
 func waitFlags(t *testing.T, d *testDevice, peer model.DeviceID, ok func(trust.Peer) bool) {
 	t.Helper()
