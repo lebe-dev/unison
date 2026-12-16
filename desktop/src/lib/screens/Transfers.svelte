@@ -133,7 +133,7 @@
               class="button primary small"
               type="button"
               onclick={() => void send()}
-              disabled={busy || transfers.targets.length === 0}
+              disabled={busy || transfers.eligibleTargets.length === 0}
             >
               {t("transfers.send")}
             </button>
