@@ -168,8 +168,12 @@ func TestUnknownToken(t *testing.T) {
 	wsClient.expectStatus(relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED)
 	wsClient.expectClosed()
 
-	if got := server.metrics.registrations[relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED].Load(); got != 2 {
-		t.Fatalf("unauthorized registrations: got %d, want 2", got)
+	longClient := dialQUIC(t, server, strings.Repeat("a", maxTokenBytes+1), box)
+	longClient.expectStatus(relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED)
+	longClient.expectClosed()
+
+	if got := server.metrics.registrations[relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED].Load(); got != 3 {
+		t.Fatalf("unauthorized registrations: got %d, want 3", got)
 	}
 	if got := server.metrics.mailboxes.Load(); got != 0 {
 		t.Fatalf("mailboxes after rejected registrations: got %d, want 0", got)
@@ -230,31 +234,9 @@ func TestRegisterWithoutProtocolVersion(t *testing.T) {
 	}
 }
 
-// TestRegisterWithNewerProtocolVersion accepts a client of a newer protocol and
-// answers with the version of the relay.
+// TestRegisterWithNewerProtocolVersion accepts a client of a newer protocol,
+// answers with the version of the relay and logs a warning for the operator.
 func TestRegisterWithNewerProtocolVersion(t *testing.T) {
-	server := startServer(t, testConfig(t))
-	box := newMailboxID("new client")
-
-	conn := dialRawQUIC(t, server, &quic.Config{EnableDatagrams: true})
-	reply := registerStream(t, conn, &relayv1.Frame{Body: &relayv1.Frame_Register{
-		Register: &relayv1.Register{
-			Token:           []byte(testToken),
-			MailboxIds:      wireMailboxes([]mailboxID{box}),
-			ProtocolVersion: protocol.Version + 1,
-		},
-	}})
-	if got := reply.GetStatus(); got != relayv1.RelayStatus_RELAY_STATUS_OK {
-		t.Fatalf("registration status: got %v, want ok", got)
-	}
-	if got := reply.GetProtocolVersion(); got != protocol.Version {
-		t.Fatalf("relay answered protocol %d, want %d", got, protocol.Version)
-	}
-}
-
-// TestRegisterLogsANewerClient checks the warning about a client of a newer
-// protocol version.
-func TestRegisterLogsANewerClient(t *testing.T) {
 	cfg := testConfig(t)
 	logs := newMessageLog()
 	cfg.Logger = slog.New(logs)
@@ -271,6 +253,9 @@ func TestRegisterLogsANewerClient(t *testing.T) {
 	}})
 	if got := reply.GetStatus(); got != relayv1.RelayStatus_RELAY_STATUS_OK {
 		t.Fatalf("registration status: got %v, want ok", got)
+	}
+	if got := reply.GetProtocolVersion(); got != protocol.Version {
+		t.Fatalf("relay answered protocol %d, want %d", got, protocol.Version)
 	}
 	logs.expect(t, "client runs a newer protocol version, this relay needs an update")
 }

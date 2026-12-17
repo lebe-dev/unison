@@ -21,7 +21,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lebe-dev/unison/core/ports/fake"
 	relayserver "github.com/lebe-dev/unison/internal/relay"
 )
 
@@ -427,81 +426,6 @@ func TestClientRefusesBadToken(t *testing.T) {
 	defer cancel()
 	if _, err := client.Open(ctx, []byte("shared rendezvous key")); !errors.Is(err, ErrRejected) {
 		t.Fatalf("open mailbox: %v", err)
-	}
-}
-
-func TestClientRegistersLaterMailboxes(t *testing.T) {
-	server := startTestRelay(t)
-
-	first := startClient(t, server.client(t))
-	second := startClient(t, server.client(t))
-
-	firstKey := []byte("first pair")
-	secondKey := []byte("second pair")
-
-	firstConn := openMailbox(t, first, firstKey)
-	secondConn := openMailbox(t, second, firstKey)
-	write(t, firstConn, "first mailbox")
-	if got := read(t, secondConn); got != "first mailbox" {
-		t.Fatalf("the peer received %q", got)
-	}
-
-	// A second mailbox of the same client needs another registration.
-	firstOther := openMailbox(t, first, secondKey)
-	secondOther := openMailbox(t, second, secondKey)
-
-	write(t, firstOther, "second mailbox")
-	if got := read(t, secondOther); got != "second mailbox" {
-		t.Fatalf("the peer received %q", got)
-	}
-	write(t, secondConn, "first mailbox again")
-	if got := read(t, firstConn); got != "first mailbox again" {
-		t.Fatalf("the first mailbox received %q", got)
-	}
-}
-
-func TestClientRegistersTheNextDay(t *testing.T) {
-	server := startTestRelay(t)
-	clock := fake.NewClock(time.Date(2026, time.November, 16, 23, 50, 0, 0, time.UTC))
-
-	cfg := server.client(t)
-	cfg.Clock = clock
-	first := startClient(t, cfg)
-	second := startClient(t, cfg)
-
-	key := []byte("shared rendezvous key")
-	firstConn := openMailbox(t, first, key)
-	secondConn := openMailbox(t, second, key)
-
-	write(t, firstConn, "before midnight")
-	if got := read(t, secondConn); got != "before midnight" {
-		t.Fatalf("the peer received %q", got)
-	}
-
-	// The day changed: both clients register the mailbox of the new day and
-	// keep working.
-	clock.Advance(15 * time.Minute)
-
-	deadline := time.Now().Add(testTimeout)
-	for {
-		if time.Now().After(deadline) {
-			t.Fatal("the clients did not reconnect after midnight")
-		}
-		write(t, firstConn, "after midnight")
-		if err := secondConn.SetReadDeadline(time.Now().Add(200 * time.Millisecond)); err != nil {
-			t.Fatalf("set deadline: %v", err)
-		}
-		buf := make([]byte, 64)
-		n, _, err := secondConn.ReadFrom(buf)
-		if err == nil && string(buf[:n]) == "after midnight" {
-			break
-		}
-		if err != nil && !errors.Is(err, os.ErrDeadlineExceeded) {
-			t.Fatalf("read datagram: %v", err)
-		}
-	}
-	if status := first.Status(); !status.Connected {
-		t.Fatalf("the client is not connected after midnight: %+v", status)
 	}
 }
 

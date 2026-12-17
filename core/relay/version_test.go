@@ -33,6 +33,8 @@ func TestClientReadsTheRelayProtocolVersion(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			registrations, cfg := startVersionRelay(t, test.version)
+			logs := newLogCapture()
+			cfg.Logger = slog.New(logs)
 			client := startClient(t, cfg)
 			openMailbox(t, client, []byte("shared rendezvous key"))
 
@@ -42,6 +44,9 @@ func TestClientReadsTheRelayProtocolVersion(t *testing.T) {
 			}
 			if status.ProtocolNewer != test.wantNewer {
 				t.Errorf("protocol newer: got %v, want %v", status.ProtocolNewer, test.wantNewer)
+			}
+			if test.wantNewer {
+				logs.expect(t, "relay runs a newer protocol version, this client needs an update")
 			}
 
 			select {
@@ -54,18 +59,6 @@ func TestClientReadsTheRelayProtocolVersion(t *testing.T) {
 			}
 		})
 	}
-}
-
-// TestClientWarnsAboutANewerRelay checks the warning of a client that meets a
-// relay of a newer protocol version.
-func TestClientWarnsAboutANewerRelay(t *testing.T) {
-	_, cfg := startVersionRelay(t, protocol.Version+1)
-	logs := newLogCapture()
-	cfg.Logger = slog.New(logs)
-	client := startClient(t, cfg)
-	openMailbox(t, client, []byte("shared rendezvous key"))
-
-	logs.expect(t, "relay runs a newer protocol version, this client needs an update")
 }
 
 // TestClientWarnsAboutAnOlderRelay checks that an older relay is marked in

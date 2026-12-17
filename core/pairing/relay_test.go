@@ -564,6 +564,106 @@ func TestRelayInviteRateLimitAndReadyThrottle(t *testing.T) {
 	}
 }
 
+// TestRelayDiscoveryIgnoresInvalidDatagrams checks that malformed signals and
+// signals addressed to another window have no effect on discovery.
+func TestRelayDiscoveryIgnoresInvalidDatagrams(t *testing.T) {
+	hub := newMockRelayHub()
+	n := newNode(t, vnet.NewNetwork(), fake.NewBus(), 12, 6200)
+	relayClient := &countingRelayClient{mockRelayClient: &mockRelayClient{hub: hub, token: "invalid-token"}}
+
+	w, err := Open(context.Background(), Options{
+		Identity:            n.identity,
+		Trust:               n.trust,
+		Discovery:           n.discovery,
+		Name:                n.name,
+		Platform:            model.PlatformMacOS,
+		Role:                model.RolePersonal,
+		Clock:               ports.SystemClock,
+		ListenPacket:        n.sockets.ListenPacket,
+		Relay:               relayClient,
+		RelayBeaconInterval: time.Hour,
+	})
+	if err != nil {
+		t.Fatalf("open window: %v", err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+
+	attacker := hub.open("disc:invalid-token")
+	t.Cleanup(func() { _ = attacker.Close() })
+
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		w.mu.Lock()
+		ready := w.relayDiscovery != nil
+		w.mu.Unlock()
+		if ready {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	target := [8]byte{0x55}
+	readyCh := make(chan struct{})
+	w.mu.Lock()
+	w.relayReady[target] = readyCh
+	w.mu.Unlock()
+	t.Cleanup(func() {
+		w.mu.Lock()
+		delete(w.relayReady, target)
+		w.mu.Unlock()
+	})
+
+	send := func(data []byte) {
+		t.Helper()
+		if _, err := attacker.WriteTo(data, attacker.LocalAddr()); err != nil {
+			t.Fatalf("send attacker datagram: %v", err)
+		}
+	}
+	write := func(kind byte, initiator, responder [8]byte) {
+		t.Helper()
+		var msg [relaySignalLen]byte
+		copy(msg[:4], relayMagic[:])
+		msg[4] = kind
+		copy(msg[5:13], responder[:])
+		copy(msg[13:21], initiator[:])
+		send(msg[:])
+	}
+
+	shortBeacon := append([]byte{}, relayMagic[:]...)
+	shortBeacon = append(shortBeacon, relayMsgBeacon, 1, 2, 3)
+	unknownKind := append([]byte{}, relayMagic[:]...)
+	unknownKind = append(unknownKind, 99, 1, 2, 3, 4, 5, 6, 7, 8)
+
+	send([]byte("short"))
+	send([]byte{'X', 'P', 'R', '1', relayMsgBeacon})
+	send(shortBeacon)
+	send(unknownKind)
+	write(relayMsgInvite, [8]byte{1}, [8]byte{9})
+	write(relayMsgInvite, w.relayID, w.relayID)
+	write(relayMsgReady, target, w.relayID)
+	write(relayMsgReady, target, target)
+
+	time.Sleep(150 * time.Millisecond)
+	w.mu.Lock()
+	seen := len(w.relaySeen)
+	invites := len(w.relayInvites)
+	w.mu.Unlock()
+	if seen != 0 {
+		t.Fatalf("invalid datagrams were seen as %d candidates, want 0", seen)
+	}
+	if invites != 0 {
+		t.Fatalf("invalid datagrams opened %d relay invites, want 0", invites)
+	}
+	if got := relayClient.sessions(); got != 0 {
+		t.Fatalf("invalid datagrams opened %d relay sessions, want 0", got)
+	}
+	select {
+	case <-readyCh:
+		t.Fatal("a spoofed Ready signal was accepted")
+	default:
+	}
+}
+
 func TestRelayConcurrentDialDeduplicated(t *testing.T) {
 	hub := newMockRelayHub()
 	n := newNode(t, vnet.NewNetwork(), fake.NewBus(), 9, 5900)

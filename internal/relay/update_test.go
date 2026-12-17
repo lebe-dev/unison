@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"bytes"
 	"strings"
 	"testing"
 
@@ -100,6 +101,85 @@ func TestUpdateAboveLimitKeepsTheSet(t *testing.T) {
 		t.Fatalf("send: %v", err)
 	}
 	client.expectDatagram(first, []byte("kept"))
+}
+
+// TestUpdateInvalidMailboxesKeepTheSet refuses empty or malformed mailbox ids
+// and leaves the connection in its previous mailboxes.
+func TestUpdateInvalidMailboxesKeepTheSet(t *testing.T) {
+	server := startServer(t, testConfig(t))
+	first := newMailboxID("first")
+
+	client := dialWS(t, server, testToken, first)
+	peer := dialQUIC(t, server, testToken, first)
+
+	invalid := [][][]byte{
+		nil,
+		{[]byte("short")},
+		{bytes.Repeat([]byte{0x02}, mailboxIDLen+1)},
+	}
+	for i, ids := range invalid {
+		seq := uint64(i + 1)
+		if err := client.updateIDs(seq, ids); err != nil {
+			t.Fatalf("update %d: %v", seq, err)
+		}
+		client.expectAnswer(seq, relayv1.RelayStatus_RELAY_STATUS_INVALID_ARGUMENT)
+	}
+
+	if err := peer.send(first, []byte("kept")); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	client.expectDatagram(first, []byte("kept"))
+}
+
+// TestUpdateRegistryFullKeepsTheSet refuses an update that would exceed the
+// mailbox registry and leaves the connection in its previous mailboxes.
+func TestUpdateRegistryFullKeepsTheSet(t *testing.T) {
+	cfg := testConfig(t)
+	cfg.MaxMailboxesTotal = 1
+	server := startServer(t, cfg)
+	first := newMailboxID("first")
+
+	client := dialQUIC(t, server, testToken, first)
+	peer := dialQUIC(t, server, testToken, first)
+
+	if err := client.update(1, newMailboxID("second")); err != nil {
+		t.Fatalf("update: %v", err)
+	}
+	client.expectAnswer(1, relayv1.RelayStatus_RELAY_STATUS_UNAVAILABLE)
+
+	if err := peer.send(first, []byte("kept")); err != nil {
+		t.Fatalf("send: %v", err)
+	}
+	client.expectDatagram(first, []byte("kept"))
+}
+
+// TestUpdateCountsAgainstQuota closes a connection whose updates used up the
+// quota of its token.
+func TestUpdateCountsAgainstQuota(t *testing.T) {
+	box := newMailboxID("pair")
+	data, err := marshalFrame(&relayv1.Frame{Body: &relayv1.Frame_Update{Update: &relayv1.Update{
+		Seq:        1,
+		MailboxIds: wireMailboxes([]mailboxID{box}),
+	}}})
+	if err != nil {
+		t.Fatalf("marshal update: %v", err)
+	}
+
+	cfg := testConfig(t)
+	cfg.QuotaBytes = int64(2*len(data) + 1)
+	server := startServer(t, cfg)
+	client := dialQUIC(t, server, testToken, box)
+
+	for seq := uint64(1); seq <= 2; seq++ {
+		if err := client.update(seq, box); err != nil {
+			t.Fatalf("update %d: %v", seq, err)
+		}
+		client.expectAnswer(seq, relayv1.RelayStatus_RELAY_STATUS_OK)
+	}
+	if err := client.update(3, box); err != nil {
+		t.Fatalf("update over quota: %v", err)
+	}
+	client.expectClosed()
 }
 
 // TestUpdateOffBehavesLikeAnOlderRelay checks the switch that turns mailbox
