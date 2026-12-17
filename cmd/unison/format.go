@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -89,7 +90,7 @@ func (a *app) writeRows(rows [][]string) error {
 	widths := make([]int, len(rows[0]))
 	for _, row := range rows {
 		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
 		}
 	}
 	for _, row := range rows {
@@ -100,7 +101,7 @@ func (a *app) writeRows(rows [][]string) error {
 			}
 			line = append(line, cell...)
 			if i < len(row)-1 {
-				line = append(line, strings.Repeat(" ", widths[i]-len(cell))...)
+				line = append(line, strings.Repeat(" ", widths[i]-utf8.RuneCountInString(cell))...)
 			}
 		}
 		if _, err := fmt.Fprintf(a.stdout, "%s\n", line); err != nil {

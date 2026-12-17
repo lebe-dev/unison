@@ -401,22 +401,23 @@ func (a *app) devicesAddress(ctx context.Context, args []string) error {
 	if err != nil {
 		return fmt.Errorf("set the address of the device: %w", err)
 	}
+	if !a.json {
+		a.info("address %s saved for %s", addr, deviceLabel(device.GetDeviceId(), device.GetName()))
+	}
+	if *wait > 0 {
+		online, err := a.waitOnline(ctx, client, device.GetDeviceId(), *wait)
+		if err != nil {
+			return err
+		}
+		if online {
+			a.info("the device is online")
+		} else {
+			a.info("the device is not online yet, the daemon keeps trying")
+		}
+	}
 	if a.json {
 		return a.writeJSON(response.Msg)
 	}
-	a.info("address %s saved for %s", addr, deviceLabel(device.GetDeviceId(), device.GetName()))
-	if *wait <= 0 {
-		return nil
-	}
-	online, err := a.waitOnline(ctx, client, device.GetDeviceId(), *wait)
-	if err != nil {
-		return err
-	}
-	if !online {
-		a.info("the device is not online yet, the daemon keeps trying")
-		return nil
-	}
-	a.info("the device is online")
 	return nil
 }
 
@@ -455,26 +456,27 @@ func (a *app) devicesRetry(ctx context.Context, args []string) error {
 	if _, err := client.RetryDevice(ctx, connect.NewRequest(request)); err != nil {
 		return fmt.Errorf("retry the device: %w", err)
 	}
+	if device == nil {
+		if !a.json {
+			a.info("trying every paired device")
+		}
+	} else if !a.json {
+		a.info("trying %s", deviceLabel(device.GetDeviceId(), device.GetName()))
+	}
+	if device != nil && *wait > 0 {
+		online, err := a.waitOnline(ctx, client, device.GetDeviceId(), *wait)
+		if err != nil {
+			return err
+		}
+		if online {
+			a.info("the device is online")
+		} else {
+			a.info("the device is not online yet, the daemon keeps trying")
+		}
+	}
 	if a.json {
 		return a.writeJSON(&localv1.RetryDeviceResponse{})
 	}
-	if device == nil {
-		a.info("trying every paired device")
-		return nil
-	}
-	a.info("trying %s", deviceLabel(device.GetDeviceId(), device.GetName()))
-	if *wait <= 0 {
-		return nil
-	}
-	online, err := a.waitOnline(ctx, client, device.GetDeviceId(), *wait)
-	if err != nil {
-		return err
-	}
-	if !online {
-		a.info("the device is not online yet, the daemon keeps trying")
-		return nil
-	}
-	a.info("the device is online")
 	return nil
 }
 

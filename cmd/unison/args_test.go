@@ -108,6 +108,10 @@ func TestCommandFlagsInAnyPosition(t *testing.T) {
 			[]string{"devices", "revoke", "--json", "phone", "--yes", "--endpoint", endpoint},
 		},
 		{
+			"devices rename after the separator",
+			[]string{"--endpoint", endpoint, "devices", "rename", "--", "-phone", "work"},
+		},
+		{
 			"history fetch after the arguments",
 			[]string{"history", "fetch", "0123", "-o", payload, "--endpoint", endpoint},
 		},

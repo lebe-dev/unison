@@ -113,8 +113,9 @@ func (a *app) pair(ctx context.Context, args []string) error {
 		case <-pairCtx.Done():
 			return errors.New("interrupted")
 		case <-poll.C:
+			before := len(candidates)
 			candidates = a.pairingCandidates(pairCtx, client, candidates)
-			if state == awaitNothing && !exchange && len(candidates) > 0 {
+			if state == awaitNothing && !exchange && len(candidates) > before {
 				a.showCandidates(groupCandidates(candidates))
 				state = awaitDevice
 			}
@@ -133,12 +134,12 @@ func (a *app) pair(ctx context.Context, args []string) error {
 			switch item.event.GetKind() {
 			case localv1.EventKind_EVENT_KIND_PAIRING_CANDIDATE:
 				addr := item.event.GetAddr()
-				if !slices.Contains(candidates, addr) {
+				if addr != "" && !slices.Contains(candidates, addr) {
 					candidates = append(candidates, addr)
-				}
-				if state == awaitNothing && !exchange {
-					a.showCandidates(groupCandidates(candidates))
-					state = awaitDevice
+					if state == awaitNothing && !exchange {
+						a.showCandidates(groupCandidates(candidates))
+						state = awaitDevice
+					}
 				}
 			case localv1.EventKind_EVENT_KIND_PAIRING_REQUEST:
 				codeDevice = item.event.GetDeviceId()

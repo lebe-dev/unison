@@ -196,12 +196,20 @@ func valuedFlags(set *flag.FlagSet) map[string]bool {
 
 // splitFlags moves the flags of a command line in front of the positional
 // arguments and returns both groups. valued lists the flags that take the next
-// argument as their value. Everything after a "--" is positional.
+// argument as their value. Everything after a "--" is positional; separated
+// reports whether the marker was present.
 func splitFlags(args []string, valued map[string]bool) (flags, positional []string) {
+	flags, positional, _ = splitFlagsSeparated(args, valued)
+	return flags, positional
+}
+
+// splitFlagsSeparated splits the flags and positional arguments like splitFlags
+// and reports whether a "--" ended the flags.
+func splitFlagsSeparated(args []string, valued map[string]bool) (flags, positional []string, separated bool) {
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
-			return flags, append(positional, args[i+1:]...)
+			return flags, append(positional, args[i+1:]...), true
 		}
 		if arg == "-" || !strings.HasPrefix(arg, "-") {
 			positional = append(positional, arg)
@@ -215,7 +223,7 @@ func splitFlags(args []string, valued map[string]bool) (flags, positional []stri
 		i++
 		flags = append(flags, args[i])
 	}
-	return flags, positional
+	return flags, positional, false
 }
 
 // subcommand returns the subcommand of a command line and its arguments. The
@@ -229,9 +237,14 @@ func subcommand(args []string, valued ...string) (name string, rest []string) {
 		takesValue[flagName] = true
 	}
 
-	flags, positional := splitFlags(args, takesValue)
+	flags, positional, separated := splitFlagsSeparated(args, takesValue)
 	if len(positional) == 0 {
 		return "", flags
+	}
+	if separated && len(positional) > 1 {
+		rest = append(rest, flags...)
+		rest = append(rest, "--")
+		return positional[0], append(rest, positional[1:]...)
 	}
 	return positional[0], append(flags, positional[1:]...)
 }

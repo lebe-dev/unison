@@ -26,14 +26,12 @@ func (l *stringList) String() string {
 	return strings.Join(*l, ",")
 }
 
-// Set appends the values of one flag, which may be separated by commas.
+// Set appends the value of one flag. The flag may be repeated; a comma stays
+// part of the device name.
 func (l *stringList) Set(value string) error {
-	for _, part := range strings.Split(value, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
-			continue
-		}
-		*l = append(*l, part)
+	value = strings.TrimSpace(value)
+	if value != "" {
+		*l = append(*l, value)
 	}
 	return nil
 }
@@ -114,10 +112,11 @@ func (a *app) send(ctx context.Context, args []string) error {
 // writeStdin copies standard input to a temporary file and returns its path and
 // the function that removes it.
 func (a *app) writeStdin(name string) (string, func(), error) {
-	name = download.SafeName(strings.TrimSpace(name))
-	if name == "" || name == "file" {
+	name = strings.TrimSpace(name)
+	if name == "" {
 		name = stdinName
 	}
+	name = download.SafeName(name)
 	dir, err := os.MkdirTemp("", "unison-send-")
 	if err != nil {
 		return "", nil, fmt.Errorf("create a temporary directory: %w", err)

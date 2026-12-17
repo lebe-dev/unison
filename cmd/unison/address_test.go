@@ -100,6 +100,31 @@ func TestDevicesAddressJSON(t *testing.T) {
 	}
 }
 
+// TestDevicesAddressJSONWaits checks that --json still honors --wait.
+func TestDevicesAddressJSONWaits(t *testing.T) {
+	network := vnet.NewNetwork()
+	device := newDevice(t, network, fake.NewBus(), 715, api.Options{})
+	other := newDevice(t, network, fake.NewBus(), 725, api.Options{})
+	device.start(t)
+	other.start(t)
+	device.pair(t, other)
+
+	started := time.Now()
+	code, stdout, stderr := runCommand(t, "",
+		"--endpoint", device.endpoint, "--json", "devices", "address",
+		other.name, "127.0.0.1:1", "--wait", "200ms")
+	elapsed := time.Since(started)
+	if code != exitOK {
+		t.Fatalf("devices address --json exited with %d, stderr %q", code, stderr)
+	}
+	if elapsed < 150*time.Millisecond {
+		t.Errorf("devices address --json returned after %v without waiting", elapsed)
+	}
+	if !strings.Contains(stdout, `"deviceId"`) {
+		t.Errorf("the command printed no JSON:\n%s", stdout)
+	}
+}
+
 // TestDevicesAddressUsage checks the refused command lines and addresses.
 func TestDevicesAddressUsage(t *testing.T) {
 	network := vnet.NewNetwork()
@@ -157,6 +182,31 @@ func TestDevicesRetry(t *testing.T) {
 	}
 	waitOnline(t, device, other)
 	waitOnline(t, other, device)
+}
+
+// TestDevicesRetryJSONWaits checks that --json still honors --wait.
+func TestDevicesRetryJSONWaits(t *testing.T) {
+	network := vnet.NewNetwork()
+	device := newDevice(t, network, fake.NewBus(), 765, api.Options{})
+	other := newDevice(t, network, fake.NewBus(), 775, api.Options{})
+	device.start(t)
+	other.start(t)
+	device.pair(t, other)
+
+	started := time.Now()
+	code, stdout, stderr := runCommand(t, "",
+		"--endpoint", device.endpoint, "--json", "devices", "retry",
+		other.name, "--wait", "200ms")
+	elapsed := time.Since(started)
+	if code != exitOK {
+		t.Fatalf("devices retry --json exited with %d, stderr %q", code, stderr)
+	}
+	if elapsed < 150*time.Millisecond {
+		t.Errorf("devices retry --json returned after %v without waiting", elapsed)
+	}
+	if !strings.Contains(stdout, "{") {
+		t.Errorf("the command printed no JSON:\n%s", stdout)
+	}
 }
 
 // TestDevicesRetryEveryDevice checks the retry of every paired device.

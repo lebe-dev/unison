@@ -67,6 +67,23 @@ func TestHistoryFlags(t *testing.T) {
 	}
 }
 
+// TestHistoryLimitZero checks that a zero limit is refused instead of falling
+// back to the daemon default.
+func TestHistoryLimitZero(t *testing.T) {
+	network, bus := newNetwork(t)
+	device := newDevice(t, network, bus, 505, api.Options{})
+	device.start(t)
+	device.emit(t, "hello")
+
+	code, _, stderr := runCommand(t, "", "--endpoint", device.endpoint, "history", "--limit", "0")
+	if code != exitFailure {
+		t.Fatalf("history --limit 0 exited with %d", code)
+	}
+	if !strings.Contains(stderr, "--limit") {
+		t.Errorf("the error does not report the limit:\n%s", stderr)
+	}
+}
+
 // TestHistoryTypeFilter checks that the type filter leaves out the other items.
 func TestHistoryTypeFilter(t *testing.T) {
 	network, bus := newNetwork(t)

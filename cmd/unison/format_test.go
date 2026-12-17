@@ -112,6 +112,25 @@ func TestWriteStatusBluetoothPeer(t *testing.T) {
 	}
 }
 
+// TestWriteRowsAlignsUnicode checks that cells with multibyte characters align
+// the columns by their readable width.
+func TestWriteRowsAlignsUnicode(t *testing.T) {
+	var out safeBuffer
+	a := &app{stdout: &out}
+	err := a.writeRows([][]string{
+		{"NAME", "STATE"},
+		{"café", "online"},
+		{"naïve", "offline"},
+	})
+	if err != nil {
+		t.Fatalf("write rows: %v", err)
+	}
+	want := "NAME   STATE\ncafé   online\nnaïve  offline\n"
+	if got := out.String(); got != want {
+		t.Errorf("the table is %q, want %q", got, want)
+	}
+}
+
 func TestPlatformText(t *testing.T) {
 	tests := map[string]struct {
 		platform localv1.Platform

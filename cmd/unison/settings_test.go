@@ -208,7 +208,10 @@ func TestParseLifetime(t *testing.T) {
 			t.Errorf("%q is %d seconds, want %d", value, got, want)
 		}
 	}
-	for _, value := range []string{"", "0d", "-1d", "week", "0h", "500ms"} {
+	for _, value := range []string{
+		"", "0d", "-1d", "week", "0h", "500ms",
+		"106751991167301d", "9223372036854775807d",
+	} {
 		if _, err := parseLifetime(value); err == nil {
 			t.Errorf("%q is accepted", value)
 		}

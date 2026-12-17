@@ -501,10 +501,11 @@ func parseLifetime(value string) (int64, error) {
 		return int64(lifetime.Round(time.Second) / time.Second), nil
 	}
 	count, err := strconv.ParseInt(days, 10, 64)
-	if err != nil || count <= 0 {
+	const secondsPerDay = int64(24 * time.Hour / time.Second)
+	if err != nil || count <= 0 || count > math.MaxInt64/secondsPerDay {
 		return 0, fmt.Errorf("invalid lifetime %q, use a value like 24h or 7d", value)
 	}
-	return count * int64(24*time.Hour/time.Second), nil
+	return count * secondsPerDay, nil
 }
 
 // lifetimeText renders the seconds of a lifetime in whole days or hours.
