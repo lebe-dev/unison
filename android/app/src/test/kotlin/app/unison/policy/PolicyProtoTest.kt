@@ -73,6 +73,31 @@ class PolicyProtoTest {
         assertTrue(PolicyProto.reset().resetPolicy)
     }
 
+    @Test
+    fun unknownActionsAndZeroSizesFallBackToTheDefaults() {
+        val settings =
+            Local.Settings
+                .newBuilder()
+                .setUnmetered(
+                    Local.PolicyRow
+                        .newBuilder()
+                        .setImage(
+                            Local.PolicyCell
+                                .newBuilder()
+                                .setAction(Local.PolicyAction.POLICY_ACTION_UNSPECIFIED)
+                                .setMaxSizeBytes(0),
+                        ),
+                ).build()
+
+        val table = PolicyProto.table(settings)
+
+        assertEquals(
+            PolicyDefaults.config[PolicyCondition.UNMETERED][PolicyKind.IMAGE],
+            table[PolicyCondition.UNMETERED][PolicyKind.IMAGE],
+        )
+        assertEquals(PolicyDefaults.config[PolicyCondition.METERED], table[PolicyCondition.METERED])
+    }
+
     private fun unmeteredRow(): Local.PolicyRow =
         Local.PolicyRow
             .newBuilder()

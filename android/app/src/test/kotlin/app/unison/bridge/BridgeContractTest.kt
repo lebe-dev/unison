@@ -3,6 +3,8 @@ package app.unison.bridge
 import app.unison.history.HistoryText
 import com.google.protobuf.ByteString
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import unison.local.v1.Local
 
@@ -51,6 +53,18 @@ class BridgeContractTest {
         for (text in texts) {
             assertEquals(HistoryText.text(textItem(text)), BridgeContract.preview(text))
         }
+    }
+
+    @Test
+    fun onlyTextAndImageTypesAreAccepted() {
+        assertTrue(BridgeContract.isSupportedMime("text/plain"))
+        assertTrue(BridgeContract.isSupportedMime("text/html"))
+        assertTrue(BridgeContract.isSupportedMime("image/png"))
+        assertTrue(BridgeContract.isSupportedMime("image/jpeg"))
+        assertFalse(BridgeContract.isSupportedMime(null))
+        assertFalse(BridgeContract.isSupportedMime(""))
+        assertFalse(BridgeContract.isSupportedMime("application/zip"))
+        assertFalse(BridgeContract.isSupportedMime("video/mp4"))
     }
 
     private fun textItem(text: String): Local.ClipItem =

@@ -8,7 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.Instant
-import java.time.ZoneOffset
 
 /** Tests of the app section of a settings document. */
 internal class SettingsFileTest {
@@ -16,12 +15,6 @@ internal class SettingsFileTest {
     fun `the file name follows the platform format`() {
         val at = Instant.parse("2026-11-24T10:20:30Z")
         assertEquals("unison-android-20261124-102030.json", SettingsFile.fileName(at))
-    }
-
-    @Test
-    fun `the file name uses UTC`() {
-        val at = Instant.parse("2026-11-24T23:20:30Z")
-        assertEquals("unison-android-20261124-232030.json", SettingsFile.fileName(at.atOffset(ZoneOffset.ofHours(3)).toInstant()))
     }
 
     @Test

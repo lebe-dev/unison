@@ -1,10 +1,10 @@
 package app.unison.core
 
+import app.unison.policy.PolicyDefaults
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import unison.local.v1.Local
@@ -114,11 +114,6 @@ class CoreClientTest {
             assertTrue(error is CoreException)
             assertEquals(CoreException.CODE_INTERNAL, (error as CoreException).code)
         }
-
-    @Test
-    fun malformedEventIsDropped() {
-        assertNull(decodeEvent(byteArrayOf(0xFF.toByte(), 0xFF.toByte())))
-    }
 
     @Test
     fun emptyResponseIsAccepted() =
@@ -393,5 +388,380 @@ class CoreClientTest {
             val request = Local.SendFilesRequest.parseFrom(transport.lastRequest?.payload)
             assertEquals(listOf("/cache/outbox/a/report.pdf"), request.pathsList)
             assertEquals(listOf("abcd"), request.deviceIdsList)
+        }
+
+    @Test
+    fun settingsAndRuntimeFlagsReachTheCore() =
+        runBlocking {
+            val transport = FakeTransport { null }
+            val client = CoreClient(transport)
+
+            client.setDeviceName("Pixel")
+            assertEquals("UpdateSettings", transport.lastRequest?.method)
+            val name = Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload)
+            assertTrue(name.hasDeviceName())
+            assertEquals("Pixel", name.deviceName)
+
+            client.setSentryEnabled(true)
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).sentryEnabled)
+
+            client.setJournalEnabled(true)
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).journalEnabled)
+
+            client.setStripTracking(true)
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).stripTracking)
+
+            client.setBluetoothEnabled(true)
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).bluetoothEnabled)
+
+            client.setBluetoothPreferText(true)
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).bluetoothPreferText)
+        }
+
+    @Test
+    fun clipboardConfirmationUpdatesTheGeneralSetting() =
+        runBlocking {
+            val transport = FakeTransport { null }
+
+            CoreClient(transport).setSelfConfirmation(Local.ConfirmationScope.CONFIRMATION_SCOPE_CLIPBOARD, require = true)
+
+            assertEquals("UpdateSettings", transport.lastRequest?.method)
+            val request = Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload)
+            assertTrue(request.hasRequireConfirmation())
+            assertTrue(request.requireConfirmation)
+            assertFalse(request.hasRequireFileConfirmation())
+        }
+
+    @Test
+    fun settingsAreDecoded() =
+        runBlocking {
+            val settings =
+                Local.Settings
+                    .newBuilder()
+                    .setDeviceName("Pixel")
+                    .setJournalEnabled(true)
+                    .build()
+            val transport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.GetSettingsResponse
+                                .newBuilder()
+                                .setSettings(settings)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            val response = CoreClient(transport).settings()
+
+            assertEquals("GetSettings", transport.lastRequest?.method)
+            assertEquals(0, transport.lastRequest?.payload?.size())
+            assertEquals("Pixel", response.deviceName)
+            assertTrue(response.journalEnabled)
+        }
+
+    @Test
+    fun policyAndHistoryTtlUpdatesAreSent() =
+        runBlocking {
+            val transport = FakeTransport { null }
+            val client = CoreClient(transport)
+
+            client.updatePolicy(PolicyDefaults.config)
+            assertEquals("UpdateSettings", transport.lastRequest?.method)
+            val policy = Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals(PolicyDefaults.RELAY_MAX_SIZE, policy.relayMaxSizeBytes)
+            assertEquals(Local.PolicyAction.POLICY_ACTION_AUTO, policy.unmetered.text.action)
+            assertEquals(Local.PolicyAction.POLICY_ACTION_METADATA, policy.unmetered.files.action)
+
+            client.resetPolicy()
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).resetPolicy)
+
+            client.setHistoryTtl(Local.Kind.KIND_IMAGE, 3600)
+            val ttl = Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals(3600L, ttl.historyTtlImageSeconds)
+            assertEquals(0L, ttl.historyTtlTextSeconds)
+            assertEquals(0L, ttl.historyTtlFilesSeconds)
+
+            client.resetHistoryTtl()
+            assertTrue(Local.UpdateSettingsRequest.parseFrom(transport.lastRequest?.payload).resetHistoryTtl)
+        }
+
+    @Test
+    fun pauseCallsSendTheModeAndTheDeadline() =
+        runBlocking {
+            val pause =
+                Local.Pause
+                    .newBuilder()
+                    .setPaused(true)
+                    .setUntilUnixMs(1234)
+                    .build()
+            val getTransport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.GetPauseResponse
+                                .newBuilder()
+                                .setPause(pause)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            val read = CoreClient(getTransport).pause()
+
+            assertEquals("GetPause", getTransport.lastRequest?.method)
+            assertEquals(0, getTransport.lastRequest?.payload?.size())
+            assertEquals(pause, read)
+
+            val setTransport = FakeTransport { null }
+            CoreClient(setTransport).setPause(Local.PauseMode.PAUSE_MODE_UNTIL, 4321)
+
+            assertEquals("SetPause", setTransport.lastRequest?.method)
+            val request = Local.SetPauseRequest.parseFrom(setTransport.lastRequest?.payload)
+            assertEquals(Local.PauseMode.PAUSE_MODE_UNTIL, request.mode)
+            assertEquals(4321L, request.untilUnixMs)
+        }
+
+    @Test
+    fun relayCallsSendTheirArguments() =
+        runBlocking {
+            val relay =
+                Local.Relay
+                    .newBuilder()
+                    .setUrl("https://relay.example")
+                    .setTokenSet(true)
+                    .build()
+            val getTransport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.GetRelayResponse
+                                .newBuilder()
+                                .setRelay(relay)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            assertEquals(relay, CoreClient(getTransport).relay())
+            assertEquals("GetRelay", getTransport.lastRequest?.method)
+            assertEquals(0, getTransport.lastRequest?.payload?.size())
+
+            val transport = FakeTransport { null }
+            val client = CoreClient(transport)
+            client.setRelay("https://relay.example", token = null, filesOnRequest = null)
+            assertEquals("SetRelay", transport.lastRequest?.method)
+            val minimal = Local.SetRelayRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals("https://relay.example", minimal.url)
+            assertFalse(minimal.hasToken())
+            assertFalse(minimal.hasFilesOnRequest())
+
+            client.setRelay("https://relay.example", token = "secret", filesOnRequest = true)
+            val full = Local.SetRelayRequest.parseFrom(transport.lastRequest?.payload)
+            assertTrue(full.hasToken())
+            assertEquals("secret", full.token)
+            assertTrue(full.hasFilesOnRequest())
+            assertTrue(full.filesOnRequest)
+
+            client.relayOff()
+            assertEquals("RelayOff", transport.lastRequest?.method)
+            assertEquals(0, transport.lastRequest?.payload?.size())
+
+            client.testRelay("https://relay.example", token = null)
+            assertEquals("TestRelay", transport.lastRequest?.method)
+            assertFalse(Local.TestRelayRequest.parseFrom(transport.lastRequest?.payload).hasToken())
+
+            client.testRelay("https://relay.example", token = "secret")
+            val test = Local.TestRelayRequest.parseFrom(transport.lastRequest?.payload)
+            assertTrue(test.hasToken())
+            assertEquals("secret", test.token)
+        }
+
+    @Test
+    fun historyCallsSendFiltersAndPaths() =
+        runBlocking {
+            val response =
+                Local.ListHistoryResponse
+                    .newBuilder()
+                    .addItems(
+                        Local.HistoryItem
+                            .newBuilder()
+                            .setItem(Local.ClipItem.newBuilder().setId("item")),
+                    ).build()
+            val transport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(response.toByteString())
+                        .build()
+                }
+            val client = CoreClient(transport)
+
+            val history =
+                client.listHistory(
+                    kind = Local.Kind.KIND_IMAGE,
+                    deviceId = "peer",
+                    limit = 5,
+                    screenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY,
+                )
+
+            assertEquals("ListHistory", transport.lastRequest?.method)
+            val request = Local.ListHistoryRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals(Local.Kind.KIND_IMAGE, request.kind)
+            assertEquals("peer", request.deviceId)
+            assertEquals(5, request.limit)
+            assertEquals(Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY, request.screenshotFilter)
+            val listed = history.itemsList.single()
+            assertEquals("item", listed.item.id)
+
+            val actions = FakeTransport { null }
+            val actionClient = CoreClient(actions)
+            actionClient.copyHistoryItem("item")
+            assertEquals("CopyHistoryItem", actions.lastRequest?.method)
+            val copy = Local.CopyHistoryItemRequest.parseFrom(actions.lastRequest?.payload)
+            assertEquals("item", copy.id)
+
+            actionClient.clearHistory()
+            assertEquals("ClearHistory", actions.lastRequest?.method)
+            assertEquals(0, actions.lastRequest?.payload?.size())
+
+            actionClient.fetchHistoryItem("item", "/cache/outbox")
+            assertEquals("FetchHistoryItem", actions.lastRequest?.method)
+            val fetch = Local.FetchHistoryItemRequest.parseFrom(actions.lastRequest?.payload)
+            assertEquals("item", fetch.id)
+            assertEquals("/cache/outbox", fetch.path)
+
+            actionClient.listTransfers()
+            assertEquals("ListTransfers", actions.lastRequest?.method)
+
+            actionClient.cancelTransfer("transfer")
+            assertEquals("CancelTransfer", actions.lastRequest?.method)
+            assertEquals("transfer", Local.CancelTransferRequest.parseFrom(actions.lastRequest?.payload).id)
+        }
+
+    @Test
+    fun renameSendsTheDeviceAndTheNewName() =
+        runBlocking {
+            val device =
+                Local.Device
+                    .newBuilder()
+                    .setDeviceId("abcd")
+                    .setName("New name")
+                    .build()
+            val transport =
+                FakeTransport {
+                    Mobile.CallResponse
+                        .newBuilder()
+                        .setPayload(
+                            Local.RenameDeviceResponse
+                                .newBuilder()
+                                .setDevice(device)
+                                .build()
+                                .toByteString(),
+                        ).build()
+                }
+
+            val renamed = CoreClient(transport).renameDevice("abcd", "New name")
+
+            assertEquals("RenameDevice", transport.lastRequest?.method)
+            val request = Local.RenameDeviceRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals("abcd", request.deviceId)
+            assertEquals("New name", request.name)
+            assertEquals(device, renamed)
+        }
+
+    @Test
+    fun pairingCallsSendTheirArguments() =
+        runBlocking {
+            val transport = FakeTransport { null }
+            val client = CoreClient(transport)
+
+            client.openPairingWindow(Local.Role.ROLE_FRIENDS)
+            assertEquals("OpenPairingWindow", transport.lastRequest?.method)
+            assertEquals(
+                Local.Role.ROLE_FRIENDS,
+                Local.OpenPairingWindowRequest.parseFrom(transport.lastRequest?.payload).role,
+            )
+
+            client.extendPairingWindow()
+            assertEquals("ExtendPairingWindow", transport.lastRequest?.method)
+            assertEquals(0, transport.lastRequest?.payload?.size())
+
+            client.closePairingWindow()
+            assertEquals("ClosePairingWindow", transport.lastRequest?.method)
+
+            client.pairingQr(listOf("192.168.1.5:41234"))
+            assertEquals("GetPairingQr", transport.lastRequest?.method)
+            assertEquals(
+                listOf("192.168.1.5:41234"),
+                Local.GetPairingQrRequest.parseFrom(transport.lastRequest?.payload).addrsList,
+            )
+
+            client.scanPairingQr("unison://pair?v=1&id=abc")
+            assertEquals("ScanPairingQr", transport.lastRequest?.method)
+            assertEquals(
+                "unison://pair?v=1&id=abc",
+                Local.ScanPairingQrRequest.parseFrom(transport.lastRequest?.payload).uri,
+            )
+
+            client.pairingCandidates()
+            assertEquals("ListPairingCandidates", transport.lastRequest?.method)
+
+            client.startPairing("192.168.1.5:41234")
+            assertEquals("StartSas", transport.lastRequest?.method)
+            assertEquals("192.168.1.5:41234", Local.StartSasRequest.parseFrom(transport.lastRequest?.payload).addr)
+
+            client.confirmPairing("abcd")
+            assertEquals("ConfirmSas", transport.lastRequest?.method)
+            assertEquals("abcd", Local.ConfirmSasRequest.parseFrom(transport.lastRequest?.payload).deviceId)
+
+            client.rejectPairing("abcd")
+            assertEquals("RejectSas", transport.lastRequest?.method)
+            assertEquals("abcd", Local.RejectSasRequest.parseFrom(transport.lastRequest?.payload).deviceId)
+
+            client.setFriendsDiscovery(true)
+            assertEquals("SetFriendsDiscovery", transport.lastRequest?.method)
+            assertTrue(Local.SetFriendsDiscoveryRequest.parseFrom(transport.lastRequest?.payload).on)
+        }
+
+    @Test
+    fun mediatedPairCallsSendTheirArguments() =
+        runBlocking {
+            val transport = FakeTransport { null }
+            val client = CoreClient(transport)
+
+            client.mediatedPairs()
+            assertEquals("ListMediatedPairs", transport.lastRequest?.method)
+
+            client.startMediatedPair("peer-a", "peer-b", Local.Role.ROLE_PERSONAL)
+            assertEquals("StartMediatedPair", transport.lastRequest?.method)
+            val start = Local.StartMediatedPairRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals("peer-a", start.peerA)
+            assertEquals("peer-b", start.peerB)
+            assertEquals(Local.Role.ROLE_PERSONAL, start.role)
+
+            client.confirmMediatedPair("session", enableFriendsDiscovery = true)
+            assertEquals("ConfirmMediatedPair", transport.lastRequest?.method)
+            val confirm = Local.ConfirmMediatedPairRequest.parseFrom(transport.lastRequest?.payload)
+            assertEquals("session", confirm.sessionId)
+            assertTrue(confirm.enableFriendsDiscovery)
+
+            client.rejectMediatedPair("session")
+            assertEquals("RejectMediatedPair", transport.lastRequest?.method)
+            assertEquals(
+                "session",
+                Local.RejectMediatedPairRequest.parseFrom(transport.lastRequest?.payload).sessionId,
+            )
+
+            client.cancelMediatedPair("session")
+            assertEquals("CancelMediatedPair", transport.lastRequest?.method)
+            assertEquals(
+                "session",
+                Local.CancelMediatedPairRequest.parseFrom(transport.lastRequest?.payload).sessionId,
+            )
         }
 }

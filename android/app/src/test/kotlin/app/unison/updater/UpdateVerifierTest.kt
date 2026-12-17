@@ -140,6 +140,116 @@ internal class UpdateVerifierTest {
         assertEquals(1, downloader.opened.count { it == apkUrl })
     }
 
+    @Test
+    fun `a signature of the wrong length is refused`() {
+        val manifest = manifest(apk)
+        val downloader = mapDownloader(manifest, "c2hvcnQ=".toByteArray(), apk)
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.SIGNATURE, error.error)
+        assertFalse(apkUrl in downloader.opened)
+    }
+
+    @Test
+    fun `a signature that is not base64 is refused`() {
+        val manifest = manifest(apk)
+        val downloader = mapDownloader(manifest, "% not base64 %".toByteArray(), apk)
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.SIGNATURE, error.error)
+        assertFalse(apkUrl in downloader.opened)
+    }
+
+    @Test
+    fun `a key of the wrong length is refused`() {
+        val manifest = manifest(apk)
+        val downloader = mapDownloader(manifest, signature(manifest), apk)
+        val wrongKey = Base64.getEncoder().encodeToString(ByteArray(31))
+        val verifier = UpdateVerifier(folder.newFolder("updates"), JcaVerifier(), downloader, publicKey = wrongKey)
+
+        val error = failure { verifier.verify(release) }
+
+        assertEquals(UpdateVerificationError.INVALID_KEY, error.error)
+        assertTrue(downloader.opened.isEmpty())
+    }
+
+    @Test
+    fun `an oversized manifest is refused`() {
+        val opened = mutableListOf<String>()
+        val downloader =
+            ReleaseDownloader { url ->
+                opened += url
+                if (url == sumUrl) {
+                    DownloadStream(
+                        UpdateLimits.MAX_SUMS_BYTES + 1L,
+                        ByteArrayInputStream(ByteArray(UpdateLimits.MAX_SUMS_BYTES + 1)),
+                    )
+                } else {
+                    throw UpdateCheckException(UpdateCheckCode.NETWORK, "unexpected $url")
+                }
+            }
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.CHECKSUMS, error.error)
+        assertEquals(listOf(sumUrl), opened)
+    }
+
+    @Test
+    fun `a network failure of the manifest is refused`() {
+        val downloader =
+            ReleaseDownloader { throw UpdateCheckException(UpdateCheckCode.NETWORK, "offline") }
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.CHECKSUMS, error.error)
+    }
+
+    @Test
+    fun `a network failure of the artifact cleans the staging directory`() {
+        val manifest = manifest(apk)
+        val signature = signature(manifest)
+        val downloader =
+            ReleaseDownloader { url ->
+                when (url) {
+                    sumUrl -> stream(manifest)
+                    signatureUrl -> stream(signature)
+                    else -> throw UpdateCheckException(UpdateCheckCode.NETWORK, "offline")
+                }
+            }
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.DOWNLOAD, error.error)
+        val staged = File(folder.root, "updates/0.3.0")
+        assertEquals(0, staged.listFiles()?.size ?: 0)
+    }
+
+    @Test
+    fun `an uppercase manifest digest with a binary marker is accepted`() {
+        val line = manifest(apk).toString(Charsets.UTF_8).trim()
+        val digest = line.substringBefore(' ').uppercase()
+        val manifest = "$digest *${release.assetName}\n".toByteArray()
+        val downloader = mapDownloader(manifest, signature(manifest), apk)
+        val verifier = verifier(downloader)
+
+        runTest { verifier.verify(release) }
+
+        assertArrayEquals(apk, verifier.verifiedFile(release).readBytes())
+    }
+
+    @Test
+    fun `a manifest with an unreadable digest fails`() {
+        val manifest = "${"zz".repeat(32)}  ${release.assetName}\n".toByteArray()
+        val downloader = mapDownloader(manifest, signature(manifest), apk)
+
+        val error = failure { verifier(downloader).verify(release) }
+
+        assertEquals(UpdateVerificationError.CHECKSUMS, error.error)
+    }
+
     /** The update of a test. */
     private fun release(): ReleaseInfo =
         ReleaseInfo(

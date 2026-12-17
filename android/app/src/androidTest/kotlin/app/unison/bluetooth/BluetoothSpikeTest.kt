@@ -443,15 +443,6 @@ class BluetoothSpikeTest {
         }
     }
 
-    @Test
-    fun j_twoPeersStayUnmeasured() {
-        SpikeReport.addPhase(
-            "two_peers",
-            false,
-            "the two peer scenario needs a second peer; the platform has one central at a time",
-        )
-    }
-
     private fun connectSample(payload: Int): SpikeConnectSample? {
         val central = SpikeCentral(context)
         val scanStart = System.nanoTime()

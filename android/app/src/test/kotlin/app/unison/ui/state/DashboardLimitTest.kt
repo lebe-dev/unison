@@ -1,6 +1,7 @@
 package app.unison.ui.state
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DashboardLimitTest {
@@ -21,6 +22,6 @@ class DashboardLimitTest {
 
     @Test
     fun defaultIsOneOfTheOfferedValues() {
-        assertEquals(DashboardLimit.DEFAULT, DashboardLimit.normalize(DashboardLimit.DEFAULT))
+        assertTrue(DashboardLimit.DEFAULT in DashboardLimit.OPTIONS)
     }
 }

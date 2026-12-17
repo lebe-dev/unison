@@ -2,11 +2,13 @@ package app.unison.updater
 
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.ByteArrayInputStream
 
 /** Tests of the release selection and of the URLs of the client. */
 internal class GitHubReleasesClientTest {
@@ -166,8 +168,49 @@ internal class GitHubReleasesClientTest {
         assertFalse(UpdateUrls.allowed("http://github.com/lebe-dev/unison"))
         assertFalse(UpdateUrls.allowed("https://example.com/file"))
         assertFalse(UpdateUrls.allowed("https://github.com.evil.example/file"))
+        assertFalse(UpdateUrls.allowed("https://evilgithubusercontent.com/file"))
+        assertFalse(UpdateUrls.allowed("https://evil.github.com/file"))
+        assertFalse(UpdateUrls.allowed("https://github.com@evil.example/file"))
         assertFalse(UpdateUrls.allowed("ftp://github.com/file"))
         assertFalse(UpdateUrls.allowed("not a url"))
+    }
+
+    @Test
+    fun `a network failure of the check is reported as network`() {
+        val http =
+            object : UpdateHttp {
+                override fun get(
+                    url: String,
+                    headers: Map<String, String>,
+                ): UpdateHttpResponse = throw java.io.IOException("offline")
+            }
+
+        val error = failure { client(http).check(UpdateConfig(), "0.2.0", manual = true) }
+
+        assertEquals(UpdateCheckCode.NETWORK, error.code)
+    }
+
+    @Test
+    fun `a server error is reported as a status error`() {
+        val error = failure { client(fake(status = 500, body = "{}")).check(UpdateConfig(), "0.2.0", manual = true) }
+        assertEquals(UpdateCheckCode.STATUS, error.code)
+    }
+
+    @Test
+    fun `a limited read refuses an answer above the limit`() {
+        assertArrayEquals(byteArrayOf(1, 2), readLimited(ByteArrayInputStream(byteArrayOf(1, 2)), 2))
+
+        val error = runCatching { readLimited(ByteArrayInputStream(ByteArray(3)), 2) }.exceptionOrNull()
+
+        assertTrue(error is UpdateCheckException)
+        assertEquals(UpdateCheckCode.INVALID_RESPONSE, (error as UpdateCheckException).code)
+    }
+
+    @Test
+    fun `a text is truncated on a character boundary in bytes`() {
+        assertEquals("abc", truncateUtf8("abc", 3))
+        assertEquals("a😀😀", truncateUtf8("a" + "😀".repeat(5), 9))
+        assertTrue(truncateUtf8("ж".repeat(5), 5).toByteArray().size <= 5)
     }
 
     @Test
@@ -178,7 +221,7 @@ internal class GitHubReleasesClientTest {
         assertEquals(UpdateLimits.MAX_BODY_BYTES, release?.body?.toByteArray()?.size)
     }
 
-    private fun client(http: FakeHttp): GitHubReleasesClient =
+    private fun client(http: UpdateHttp): GitHubReleasesClient =
         GitHubReleasesClient(
             apiUrl = API_URL,
             http = http,
