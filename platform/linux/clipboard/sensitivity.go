@@ -1,7 +1,5 @@
 package clipboard
 
-import "bytes"
-
 // PasswordManagerHint is the X11 target password managers set on secret
 // content. Klipper introduced it and KeePassXC, Bitwarden, KWalletManager,
 // Firefox and wl-copy with --sensitive set it.
@@ -23,11 +21,4 @@ func Sensitive(targets []string) bool {
 		}
 	}
 	return false
-}
-
-// SensitiveHint reports whether the payload of the password manager hint marks
-// the content as secret.
-func SensitiveHint(payload []byte) bool {
-	value := bytes.ToLower(bytes.TrimSpace(bytes.Trim(payload, "\x00")))
-	return bytes.Equal(value, []byte("secret")) || bytes.Equal(value, []byte("alwayssecret"))
 }

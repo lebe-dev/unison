@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/godbus/dbus/v5"
 
@@ -226,6 +227,58 @@ func TestGATTServerValidation(t *testing.T) {
 	}
 	wantPeripheralError(t, metadataChar.StartNotify(), peripheralErrNotSupported)
 	wantPeripheralError(t, uplink.StartNotify(), peripheralErrNotSupported)
+}
+
+// TestGATTServerProperties checks the property reads and refuses writes.
+func TestGATTServerProperties(t *testing.T) {
+	metadata := testMainMetadata(t)
+	bus := newFakeGATTBus()
+	newTestPeripheral(t, bus, metadata, false)
+	properties, ok := bus.exported(peripheralMetadataPath, ifaceProperties).(*peripheralProperties)
+	if !ok {
+		t.Fatal("the characteristic properties are not exported")
+	}
+	value, dbusErr := properties.Get(peripheralIfaceCharacteristic, peripheralPropUUID)
+	if dbusErr != nil || value.Value() != corebt.MetadataUUID.String() {
+		t.Fatalf("Get(UUID) = %v, %v", value, dbusErr)
+	}
+	_, dbusErr = properties.Get(peripheralIfaceCharacteristic, "Missing")
+	wantPeripheralError(t, dbusErr, "org.freedesktop.DBus.Error.UnknownProperty")
+	_, dbusErr = properties.GetAll("org.example.Other")
+	wantPeripheralError(t, dbusErr, "org.freedesktop.DBus.Error.UnknownInterface")
+	wantPeripheralError(t, properties.Set(peripheralIfaceCharacteristic, peripheralPropValue, dbus.MakeVariant([]byte{1})), "org.freedesktop.DBus.Error.PropertyReadOnly")
+}
+
+// TestGATTServerWriteTypes checks the default and explicit write types.
+func TestGATTServerWriteTypes(t *testing.T) {
+	bus := newFakeGATTBus()
+	peripheral := newTestPeripheral(t, bus, testEmptyMetadata(t), false)
+	uplink := characteristicObject(t, bus, PeripheralUplink)
+
+	options := testWriteOptions()
+	delete(options, peripheralKeyType)
+	delete(options, peripheralKeyOffset)
+	if err := uplink.WriteValue([]byte{1}, options); err != nil {
+		t.Fatalf("write without a type and offset: %v", err)
+	}
+	link, err := peripheral.Accept(200 * time.Millisecond)
+	if err != nil {
+		t.Fatalf("accept link: %v", err)
+	}
+	write, err := link.Next(200 * time.Millisecond)
+	if err != nil || write.Characteristic != PeripheralUplink || len(write.Value) != 1 || write.Value[0] != 1 {
+		t.Fatalf("write without a type = %+v, %v", write, err)
+	}
+
+	request := testWriteOptions()
+	request[peripheralKeyType] = dbus.MakeVariant(peripheralWriteRequest)
+	if err := uplink.WriteValue([]byte{2}, request); err != nil {
+		t.Fatalf("write with the request type: %v", err)
+	}
+	write, err = link.Next(200 * time.Millisecond)
+	if err != nil || write.Characteristic != PeripheralUplink || len(write.Value) != 1 || write.Value[0] != 2 {
+		t.Fatalf("write with the request type = %+v, %v", write, err)
+	}
 }
 
 // TestGATTServerMetadataUpdate asserts an atomic update without registration.

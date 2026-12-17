@@ -18,6 +18,12 @@ type fakeKeyring struct {
 	service bool
 	// rejectDH makes OpenSession fail for the encrypted algorithm.
 	rejectDH bool
+	// plainFail makes the plain OpenSession fail too.
+	plainFail bool
+	// badPublicKey answers OpenSession with a value that is not a byte array.
+	badPublicKey bool
+	// nonBoolLocked answers the Locked property with a string.
+	nonBoolLocked bool
 	// defaultAlias and loginAlias are the collections of the aliases. An empty
 	// path means the alias does not exist.
 	defaultAlias dbus.ObjectPath
@@ -36,6 +42,12 @@ type fakeKeyring struct {
 	// promptWait blocks the call that shows a prompt until the channel is
 	// closed, which is what a real prompt does while it waits for the user.
 	promptWait chan struct{}
+	// promptBody overrides the body of the Completed signal when it is not nil.
+	promptBody []any
+	// promptNoise emits an unrelated signal before the real completion.
+	promptNoise bool
+	// dismissed counts the Dismiss calls of the prompts.
+	dismissed int
 	// singleSearch answers SearchItems with the unlocked list only, as GNOME
 	// Keyring does.
 	singleSearch bool
@@ -103,6 +115,13 @@ func (k *fakeKeyring) RemoveSignal(ch chan<- *dbus.Signal) {
 	}
 }
 
+// dismissCount returns the number of dismissed prompts.
+func (k *fakeKeyring) dismissCount() int {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return k.dismissed
+}
+
 // emitLocked sends a signal to every registered channel while the lock is held.
 func (k *fakeKeyring) emitLocked(path dbus.ObjectPath, name string, body []any) {
 	chans := append([]chan<- *dbus.Signal(nil), k.chans...)
@@ -159,6 +178,9 @@ func (k *fakeKeyring) call(path dbus.ObjectPath, method string, args []any) ([]a
 		return []any{[]dbus.ObjectPath{}, fakePrompt}, nil
 	case ifacePrompt + ".Prompt":
 		return k.answerPrompt()
+	case ifacePrompt + ".Dismiss":
+		k.dismissed++
+		return []any{}, nil
 	case ifaceCollection + ".SearchItems":
 		return k.searchItems(args)
 	case ifaceCollection + ".CreateItem":
@@ -184,6 +206,9 @@ func (k *fakeKeyring) openSession(args []any) ([]any, error) {
 		if !ok {
 			return nil, dbus.MakeFailedError(errors.New("fake keyring: the client key is not a byte array"))
 		}
+		if k.badPublicKey {
+			return []any{dbus.MakeVariant("not a key"), fakeSession}, nil
+		}
 		private, public, err := dhKeyPair()
 		if err != nil {
 			return nil, err
@@ -194,6 +219,9 @@ func (k *fakeKeyring) openSession(args []any) ([]any, error) {
 	}
 	if algorithm != algorithmPlain {
 		return nil, dbus.MakeFailedError(errors.New("fake keyring: unknown algorithm"))
+	}
+	if k.plainFail {
+		return nil, dbus.MakeFailedError(errors.New("fake keyring: the plain session is not supported"))
 	}
 	k.plain = true
 	k.key = nil
@@ -217,7 +245,15 @@ func (k *fakeKeyring) answerPrompt() ([]any, error) {
 		k.collectionLocked = false
 		k.itemLocked = false
 	}
-	k.emitLocked(fakePrompt, ifacePrompt+".Completed", []any{accepted, dbus.MakeVariant([]dbus.ObjectPath{})})
+	if k.promptNoise {
+		k.emitLocked("/org/example/prompt", ifacePrompt+".Completed", []any{!accepted, dbus.MakeVariant([]dbus.ObjectPath{})})
+		k.emitLocked(fakePrompt, ifacePrompt+".Other", []any{!accepted, dbus.MakeVariant([]dbus.ObjectPath{})})
+	}
+	body := k.promptBody
+	if body == nil {
+		body = []any{accepted, dbus.MakeVariant([]dbus.ObjectPath{})}
+	}
+	k.emitLocked(fakePrompt, ifacePrompt+".Completed", body)
 	return []any{}, nil
 }
 
@@ -291,6 +327,9 @@ func (k *fakeKeyring) property(path dbus.ObjectPath, name string) (dbus.Variant,
 	case ifaceCollection + ".Locked":
 		if k.absentCollections[path] {
 			return dbus.Variant{}, dbus.NewError("org.freedesktop.DBus.Error.UnknownObject", []any{"Object does not exist at path " + string(path)})
+		}
+		if k.nonBoolLocked {
+			return dbus.MakeVariant("locked"), nil
 		}
 		return dbus.MakeVariant(k.collectionLocked), nil
 	case ifaceItem + ".Locked":

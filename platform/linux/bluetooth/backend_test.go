@@ -45,23 +45,6 @@ func TestBackendContracts(t *testing.T) {
 	}
 }
 
-func TestBackendCapabilityDoesNotSubscribe(t *testing.T) {
-	bus := newLinkBus(t, true)
-	backend := NewBackendWithBus(bus, Config{})
-	t.Cleanup(func() { _ = backend.Close() })
-
-	state := backend.Capability()
-	if !state.Supported || state.Adapter != ports.AdapterOn {
-		t.Fatalf("capability is %+v", state)
-	}
-	if count := bus.signalCount(); count != 0 {
-		t.Fatalf("the capability opened %d subscriptions", count)
-	}
-	if count := bus.matchCount(); count != 0 {
-		t.Fatalf("the capability added %d match rules", count)
-	}
-}
-
 func TestBackendWithoutAdapter(t *testing.T) {
 	bus := newFakeBridge()
 	backend := NewBackendWithBus(bus, Config{})

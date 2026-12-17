@@ -302,6 +302,117 @@ func TestPeripheralBusLoss(t *testing.T) {
 	waitPeripheral(t, link.isClosed)
 }
 
+// TestPeripheralAdvertisementFailureCleansUp checks that a rejected
+// advertisement unregisters the application and removes every object.
+func TestPeripheralAdvertisementFailureCleansUp(t *testing.T) {
+	bus := newFakeGATTBus()
+	bus.setManagerFailures("", peripheralErrFailed, "", "")
+	peripheral := NewPeripheral(bus, PeripheralConfig{
+		Adapter:   fakeAdapterPath("hci0"),
+		Metadata:  testEmptyMetadata(t),
+		Advertise: true,
+	})
+	err := peripheral.Start(context.Background())
+	if err == nil || !strings.Contains(err.Error(), peripheralErrFailed) {
+		t.Fatalf("start error = %v, want the advertisement failure", err)
+	}
+	if calls := bus.managerCalls(ifaceGattManager + ".RegisterApplication"); len(calls) != 1 {
+		t.Fatalf("application registrations = %d, want 1", len(calls))
+	}
+	if calls := bus.managerCalls(ifaceGattManager + ".UnregisterApplication"); len(calls) != 1 {
+		t.Fatalf("application unregistrations = %d, want 1", len(calls))
+	}
+	if count := bus.exportCount(); count != 0 {
+		t.Fatalf("%d objects survived a failed advertisement", count)
+	}
+	if err := peripheral.Close(); err != nil {
+		t.Fatalf("close peripheral: %v", err)
+	}
+}
+
+// setFakeDeviceConnected stores the connection property of a device in the
+// fake graph, so the late disconnect check can read it.
+func setFakeDeviceConnected(bus *fakeGATTBus, device dbus.ObjectPath, connected bool) {
+	bus.fakeBlueZ.mu.Lock()
+	defer bus.fakeBlueZ.mu.Unlock()
+	interfaces := bus.objects[device]
+	if interfaces == nil {
+		interfaces = make(map[string]map[string]dbus.Variant)
+		bus.objects[device] = interfaces
+	}
+	props := interfaces[bluezDevice]
+	if props == nil {
+		props = make(map[string]dbus.Variant)
+		interfaces[bluezDevice] = props
+	}
+	props[bluezPropConnected] = dbus.MakeVariant(connected)
+}
+
+// TestPeripheralIgnoresLateDisconnect keeps a newer generation alive when a
+// late disconnect signal of an earlier connection arrives.
+func TestPeripheralIgnoresLateDisconnect(t *testing.T) {
+	bus := newFakeGATTBus()
+	peripheral := newTestPeripheral(t, bus, testEmptyMetadata(t), false)
+	uplink := characteristicObject(t, bus, PeripheralUplink)
+	if err := uplink.WriteValue([]byte{1}, testWriteOptions()); err != nil {
+		t.Fatalf("write uplink: %v", err)
+	}
+	link, err := peripheral.Accept(200 * time.Millisecond)
+	if err != nil {
+		t.Fatalf("accept link: %v", err)
+	}
+
+	setFakeDeviceConnected(bus, testDevicePath, true)
+	bus.emit(testDevicePath, signalPropertiesChanged, []any{
+		peripheralIfaceDevice,
+		map[string]dbus.Variant{peripheralPropConnected: dbus.MakeVariant(false)},
+		[]string{},
+	})
+	bus.emit(testDevicePath, signalPropertiesChanged, []any{
+		peripheralIfaceDevice,
+		map[string]dbus.Variant{peripheralPropConnected: dbus.MakeVariant("not a bool")},
+		[]string{},
+	})
+	bus.emit(testDevicePath, signalPropertiesChanged, []any{
+		"org.example.Other",
+		map[string]dbus.Variant{peripheralPropConnected: dbus.MakeVariant(false)},
+		[]string{},
+	})
+	bus.emit(testDevicePath, signalInterfacesRemoved, []any{
+		testDevicePath,
+		[]string{"org.example.Other"},
+	})
+	time.Sleep(30 * time.Millisecond)
+	if link.isClosed() {
+		t.Fatal("a late disconnect closed the newer generation")
+	}
+
+	setFakeDeviceConnected(bus, testDevicePath, false)
+	bus.emit(testDevicePath, signalPropertiesChanged, []any{
+		peripheralIfaceDevice,
+		map[string]dbus.Variant{peripheralPropConnected: dbus.MakeVariant(false)},
+		[]string{},
+	})
+	waitPeripheral(t, link.isClosed)
+}
+
+// TestPeripheralDeviceLimit bounds the number of connected devices.
+func TestPeripheralDeviceLimit(t *testing.T) {
+	bus := newFakeGATTBus()
+	newTestPeripheral(t, bus, testEmptyMetadata(t), false)
+	uplink := characteristicObject(t, bus, PeripheralUplink)
+	for i := 0; i < peripheralMaxLinks; i++ {
+		options := testWriteOptions()
+		options[peripheralKeyDevice] = dbus.MakeVariant(dbus.ObjectPath(fmt.Sprintf("/org/bluez/hci0/dev_%02d", i)))
+		if err := uplink.WriteValue([]byte{byte(i + 1)}, options); err != nil {
+			t.Fatalf("write of device %d: %v", i, err)
+		}
+	}
+	options := testWriteOptions()
+	options[peripheralKeyDevice] = dbus.MakeVariant(dbus.ObjectPath("/org/bluez/hci0/dev_overflow"))
+	wantPeripheralError(t, uplink.WriteValue([]byte{1}, options), peripheralErrFailed)
+}
+
 // TestPeripheralStartValidation asserts the arguments of Start.
 func TestPeripheralStartValidation(t *testing.T) {
 	bus := newFakeGATTBus()

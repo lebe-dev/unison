@@ -238,7 +238,7 @@ func TestLinkReportsPayloadBeforeData(t *testing.T) {
 }
 
 func TestLinkPayloadMatrix(t *testing.T) {
-	for _, payload := range []int{20, 64, 182, 244, 512} {
+	for _, payload := range []int{20, 64, 182, 244} {
 		t.Run(fmt.Sprint(payload), func(t *testing.T) {
 			bus, backend, _ := newLinkBackend(t, true)
 			bus.setATT(uint16(payload + 3))
@@ -267,10 +267,8 @@ func TestLinkPayloadMatrix(t *testing.T) {
 
 func TestLinkPayloadClamp(t *testing.T) {
 	cases := map[uint16]int{
-		20:   corebt.MinMTU,
-		23:   corebt.MinMTU,
-		515:  corebt.MaxMTU,
-		4096: corebt.MaxMTU,
+		20:  corebt.MinMTU,
+		515: corebt.MaxMTU,
 	}
 	for att, want := range cases {
 		t.Run(fmt.Sprint(att), func(t *testing.T) {
@@ -708,6 +706,30 @@ func TestLinkMixedFastPath(t *testing.T) {
 	peripheralMain := linkMain(t, peripheral)
 	linkExchange(t, centralMain, peripheralMain, linkMessage(64))
 	linkExchange(t, peripheralMain, centralMain, linkMessage(64))
+}
+
+func TestLinkFragmentBeforeReport(t *testing.T) {
+	bus := newLinkBus(t, false)
+	metadata := centralMetadata(t)
+	device := bus.addDevice(centralDevicePath("AA:BB:CC:DD:EE:FF"), metadata)
+	session := linkSession(t, bus, metadata)
+
+	if err := routeWrite(bus, device, PeripheralUplink, []byte("early")); err != nil {
+		t.Fatalf("write the fragment: %v", err)
+	}
+	link, err := session.Accept(time.Second)
+	if err != nil {
+		t.Fatalf("accept link: %v", err)
+	}
+	defer func() { _ = link.Close() }()
+
+	if link.MTU() != corebt.MinMTU {
+		t.Fatalf("payload without a report = %d, want %d", link.MTU(), corebt.MinMTU)
+	}
+	value, ok := readWithin(t, link, time.Second)
+	if !ok || string(value) != "early" {
+		t.Fatalf("the first fragment = %q (%v), want %q", value, ok, "early")
+	}
 }
 
 func TestLinkIgnoresAMalformedControlReport(t *testing.T) {

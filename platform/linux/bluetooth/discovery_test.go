@@ -5,8 +5,11 @@ package bluetooth
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 
 	corebt "github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/ports"
@@ -372,6 +375,64 @@ func candidateCacheSize(central *Central) int {
 	central.cacheMu.Lock()
 	defer central.cacheMu.Unlock()
 	return len(central.cache)
+}
+
+// TestDiscoveryRelevantDevice checks the adapter and service filter of a
+// discovered device.
+func TestDiscoveryRelevantDevice(t *testing.T) {
+	adapter := fakeAdapterPath("hci0")
+	service := []string{corebt.ServiceUUID.String()}
+	cases := []struct {
+		name  string
+		props map[string]dbus.Variant
+		want  bool
+	}{
+		{
+			name: "matching",
+			props: map[string]dbus.Variant{
+				bluezPropAdapter: dbus.MakeVariant(adapter),
+				bluezPropUUIDs:   dbus.MakeVariant(service),
+			},
+			want: true,
+		},
+		{
+			name: "service in upper case",
+			props: map[string]dbus.Variant{
+				bluezPropAdapter: dbus.MakeVariant(adapter),
+				bluezPropUUIDs:   dbus.MakeVariant([]string{strings.ToUpper(corebt.ServiceUUID.String())}),
+			},
+			want: true,
+		},
+		{
+			name: "other adapter",
+			props: map[string]dbus.Variant{
+				bluezPropAdapter: dbus.MakeVariant(fakeAdapterPath("hci1")),
+				bluezPropUUIDs:   dbus.MakeVariant(service),
+			},
+		},
+		{
+			name: "other service",
+			props: map[string]dbus.Variant{
+				bluezPropAdapter: dbus.MakeVariant(adapter),
+				bluezPropUUIDs:   dbus.MakeVariant([]string{"0000180d-0000-1000-8000-00805f9b34fb"}),
+			},
+		},
+		{
+			name: "wrong UUID type",
+			props: map[string]dbus.Variant{
+				bluezPropAdapter: dbus.MakeVariant(adapter),
+				bluezPropUUIDs:   dbus.MakeVariant("not a list"),
+			},
+		},
+		{name: "empty"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := deviceRelevant(tc.props, adapter); got != tc.want {
+				t.Fatalf("deviceRelevant = %v, want %v", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestDiscoveryNameOwnerSignal(t *testing.T) {

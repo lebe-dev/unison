@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/godbus/dbus/v5"
+
 	"github.com/lebe-dev/unison/core/ports"
 )
 
@@ -110,6 +112,34 @@ func TestStateMapping(t *testing.T) {
 				Permission: ports.PermissionDenied,
 				Detail:     detailPermission,
 			},
+		},
+		{
+			name: "owner auth failed",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failOwner("org.freedesktop.DBus.Error.AuthFailed")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionDenied,
+				Detail:     detailPermission,
+			},
+		},
+		{
+			name: "objects service gone",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failObjects("org.freedesktop.DBus.Error.ServiceUnknown")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoOwner},
+		},
+		{
+			name: "objects name gone",
+			setup: func(fake *fakeBlueZ, t *testing.T) *Radio {
+				fake.failObjects("org.freedesktop.DBus.Error.NameHasNoOwner")
+				return newTestRadio(t, fake, Config{})
+			},
+			want: ports.BluetoothState{Detail: detailNoOwner},
 		},
 		{
 			name: "service error",
@@ -251,5 +281,85 @@ func TestStateRedaction(t *testing.T) {
 	}
 	if state.Detail != detailNoService {
 		t.Fatalf("detail: %q", state.Detail)
+	}
+}
+
+// TestStateIgnoresMalformedSignals keeps the state loop robust against
+// truncated or foreign bus signals.
+func TestStateIgnoresMalformedSignals(t *testing.T) {
+	radio := NewWithBus(nil, Config{})
+	t.Cleanup(func() { _ = radio.Close() })
+	radio.mu.Lock()
+	radio.started = true
+	radio.mu.Unlock()
+	adapter := Adapter{path: fakeAdapterPath("hci0"), powered: true}
+	radio.setState(adapterState(true), adapter)
+	drainChanged(radio.StateChanged())
+
+	signals := []*dbus.Signal{
+		nil,
+		{Name: signalOwnerChanged},
+		{Name: signalOwnerChanged, Body: []any{123}},
+		{Name: signalInterfacesAdded},
+		{Name: signalInterfacesAdded, Body: []any{"not a path", map[string]map[string]dbus.Variant{}}},
+		{Name: signalInterfacesAdded, Body: []any{fakeAdapterPath("hci1"), "not interfaces"}},
+		{Name: signalInterfacesRemoved},
+		{Name: signalInterfacesRemoved, Body: []any{fakeAdapterPath("hci1"), "not a list"}},
+		{Name: signalPropertiesChanged, Body: []any{ifaceAdapter, map[string]dbus.Variant{propPowered: dbus.MakeVariant(false)}}},
+		{Name: signalPropertiesChanged, Path: fakeAdapterPath("hci1"), Body: []any{ifaceAdapter, map[string]dbus.Variant{propPowered: dbus.MakeVariant(false)}, []string{}}},
+		{Name: signalPropertiesChanged, Path: adapter.path, Body: []any{"org.example.Other", map[string]dbus.Variant{propPowered: dbus.MakeVariant(false)}, []string{}}},
+		{Name: signalPropertiesChanged, Path: adapter.path, Body: []any{ifaceAdapter, map[string]dbus.Variant{"Other": dbus.MakeVariant(true)}, []string{}}},
+	}
+	for _, signal := range signals {
+		radio.handleSignal(signal)
+	}
+	if got := len(radio.reload); got != 0 {
+		t.Fatalf("malformed signals scheduled %d reloads", got)
+	}
+	if state := radio.State(); state.Adapter != ports.AdapterOn || state.Detail != "" {
+		t.Fatalf("state changed by malformed signals: %+v", state)
+	}
+}
+
+// TestStatePowerAndReloadSignals checks the signals that update or reload the
+// adapter state.
+func TestStatePowerAndReloadSignals(t *testing.T) {
+	radio := NewWithBus(nil, Config{})
+	t.Cleanup(func() { _ = radio.Close() })
+	radio.mu.Lock()
+	radio.started = true
+	radio.mu.Unlock()
+	adapter := Adapter{path: fakeAdapterPath("hci0"), powered: true}
+	radio.setState(adapterState(true), adapter)
+	drainChanged(radio.StateChanged())
+	drainReload := func() {
+		for len(radio.reload) > 0 {
+			<-radio.reload
+		}
+	}
+
+	radio.handleSignal(&dbus.Signal{
+		Path: adapter.path,
+		Name: signalPropertiesChanged,
+		Body: []any{ifaceAdapter, map[string]dbus.Variant{propPowered: dbus.MakeVariant(false)}, []string{}},
+	})
+	if state := radio.State(); state.Adapter != ports.AdapterOff || state.Detail != detailOff {
+		t.Fatalf("state after the power off signal = %+v", state)
+	}
+
+	reloads := []*dbus.Signal{
+		{Name: signalOwnerChanged, Body: []any{serviceName, "1", "2"}},
+		{Name: signalInterfacesAdded, Body: []any{fakeAdapterPath("hci1"), map[string]map[string]dbus.Variant{ifaceGattManager: {}}}},
+		{Name: signalInterfacesRemoved, Body: []any{fakeAdapterPath("hci1"), []string{ifaceAdvertisingManager}}},
+		{Name: signalInterfacesRemoved, Path: adapter.path, Body: []any{adapter.path, []string{bluezDevice}}},
+		{Path: adapter.path, Name: signalPropertiesChanged, Body: []any{ifaceAdapter, map[string]dbus.Variant{}, []string{propPowered}}},
+		{Path: adapter.path, Name: signalPropertiesChanged, Body: []any{ifaceAdapter, map[string]dbus.Variant{propPowered: dbus.MakeVariant("off")}, []string{}}},
+	}
+	for _, signal := range reloads {
+		drainReload()
+		radio.handleSignal(signal)
+		if got := len(radio.reload); got != 1 {
+			t.Fatalf("signal %s scheduled %d reloads, want 1", signal.Name, got)
+		}
 	}
 }
