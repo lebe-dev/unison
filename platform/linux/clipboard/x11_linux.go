@@ -992,7 +992,11 @@ func (s *server) readProperty(value xproto.Atom, timeout time.Duration) (propert
 			}
 			return property{typ: valueType, format: format, data: data}, nil
 		}
-		offset += propertyAdvance(reply.ValueLen, reply.Format)
+		advance := propertyAdvance(reply.ValueLen, reply.Format)
+		if advance == 0 {
+			return property{}, errors.New("clipboard: the property read made no progress")
+		}
+		offset += advance
 	}
 }
 

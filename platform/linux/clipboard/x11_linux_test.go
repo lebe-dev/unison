@@ -30,6 +30,28 @@ func TestNewX11ExplicitDisplay(t *testing.T) {
 	}
 }
 
+// TestPropertyAdvance checks the offset advance of a chunked property read.
+func TestPropertyAdvance(t *testing.T) {
+	cases := []struct {
+		name   string
+		items  uint32
+		format byte
+		want   uint32
+	}{
+		{name: "bytes", items: 16384, format: 8, want: 4096},
+		{name: "half words", items: 8192, format: 16, want: 4096},
+		{name: "longs", items: 3, format: 32, want: 3},
+		{name: "unknown format", items: 4, format: 0, want: 0},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := propertyAdvance(tc.items, tc.format); got != tc.want {
+				t.Fatalf("propertyAdvance(%d, %d) = %d, want %d", tc.items, tc.format, got, tc.want)
+			}
+		})
+	}
+}
+
 // TestExpireTransfers drops the transfers whose requestor stopped reading.
 func TestExpireTransfers(t *testing.T) {
 	abandoned := incrKey{requestor: 7, property: 9}
