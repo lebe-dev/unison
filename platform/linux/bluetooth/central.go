@@ -157,6 +157,16 @@ func (c *Central) Connect(ctx context.Context, token string) (*Peer, error) {
 		c.log.Debug("bluetooth connect failed", "error", err)
 		return nil, err
 	}
+	connected := false
+	if !wasConnected {
+		// The device was idle before the call, so every failure path releases
+		// the connection this call opened.
+		defer func() {
+			if !connected {
+				disconnectDevice(bus, entry.path)
+			}
+		}()
+	}
 	if err := waitReady(ctx, bus, entry.path, wasConnected); err != nil {
 		if errors.Is(err, corebt.ErrLinkLost) {
 			c.dropCandidate(entry.path)
@@ -183,6 +193,7 @@ func (c *Central) Connect(ctx context.Context, token string) (*Peer, error) {
 		c.log.Debug("bluetooth connect failed", "error", platformbluetooth.ErrCandidate)
 		return nil, platformbluetooth.ErrCandidate
 	}
+	connected = true
 
 	return &Peer{
 		central:  c,

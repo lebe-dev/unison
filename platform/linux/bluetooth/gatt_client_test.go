@@ -126,6 +126,28 @@ func TestGATTClientWaitsForServices(t *testing.T) {
 	}
 }
 
+// TestGATTClientDisconnectsAfterFailedSetup checks that a connection opened
+// for a peer is closed again when the service or metadata cannot be read.
+func TestGATTClientDisconnectsAfterFailedSetup(t *testing.T) {
+	bus := newFakeCentral()
+	bus.addAdapter("hci0", true)
+	metadata := centralMetadata(t)
+	device := bus.addDevice(centralDevicePath("A7:00:00:00:00:01"), metadata)
+	device.dropCharacteristic(corebt.UplinkUUID)
+	central := newCentralPair(t, bus)
+
+	token := storedToken(central, device, metadata)
+	if _, err := central.Connect(context.Background(), token); err == nil {
+		t.Fatal("connect of a device without the service succeeded")
+	}
+	if device.isConnected() {
+		t.Fatal("the failed connection stays open")
+	}
+	if count := bus.callCount(bluezDevice + ".Disconnect"); count != 1 {
+		t.Fatalf("Device1.Disconnect calls = %d, want 1", count)
+	}
+}
+
 func TestGATTClientConnectTimeout(t *testing.T) {
 	bus := newFakeCentral()
 	bus.addAdapter("hci0", true)
