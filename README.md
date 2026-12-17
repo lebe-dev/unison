@@ -8,8 +8,8 @@ account and no service you have to trust.
 
 macOS and Android are supported. Linux has a package for Ubuntu. Windows is not available yet.
 
-Bluetooth is an optional text path on macOS and Android. It stays off until you turn it on in the
-settings, and it carries clipboard text only; Windows and Linux have no Bluetooth backend in this
+Bluetooth is an optional text path on macOS, Android and Linux. It stays off until you turn it on
+in the settings, and it carries clipboard text only; Windows has no Bluetooth backend in this
 release.
 
 ## Documentation
