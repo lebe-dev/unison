@@ -583,6 +583,37 @@ mod tests {
         assert_eq!(meta.permissions().mode() & 0o777, 0o600);
     }
 
+    #[test]
+    fn saves_only_exports_from_the_temporary_directory() {
+        let dir = crate::testutil::TempDir::new();
+        let target = dir.join("saved.log");
+        let err = journal_save(
+            "/tmp/unison-log-test.log".to_string(),
+            "relative.log".to_string(),
+        )
+        .expect_err("a relative target was accepted");
+        assert!(err.contains("not absolute"), "{err}");
+
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let err = journal_save(
+            source.to_string_lossy().into_owned(),
+            target.to_string_lossy().into_owned(),
+        )
+        .expect_err("a file outside the temporary directory was accepted");
+        assert!(err.contains("not in the temporary directory"), "{err}");
+
+        let stamp = format!("test-{}", std::process::id());
+        let saved =
+            write_export(&std::env::temp_dir(), &stamp, "log text").expect("write the export");
+        journal_save(saved.path.clone(), target.to_string_lossy().into_owned())
+            .expect("save the export");
+        assert_eq!(
+            fs::read(&target).expect("read the saved export"),
+            b"log text"
+        );
+        let _ = fs::remove_file(&saved.path);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn labels_the_system() {

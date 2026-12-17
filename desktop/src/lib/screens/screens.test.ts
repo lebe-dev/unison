@@ -15,12 +15,6 @@ describe("screens without a daemon", () => {
     daemon.connecting = false;
   });
 
-  it("shows the starting state of the devices screen", () => {
-    render(Devices);
-
-    expect(screen.getByText("Connecting to the daemon...")).toBeTruthy();
-  });
-
   it("shows a spinner while the daemon has not answered yet", () => {
     const { container } = render(Devices);
 

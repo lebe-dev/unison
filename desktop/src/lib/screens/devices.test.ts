@@ -254,10 +254,18 @@ describe("devices screen", () => {
     expect(screen.getByText("Update Unison on this device to connect to it.")).toBeTruthy();
   });
 
-  it("keeps a device with an older protocol quiet", () => {
+  it("warns about a device that speaks an older protocol", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { protocolOlder: true })],
+    });
+
     render(Devices);
 
-    expect(screen.queryByText(/speaks a newer protocol/)).toBeNull();
+    expect(screen.getByText("MacBook speaks an older protocol than this app.")).toBeTruthy();
+    expect(screen.getByText("Update Unison on that device to connect to it.")).toBeTruthy();
   });
 
   it("shows the flags the device reported", () => {
@@ -896,6 +904,7 @@ function personal(
     online?: boolean;
     path?: Path;
     protocolNewer?: boolean;
+    protocolOlder?: boolean;
     supportsMediatedPair?: boolean;
     restricted?: boolean;
   } = {},

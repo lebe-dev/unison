@@ -203,6 +203,35 @@ describe("streaming calls", () => {
     expect(cancelled).toEqual([calls[0].id]);
   });
 
+  it("warns when the bridge cannot cancel a stream and still stops the reader", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const calls: StreamCall[] = [];
+    mocks.invoke.mockImplementation((command: string, args: Record<string, unknown>) => {
+      if (command === "api_stream_cancel") {
+        return Promise.reject(new Error("the bridge is gone"));
+      }
+      if (command !== "api_stream") {
+        return Promise.reject(new Error(`unexpected command ${command}`));
+      }
+      return new Promise<void>((resolve, reject) => {
+        calls.push({ ...(args as Omit<StreamCall, "resolve" | "reject">), resolve, reject });
+      });
+    });
+    const controller = new AbortController();
+    const reading = (async () => {
+      for await (const response of client.watchEvents({}, { signal: controller.signal })) {
+        void response;
+      }
+    })();
+
+    await waitFor(() => calls.length === 1);
+    controller.abort();
+
+    await expect(reading).rejects.toThrow(/aborted/);
+    await waitFor(() => warn.mock.calls.length === 1);
+    warn.mockRestore();
+  });
+
   it("give every stream its own id", async () => {
     const { calls } = streamCalls();
     const controllers = [new AbortController(), new AbortController()];

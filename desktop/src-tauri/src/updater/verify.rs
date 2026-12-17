@@ -570,6 +570,18 @@ mod tests {
 
         assert_eq!(fs::read(&artifact.path).expect("read"), ARTIFACT);
         assert_eq!(hits.load(Ordering::Relaxed), 1);
+        assert_eq!(artifact.digest, hex32(&sha(ARTIFACT)).expect("digest"));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let staging = dir.path().join("0.3.0");
+            let mode = fs::metadata(staging).expect("staging").permissions().mode();
+            assert_eq!(
+                mode & 0o777,
+                0o700,
+                "the staging directory is reachable by others"
+            );
+        }
     }
 
     #[tokio::test]
@@ -680,6 +692,71 @@ mod tests {
         assert_eq!(err.code, "too_large");
         let staging = dir.path().join("0.3.0");
         assert!(!staging.join(format!("{NAME}.part")).exists());
+    }
+
+    #[tokio::test]
+    async fn an_oversize_manifest_or_signature_is_refused() {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let server = server(files(ARTIFACT), Arc::clone(&hits)).await;
+        let dir = TempDir::new();
+        let key = signing_key(7).verifying_key();
+        let cancel = AtomicBool::new(false);
+
+        for limits in [
+            Limits {
+                manifest: 4,
+                ..Limits::default()
+            },
+            Limits {
+                signature: 4,
+                ..Limits::default()
+            },
+        ] {
+            let err = download_with(
+                &super::super::github::client().expect("client"),
+                dir.path(),
+                &release(server.base()),
+                &key,
+                &cancel,
+                limits,
+                |_, _| {},
+            )
+            .await
+            .expect_err("an oversize file");
+            assert_eq!(err.code, "too_large");
+        }
+        assert_eq!(
+            hits.load(Ordering::Relaxed),
+            0,
+            "the artifact was downloaded before the manifest was accepted"
+        );
+    }
+
+    #[test]
+    fn a_signature_of_another_document_is_refused() {
+        let key = signing_key(7);
+        let manifest = format!("{}  {NAME}\n", sha(ARTIFACT));
+        let signature = key.sign(manifest.as_bytes());
+        let signature = BASE64.encode(signature.to_bytes());
+
+        let err = verify_signature(
+            &key.verifying_key(),
+            manifest.as_bytes(),
+            signature.as_bytes(),
+        )
+        .expect_err("a signature without the document head was accepted");
+        assert_eq!(err.code, "signature_invalid");
+    }
+
+    #[test]
+    fn a_malformed_signature_is_refused() {
+        let key = signing_key(7).verifying_key();
+        let short = BASE64.encode([0u8; 16]);
+        for signature in [b"not base64!".as_slice(), short.as_bytes()] {
+            let err = verify_signature(&key, b"manifest", signature)
+                .expect_err("a malformed signature was accepted");
+            assert_eq!(err.code, "signature_invalid");
+        }
     }
 
     #[test]

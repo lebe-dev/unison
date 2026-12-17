@@ -661,7 +661,9 @@ mod tests {
             .expect("stream");
             assert_eq!(chunks, b"\x00\x00\x00\x00\x01e");
             let seen = server.seen.lock().unwrap().clone();
+            assert_eq!(seen.path, "/unison.S/Watch");
             assert_eq!(seen.content_type, STREAM_CONTENT_TYPE);
+            assert_eq!(seen.protocol, "1");
             assert_eq!(seen.body, b"req");
         });
     }

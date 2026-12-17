@@ -68,6 +68,7 @@ describe("daemon store", () => {
     daemon.installing = false;
     daemon.installError = null;
     daemon.peerIncompatible = null;
+    daemon.activity = [];
   });
 
   afterEach(() => {
@@ -139,13 +140,48 @@ describe("daemon store", () => {
     expect(daemon.protocolUpdateNeeded).toBe(false);
   });
 
-  it("ignores a peer that speaks an older protocol", () => {
+  it("reports a paired device that speaks an older protocol", () => {
     daemon.status = create(GetStatusResponseSchema, {
       running: true,
-      devices: [create(DeviceSchema, { deviceId: "device-1", protocolVersion: 0 })],
+      devices: [create(DeviceSchema, { deviceId: "device-1", protocolOlder: true })],
     });
 
+    expect(daemon.olderProtocolDevices).toHaveLength(1);
+    expect(daemon.peerProtocolOlder).toBe(true);
     expect(daemon.newerProtocolDevices).toHaveLength(0);
+    expect(daemon.protocolUpdateNeeded).toBe(false);
+  });
+
+  it("clears the incompatible event when the peer comes online again", async () => {
+    getStatus.mockResolvedValue(create(GetStatusResponseSchema, { running: true }));
+    watchEvents.mockImplementation((_request, options) =>
+      (async function* () {
+        yield create(WatchEventsResponseSchema, {
+          event: create(EventSchema, {
+            kind: EventKind.PEER_INCOMPATIBLE,
+            deviceId: "device-1",
+            protocolNewer: true,
+          }),
+        });
+        yield create(WatchEventsResponseSchema, {
+          event: create(EventSchema, {
+            kind: EventKind.PEER_ONLINE,
+            deviceId: "device-1",
+            name: "Pixel",
+          }),
+        });
+        if (!options?.signal?.aborted) {
+          await new Promise<void>((resolve) => {
+            options?.signal?.addEventListener("abort", () => resolve(), { once: true });
+          });
+        }
+      })(),
+    );
+
+    await daemon.start();
+
+    await vi.waitFor(() => expect(daemon.activity).toHaveLength(2));
+    expect(daemon.peerIncompatible).toBeNull();
     expect(daemon.protocolUpdateNeeded).toBe(false);
   });
 

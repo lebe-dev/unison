@@ -70,6 +70,9 @@ mod tests {
     fn a_large_document_is_refused() {
         let path = test_path("unison-settings-large.json");
         let text = "x".repeat(MAX_BYTES as usize + 1);
-        assert!(settings_write(path, text).is_err());
+        assert!(settings_write(path.clone(), text).is_err());
+        fs::write(&path, "x".repeat(MAX_BYTES as usize + 1)).unwrap();
+        assert!(settings_read(path.clone()).is_err());
+        let _ = fs::remove_file(path);
     }
 }

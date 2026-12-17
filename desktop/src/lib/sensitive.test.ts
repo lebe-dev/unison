@@ -10,22 +10,30 @@ describe("sensitiveSpans", () => {
   it("finds tokens with known prefixes", () => {
     const text = [
       "openai sk-abcdefghijklmnopqrstuvwxyz012345",
+      "stripe sk_live_abcdefghijklmnop",
+      "stripe rk_test_abcdefghijklmnop",
       "github ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "github github_pat_abcdefghijklmnopqrst",
       "gitlab glpat-abcdefghijklmnopqrst",
       "slack xoxb-123456789012-abcdefghij",
       "google AIzaSyA1234567890abcdefghijklmnopqrstuvw",
       "aws AKIAIOSFODNN7EXAMPLE",
       "npm npm_abcdefghijklmnopqrstuvwxyz0123456789",
+      "telegram 123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     ].join("\n");
 
     expect(hidden(text)).toEqual([
       "sk-abcdefghijklmnopqrstuvwxyz012345",
+      "sk_live_abcdefghijklmnop",
+      "rk_test_abcdefghijklmnop",
       "ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+      "github_pat_abcdefghijklmnopqrst",
       "glpat-abcdefghijklmnopqrst",
       "xoxb-123456789012-abcdefghij",
       "AIzaSyA1234567890abcdefghijklmnopqrstuvw",
       "AKIAIOSFODNN7EXAMPLE",
       "npm_abcdefghijklmnopqrstuvwxyz0123456789",
+      "123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
     ]);
   });
 
@@ -71,7 +79,17 @@ describe("sensitiveSpans", () => {
   });
 
   it("skips placeholders and empty values", () => {
-    const text = "token=<your token>\npassword={{ password }}\nsecret=\napi_key=null";
+    const text = [
+      "token=<your token>",
+      "password={{ password }}",
+      "secret=",
+      "api_key=null",
+      "api_key=${API_KEY}",
+      "password=****",
+      "secret=undefined",
+      "pwd=xxxx",
+      "token=abc",
+    ].join("\n");
 
     expect(sensitiveSpans(text)).toEqual([]);
   });
@@ -85,6 +103,15 @@ describe("sensitiveSpans", () => {
 
     expect(spans).toHaveLength(1);
     expect(spans[0].start).toBe("api_key=".length);
+  });
+
+  it("hides several secrets in one text", () => {
+    const text =
+      "url https://user:supersecret@example.com password=hunter2 token=ghp_abcdefghijklmnopqrstuvwxyz0123456789";
+
+    expect(maskSensitive(text)).toBe(
+      `url https://user:${HIDDEN}@example.com password=${HIDDEN} token=${HIDDEN}`,
+    );
   });
 });
 
