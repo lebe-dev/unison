@@ -474,7 +474,7 @@ func (l *winLink) subscribe(ctx context.Context) error {
 		if err != nil {
 			return mapCentralError(err)
 		}
-		value := centralCCCDNotify
+		var value int32
 		switch {
 		case properties&centralPropertyNotify != 0:
 			value = centralCCCDNotify
@@ -513,15 +513,16 @@ func (l *winLink) subscribe(ctx context.Context) error {
 			}
 			select {
 			case <-l.done:
-				_ = object.Release()
+				_ = object.ReleaseCallback()
+				return
 			default:
 			}
 			select {
 			case l.values <- valuation{kind: kind, args: object}:
 			case <-l.done:
-				_ = object.Release()
+				_ = object.ReleaseCallback()
 			default:
-				_ = object.Release()
+				_ = object.ReleaseCallback()
 			}
 		})
 		if err != nil {

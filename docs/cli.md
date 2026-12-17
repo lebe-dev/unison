@@ -314,7 +314,7 @@ the one inside its bundle. A daemon started by hand takes:
 |------|---------|
 | `--data-dir <path>` | the data directory of this instance |
 | `--endpoint <path>` | the endpoint of the local API |
-| `--clipboard system\|auto\|x11\|wayland\|none` | watch the clipboard, or run without one; the extra modes are Linux only |
+| `--clipboard system\|auto\|x11\|wayland\|none` | watch the clipboard, or run without one; `auto`, `x11` and `wayland` follow the session, and `x11` and `wayland` are Linux only |
 | `--name <name>` | the name announced to the other devices |
 | `--log-level debug\|info\|warn\|error` | how much to log, `info` by default |
 | `--log-stderr` | copy the log to standard error as well |

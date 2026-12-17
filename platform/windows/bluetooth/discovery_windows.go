@@ -87,16 +87,16 @@ func (w *winWatcher) Start(ctx context.Context, deliver func(advertisement)) err
 		}
 		select {
 		case <-stopCh:
-			_ = object.Release()
+			_ = object.ReleaseCallback()
 			return
 		default:
 		}
 		select {
 		case queue <- object:
 		case <-stopCh:
-			_ = object.Release()
+			_ = object.ReleaseCallback()
 		default:
-			_ = object.Release()
+			_ = object.ReleaseCallback()
 		}
 	}
 

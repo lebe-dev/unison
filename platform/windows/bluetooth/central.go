@@ -274,33 +274,40 @@ func (c *Central) startGroup() (*discoveryGroup, error) {
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 
-	c.mu.Lock()
-	if c.closed {
+	for {
+		c.mu.Lock()
+		if c.closed {
+			c.mu.Unlock()
+			return nil, errCentralClosed
+		}
+		if c.group != nil {
+			group := c.group
+			c.mu.Unlock()
+			if group.isStopped() {
+				// The cleanup clears c.group before it closes done.
+				<-group.done
+				continue
+			}
+			return group, nil
+		}
+		p := c.platform
 		c.mu.Unlock()
-		return nil, errCentralClosed
-	}
-	if c.group != nil {
-		group := c.group
+
+		group, err := openGroup(c, p)
+		if err != nil {
+			return nil, err
+		}
+		c.mu.Lock()
+		if c.closed {
+			c.mu.Unlock()
+			group.stop()
+			<-group.done
+			return nil, errCentralClosed
+		}
+		c.group = group
 		c.mu.Unlock()
 		return group, nil
 	}
-	p := c.platform
-	c.mu.Unlock()
-
-	group, err := openGroup(c, p)
-	if err != nil {
-		return nil, err
-	}
-	c.mu.Lock()
-	if c.closed {
-		c.mu.Unlock()
-		group.stop()
-		<-group.done
-		return nil, errCentralClosed
-	}
-	c.group = group
-	c.mu.Unlock()
-	return group, nil
 }
 
 // forgetGroup clears a watcher session after its cleanup.
@@ -323,10 +330,11 @@ func (c *Central) logger() *slog.Logger {
 }
 
 // localAddress returns the cached local adapter address, reading it on first
-// use. An unavailable address is reported as zero.
+// use. A failed read is not cached, so a later scan can retry it. An
+// unavailable address is reported as zero.
 func (c *Central) localAddress(ctx context.Context) uint64 {
 	c.mu.Lock()
-	if c.haveLoc {
+	if c.haveLoc && c.local != 0 {
 		value := c.local
 		c.mu.Unlock()
 		return value
@@ -334,11 +342,12 @@ func (c *Central) localAddress(ctx context.Context) uint64 {
 	p := c.platform
 	c.mu.Unlock()
 
-	var value uint64
-	if p != nil {
-		if read, err := p.LocalAddress(ctx); err == nil {
-			value = read
-		}
+	if p == nil {
+		return 0
+	}
+	value, err := p.LocalAddress(ctx)
+	if err != nil || value == 0 {
+		return 0
 	}
 	c.mu.Lock()
 	c.local = value
@@ -384,11 +393,28 @@ func (c *Central) touchCandidate(entry *candidateEntry) {
 	c.cacheMu.Unlock()
 }
 
+// maxTrackedProbes bounds the probe cooldown map, so rotating peer addresses
+// cannot grow it without limit.
+const maxTrackedProbes = 1024
+
 // probeAllowed reports whether the peer may be probed now.
 func (c *Central) probeAllowed(address uint64) bool {
 	c.cacheMu.Lock()
 	defer c.cacheMu.Unlock()
 	now := c.now()
+	if len(c.probes) >= maxTrackedProbes {
+		for peer, last := range c.probes {
+			if now.Sub(last) >= probeCooldown {
+				delete(c.probes, peer)
+			}
+		}
+		if len(c.probes) >= maxTrackedProbes {
+			for peer := range c.probes {
+				delete(c.probes, peer)
+				break
+			}
+		}
+	}
 	if last, ok := c.probes[address]; ok && now.Sub(last) < probeCooldown {
 		return false
 	}

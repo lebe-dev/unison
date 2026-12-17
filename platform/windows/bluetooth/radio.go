@@ -96,7 +96,7 @@ func (r *Radio) Start(ctx context.Context) error {
 	if !started {
 		stop, err := r.source.Watch(ctx, r.requestRefresh)
 		if err != nil {
-			r.setState(stateFromError(err), snapshot{})
+			r.setErrorState(stateFromError(err))
 			return err
 		}
 		r.mu.Lock()
@@ -117,7 +117,7 @@ func (r *Radio) Start(ctx context.Context) error {
 
 	access, err := r.source.RequestAccess(ctx)
 	if err != nil {
-		r.setState(stateFromError(err), snapshot{})
+		r.setErrorState(stateFromError(err))
 		return err
 	}
 	r.mu.Lock()
@@ -126,7 +126,7 @@ func (r *Radio) Start(ctx context.Context) error {
 
 	snap, err := r.source.Read(ctx)
 	if err != nil {
-		r.setState(stateFromError(err), snapshot{})
+		r.setErrorState(stateFromError(err))
 		return err
 	}
 	snap.access = access
@@ -150,7 +150,7 @@ func (r *Radio) State() ports.BluetoothState {
 	snap, err := r.source.Read(r.ctx)
 	if err != nil {
 		state := stateFromError(err)
-		r.setState(state, snapshot{})
+		r.setErrorState(state)
 		return state
 	}
 	snap.access = access
@@ -250,11 +250,23 @@ func (r *Radio) refresh() {
 
 	snap, err := r.source.Read(r.ctx)
 	if err != nil {
-		r.setState(stateFromError(err), snapshot{})
+		r.setErrorState(stateFromError(err))
 		return
 	}
 	snap.access = access
 	r.setState(stateFromSnapshot(snap), snap)
+}
+
+// setErrorState stores a failed read without discarding the roles of the last
+// successful adapter read.
+func (r *Radio) setErrorState(state ports.BluetoothState) {
+	r.mu.Lock()
+	changed := r.state != state
+	r.state = state
+	r.mu.Unlock()
+	if changed {
+		r.notify()
+	}
 }
 
 // setState stores a snapshot and notifies on a change.

@@ -130,15 +130,88 @@ async fn open_pipe(endpoint: &str) -> io::Result<tokio::net::windows::named_pipe
     let deadline = tokio::time::Instant::now() + PIPE_BUSY_LIMIT;
     loop {
         match tokio::net::windows::named_pipe::ClientOptions::new().open(endpoint) {
+            Ok(pipe) => {
+                verify_pipe_server(&pipe)?;
+                return Ok(pipe);
+            }
             Err(err)
                 if err.raw_os_error() == Some(ERROR_PIPE_BUSY)
                     && tokio::time::Instant::now() < deadline =>
             {
                 tokio::time::sleep(PIPE_BUSY_INTERVAL).await;
             }
-            result => return result,
+            Err(err) => return Err(err),
         }
     }
+}
+
+/// pipe_server_pid returns the process id of the daemon that serves the
+/// endpoint, or None when nothing answers there.
+#[cfg(windows)]
+pub async fn pipe_server_pid(endpoint: &str) -> Option<u32> {
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+
+    let pipe = open_pipe(endpoint).await.ok()?;
+    let mut pid = 0u32;
+    // SAFETY: pipe is a valid connected pipe handle and pid is valid for the
+    // call.
+    if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &mut pid) } == 0 {
+        return None;
+    }
+    (pid != 0).then_some(pid)
+}
+
+/// verify_pipe_server checks that the server of the named pipe runs as the
+/// current user, so another local user cannot answer on the pipe name.
+#[cfg(windows)]
+fn verify_pipe_server(pipe: &tokio::net::windows::named_pipe::NamedPipeClient) -> io::Result<()> {
+    use std::os::windows::io::AsRawHandle;
+
+    use windows_sys::Win32::Foundation::{GetLastError, HANDLE};
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+
+    use crate::winutil::{OwnedHandle, current_user_sid, process_user_sid};
+
+    let handle = pipe.as_raw_handle() as HANDLE;
+    let mut pid = 0u32;
+    // SAFETY: handle is a valid connected named pipe handle and pid is valid
+    // for the duration of the call.
+    if unsafe { GetNamedPipeServerProcessId(handle, &mut pid) } == 0 {
+        // SAFETY: GetLastError has no preconditions.
+        let code = unsafe { GetLastError() };
+        return Err(io::Error::other(format!(
+            "cannot identify the daemon process: error {code}"
+        )));
+    }
+    // SAFETY: OpenProcess returns a valid handle or null.
+    let Some(process) =
+        OwnedHandle::new(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) })
+    else {
+        // SAFETY: GetLastError has no preconditions.
+        let code = unsafe { GetLastError() };
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("cannot open the daemon process: error {code}"),
+        ));
+    };
+    let server = process_user_sid(process.as_raw()).map_err(|code| {
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            format!("cannot read the daemon user: error {code}"),
+        )
+    })?;
+    let current = current_user_sid()
+        .map_err(|code| io::Error::other(format!("cannot read the current user: error {code}")))?;
+    if !server.eq_ignore_ascii_case(&current) {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "the named pipe belongs to another user",
+        ));
+    }
+    Ok(())
 }
 
 /// transport_error reports the category of a failed exchange with the daemon

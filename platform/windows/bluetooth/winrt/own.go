@@ -34,9 +34,11 @@ func (r *Runtime) OwnAs(o Object, iid GUID) (Interface, error) {
 		return nil, ErrClosed
 	}
 	addRef(o.borrowed)
-	owned := r.retain(o.borrowed, iid)
-	if r.Closed() {
-		owned.ref.release()
+	owned, ok := r.retainOpen(o.borrowed, iid)
+	if !ok {
+		// The runtime closed after the check, so the reference is dropped on
+		// the callback thread that took it.
+		releaseInterface(o.borrowed)
 		return nil, ErrClosed
 	}
 	return owned, nil

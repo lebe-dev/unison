@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -16,6 +17,11 @@ func TestNewClipboardModes(t *testing.T) {
 		}
 		if clip == nil {
 			t.Fatalf("NewClipboard(%q) returned no clipboard", mode)
+		}
+	}
+	for _, mode := range []string{ClipboardSystem, ClipboardAuto, ClipboardNone} {
+		if !slices.Contains(ClipboardModes, mode) {
+			t.Errorf("ClipboardModes does not name %q", mode)
 		}
 	}
 

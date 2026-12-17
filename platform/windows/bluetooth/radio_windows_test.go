@@ -17,6 +17,7 @@ func TestRadioSlotsMatchTheWindowsLayout(t *testing.T) {
 		{"Radio.add_StateChanged", radioSlotAddStateChange, 7},
 		{"Radio.remove_StateChanged", radioSlotRemoveState, 8},
 		{"Radio.get_State", radioSlotRadioState, 9},
+		{"Radio.get_Name", radioSlotRadioName, 10},
 		{"Radio.get_Kind", radioSlotRadioKind, 11},
 		{"RadioStatics.GetRadiosAsync", radioSlotGetRadios, 6},
 		{"RadioStatics.RequestAccessAsync", radioSlotRequestAccess, 9},

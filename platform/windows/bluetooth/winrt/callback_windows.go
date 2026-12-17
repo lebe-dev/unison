@@ -48,16 +48,17 @@ type callbackHandle struct {
 // callbackObject is a Go-owned COM object. Windows reads the vtable from the
 // first word, so the vtable has to stay first.
 type callbackObject struct {
-	vtbl  unsafe.Pointer
-	kind  callbackKind
-	iid   GUID
-	gen   uint64
-	rt    *Runtime
-	state *asyncState
-	sub   *eventSubscription
-	sink  Sink
-	refs  atomic.Int32
-	live  atomic.Bool
+	vtbl    unsafe.Pointer
+	kind    callbackKind
+	iid     GUID
+	gen     uint64
+	rt      *Runtime
+	state   *asyncState
+	sub     *eventSubscription
+	sink    Sink
+	refs    atomic.Int32
+	live    atomic.Bool
+	goOwned atomic.Bool
 	// learn reports that the object answers the delegate identifier that the
 	// first QueryInterface asks for. A parameterized delegate identifier
 	// cannot be derived from an erased type, so the request is authoritative.
@@ -91,6 +92,7 @@ func (c *callbackRegistry) add(object *callbackObject) callbackHandle {
 	object.vtbl = unsafe.Pointer(&callbackVtable[0])
 	object.refs.Store(1)
 	object.live.Store(true)
+	object.goOwned.Store(true)
 	handle := callbackHandle{ptr: uintptr(unsafe.Pointer(object))}
 
 	c.mu.Lock()
@@ -100,6 +102,21 @@ func (c *callbackRegistry) add(object *callbackObject) callbackHandle {
 	c.live[handle.ptr] = object
 	c.mu.Unlock()
 	return handle
+}
+
+// get returns the tracked object of a handle, or nil when it is gone.
+func (c *callbackRegistry) get(ptr uintptr) *callbackObject {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.live[ptr]
+}
+
+// forget drops the record of an object without references left. No COM caller
+// can reach it after its last reference is gone.
+func (c *callbackRegistry) forget(ptr uintptr) {
+	c.mu.Lock()
+	delete(c.live, ptr)
+	c.mu.Unlock()
 }
 
 // newEvent returns a callback object that forwards to sub.
@@ -132,12 +149,20 @@ func (c *callbackRegistry) drop(handle callbackHandle) {
 	if handle.ptr == 0 {
 		return
 	}
-	_ = interfaceCall(handle.ptr, slotRelease, nil)
+	object := c.get(handle.ptr)
+	if object == nil {
+		return
+	}
+	// Only the reference that the registry took is dropped here. A reference
+	// that a COM caller still holds stays counted.
+	if object.goOwned.CompareAndSwap(true, false) {
+		_ = interfaceCall(handle.ptr, slotRelease, nil)
+	}
 }
 
 // closeAll drops every callback object of the runtime on the apartment
-// thread. The memory stays allocated, so a late delivery reads a valid object
-// that reports nothing.
+// thread. Objects whose Go reference was already dropped keep their COM
+// references untouched.
 func (c *callbackRegistry) closeAll() error {
 	c.mu.Lock()
 	objects := make([]*callbackObject, 0, len(c.live))
@@ -148,7 +173,7 @@ func (c *callbackRegistry) closeAll() error {
 
 	for _, object := range objects {
 		object.live.Store(false)
-		if object.refs.Load() > 0 {
+		if object.goOwned.CompareAndSwap(true, false) {
 			_ = interfaceCall(uintptr(unsafe.Pointer(object)), slotRelease, nil)
 		}
 	}
@@ -181,6 +206,9 @@ func callbackQueryInterface(this, riid, out uintptr) uintptr {
 // interface that the vtable does not implement makes the caller invoke a method
 // through the wrong slot.
 func (o *callbackObject) answers(iid GUID) bool {
+	if reservedInterface(iid) {
+		return false
+	}
 	switch iid {
 	case iidIUnknown, iidIAgileObject, o.iid:
 		return true
@@ -188,11 +216,14 @@ func (o *callbackObject) answers(iid GUID) bool {
 	if learned := o.learned.Load(); learned != nil {
 		return *learned == iid
 	}
-	if !o.learn || reservedInterface(iid) || isSystemIID(iid) {
+	if !o.learn || isSystemIID(iid) {
 		return false
 	}
-	o.learned.Store(&iid)
-	return true
+	if o.learned.CompareAndSwap(nil, &iid) {
+		return true
+	}
+	learned := o.learned.Load()
+	return learned != nil && *learned == iid
 }
 
 // isSystemIID reports a COM infrastructure identifier in the standard
@@ -209,7 +240,7 @@ func isSystemIID(iid GUID) bool {
 func reservedInterface(iid GUID) bool {
 	switch iid {
 	case iidIMarshal, iidINoMarshal, iidIAgileReference, iidICallFactory,
-		iidISupportErrorInfo, iidIProvideClassInfo, iidIContextCallback:
+		iidISupportErrorInfo, iidIProvideClassInfo, iidIContextCallback, iidIInspectable:
 		return true
 	}
 	return false
@@ -237,6 +268,9 @@ func callbackRelease(this uintptr) uintptr {
 	if left < 0 {
 		object.refs.Store(0)
 		return 0
+	}
+	if left == 0 && object.rt != nil {
+		object.rt.callbacks.forget(this)
 	}
 	return uintptr(uint32(left))
 }

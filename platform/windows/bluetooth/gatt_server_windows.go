@@ -467,12 +467,14 @@ func (p *winServerPlatform) takeDeferral(args winrt.Object) (winrt.Object, bool)
 }
 
 // drop queues a request that the bounded queue refused, so a worker completes
-// its deferral without a response.
+// its deferral without a response. A full drop queue completes the deferral on
+// its own goroutine, because the sink runs on a callback thread that must not
+// wait for the apartment.
 func (p *winServerPlatform) drop(deferral, args winrt.Object) {
 	select {
 	case p.dropQueue <- dropJob{args: args, deferral: deferral}:
 	default:
-		// The runtime releases both objects on Close.
+		go p.complete(deferral, args)
 	}
 }
 
@@ -573,7 +575,15 @@ func (p *winServerPlatform) handleWrite(ctx context.Context, job writeJob) {
 		p.respondWriteProtocol(request)
 		return
 	}
-	value, err := p.reader.bytes(buffer)
+	p.mu.Lock()
+	reader := p.reader
+	p.mu.Unlock()
+	if reader == nil {
+		winClose(buffer)
+		p.respondWriteProtocol(request)
+		return
+	}
+	value, err := reader.bytes(buffer)
 	winClose(buffer)
 	if err != nil {
 		p.respondWriteProtocol(request)
@@ -674,10 +684,11 @@ func (p *winServerPlatform) applyClients(seen map[string]winClient) {
 		if had {
 			p.releaseClient(*previous)
 		}
+		// Finish building the client before it becomes visible in the map.
+		p.watchClient(&next)
 		p.mu.Lock()
 		p.clients[id] = &next
 		p.mu.Unlock()
-		p.watchClient(&next)
 
 		switch {
 		case !had || previous.ref != current.ref:
@@ -786,22 +797,49 @@ func (p *winServerPlatform) sessionWorker(ctx context.Context) {
 	}
 }
 
-// applySession closes a client whose session ended.
+// applySession closes a client whose session ended. A late event of a closed
+// generation leaves the current client and its generation alone.
 func (p *winServerPlatform) applySession(ref clientRef) {
 	p.mu.Lock()
 	client, ok := p.clients[ref.id]
-	if ok && client.ref == ref {
+	matched := ok && client.ref == ref
+	if matched {
 		delete(p.clients, ref.id)
+		p.generations[ref.id]++
 	}
-	p.generations[ref.id]++
 	p.mu.Unlock()
 
-	if !ok || client.ref != ref {
+	if !matched {
 		return
 	}
 	p.releaseClient(*client)
 	p.events.Subscribed(ref, false, 0)
 	p.events.SessionClosed(ref)
+}
+
+// drainQueues completes the requests that were queued when the workers stopped.
+func (p *winServerPlatform) drainQueues() {
+	for {
+		select {
+		case job := <-p.readQueue:
+			p.complete(job.deferral, job.args)
+			continue
+		default:
+		}
+		select {
+		case job := <-p.writeQueue:
+			p.complete(job.deferral, job.args)
+			continue
+		default:
+		}
+		select {
+		case job := <-p.dropQueue:
+			p.complete(job.deferral, job.args)
+			continue
+		default:
+			return
+		}
+	}
 }
 
 // dropWorker completes requests that the bounded queue refused.
@@ -834,7 +872,7 @@ func (p *winServerPlatform) respondWriteProtocol(request winrt.Object) {
 }
 
 // clientRef reads the device identifier of a request argument.
-func (p *winServerPlatform) clientRef(ctx context.Context, args winrt.Object, slot uint16) (clientRef, error) {
+func (p *winServerPlatform) clientRef(_ context.Context, args winrt.Object, slot uint16) (clientRef, error) {
 	session, err := winInvokeObject(args, slot, gattIIDSession)
 	if err != nil {
 		return clientRef{}, err
@@ -1035,15 +1073,16 @@ func (p *winServerPlatform) Close() error {
 	if cancel != nil {
 		cancel()
 	}
-	p.workers.Wait()
-
-	if provider.Valid() {
-		_ = winInvoke(provider, gattSlotProviderStopAdvertising)
-	}
 	for _, handle := range handles {
 		if handle != nil {
 			_ = handle.Release()
 		}
+	}
+	p.workers.Wait()
+	p.drainQueues()
+
+	if provider.Valid() {
+		_ = winInvoke(provider, gattSlotProviderStopAdvertising)
 	}
 	for _, client := range clients {
 		p.releaseClient(*client)
@@ -1251,6 +1290,8 @@ func winError(step string, err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
 	case errors.Is(err, winrt.ErrClosed):
 		return ErrPeripheralClosed
 	default:

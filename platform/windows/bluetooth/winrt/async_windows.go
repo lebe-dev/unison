@@ -60,7 +60,7 @@ func (o *AsyncOperation) open() error {
 	}
 	var info Object
 	err := o.rt.Do(func() error {
-		ptr := o.obj.ptr()
+		ptr := o.obj.livePtr()
 		if ptr == 0 {
 			return ErrReleased
 		}
@@ -139,7 +139,7 @@ func (o *AsyncOperation) wait(ctx context.Context) (AsyncStatus, error) {
 func (o *AsyncOperation) status() (AsyncStatus, error) {
 	status := AsyncStarted
 	err := o.rt.Do(func() error {
-		ptr := o.info.ptr()
+		ptr := o.info.livePtr()
 		if ptr == 0 {
 			return ErrReleased
 		}
@@ -158,7 +158,7 @@ func (o *AsyncOperation) status() (AsyncStatus, error) {
 // the operation instead of waiting for it.
 func (o *AsyncOperation) finish(abandoned bool, status AsyncStatus, out Out) error {
 	return o.rt.Do(func() error {
-		info := o.info.ptr()
+		info := o.info.livePtr()
 		if info == 0 {
 			return ErrReleased
 		}
@@ -184,7 +184,7 @@ func (o *AsyncOperation) finish(abandoned bool, status AsyncStatus, out Out) err
 			if out == nil {
 				return nil
 			}
-			operation := o.obj.ptr()
+			operation := o.obj.livePtr()
 			if operation == 0 {
 				return ErrReleased
 			}

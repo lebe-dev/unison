@@ -56,6 +56,7 @@ const (
 	radioSlotAddStateChange = 7
 	radioSlotRemoveState    = 8
 	radioSlotRadioState     = 9
+	radioSlotRadioName      = 10
 	radioSlotRadioKind      = 11
 
 	radioSlotVectorAt   = 6
@@ -96,6 +97,7 @@ func (a *winAdapter) Close() error { return a.object.Release() }
 // winRadio is one system radio over a WinRT interface.
 type winRadio struct {
 	object winrt.Object
+	name   string
 	state  RadioState
 }
 
@@ -147,7 +149,7 @@ type winSource struct {
 	watching    bool
 	notify      func()
 	radioSub    winrt.Handle
-	radioIndex  int
+	radioName   string
 	watcher     winrt.Object
 	watcherSubs []winrt.Handle
 }
@@ -156,7 +158,7 @@ type winSource struct {
 var _ source = (*winSource)(nil)
 
 // newSource returns the Windows source. The runtime starts on first use.
-func newSource(Config) source { return &winSource{radioIndex: -1} }
+func newSource(Config) source { return &winSource{} }
 
 // Read returns one plain snapshot. It re-subscribes the selected radio when the
 // enumeration moved and keeps every handle inside this file.
@@ -176,7 +178,10 @@ func (s *winSource) Read(ctx context.Context) (snapshot, error) {
 	}
 	snap, selected := snapshotDevices(devices)
 	if s.watching {
-		_ = s.ensureRadioLocked(s.notify, selected, snap.radio.index)
+		if err := s.ensureRadioLocked(s.notify, selected); err != nil {
+			closeDevices(devices)
+			return snapshot{}, mapRadioError(err)
+		}
 	}
 	closeDevices(devices)
 	snap.access = s.access
@@ -207,8 +212,8 @@ func (s *winSource) Watch(ctx context.Context, notify func()) (func(), error) {
 		s.releaseWatchLocked()
 		return nil, mapRadioError(err)
 	}
-	snap, selected := snapshotDevices(devices)
-	err = s.ensureRadioLocked(notify, selected, snap.radio.index)
+	_, selected := snapshotDevices(devices)
+	err = s.ensureRadioLocked(notify, selected)
 	closeDevices(devices)
 	if err != nil {
 		s.releaseWatchLocked()
@@ -324,29 +329,36 @@ func (s *winSource) startWatcherLocked(rt *winrt.Runtime, notify func()) error {
 	return watcher.Call(radioSlotWatcherStart, nil)
 }
 
-// ensureRadioLocked subscribes the selected radio when the enumeration moved.
-func (s *winSource) ensureRadioLocked(notify func(), selected RadioDevice, index int) error {
+// ensureRadioLocked subscribes the selected radio when the device changed. The
+// name identifies the radio, because enumeration indexes move when a radio is
+// plugged in or removed.
+func (s *winSource) ensureRadioLocked(notify func(), selected RadioDevice) error {
 	if selected == nil {
 		if s.radioSub != nil {
 			_ = s.radioSub.Release()
 			s.radioSub = nil
 		}
-		s.radioIndex = -1
+		s.radioName = ""
 		return nil
 	}
-	if s.radioSub != nil && s.radioIndex == index {
+	radio, ok := selected.(*winRadio)
+	if !ok || !radio.object.Valid() {
+		if s.radioSub != nil {
+			_ = s.radioSub.Release()
+			s.radioSub = nil
+		}
+		s.radioName = ""
+		return nil
+	}
+	if s.radioSub != nil && s.radioName == radio.name {
 		return nil
 	}
 	if s.radioSub != nil {
 		_ = s.radioSub.Release()
 		s.radioSub = nil
 	}
-	s.radioIndex = -1
+	s.radioName = ""
 
-	radio, ok := selected.(*winRadio)
-	if !ok || !radio.object.Valid() {
-		return nil
-	}
 	subscription, err := radio.object.Subscribe(winrt.Event{
 		Add:    radioSlotAddStateChange,
 		Remove: radioSlotRemoveState,
@@ -355,7 +367,7 @@ func (s *winSource) ensureRadioLocked(notify func(), selected RadioDevice, index
 		return err
 	}
 	s.radioSub = subscription
-	s.radioIndex = index
+	s.radioName = radio.name
 	return nil
 }
 
@@ -367,7 +379,7 @@ func (s *winSource) releaseWatchLocked() {
 		_ = s.radioSub.Release()
 		s.radioSub = nil
 	}
-	s.radioIndex = -1
+	s.radioName = ""
 	for _, subscription := range s.watcherSubs {
 		_ = subscription.Release()
 	}
@@ -394,13 +406,35 @@ func readDevices(ctx context.Context, rt *winrt.Runtime) ([]Device, error) {
 	radios, radioErr := readRadios(ctx, rt)
 	switch {
 	case radioErr != nil && adapterErr != nil:
+		closeAdapter(adapter)
+		closeRadios(radios)
 		return nil, radioErr
 	case radioErr != nil && errors.Is(radioErr, winrt.ErrAccessDenied):
+		closeAdapter(adapter)
+		closeRadios(radios)
 		return nil, radioErr
 	case adapterErr != nil && errors.Is(adapterErr, winrt.ErrAccessDenied):
+		closeAdapter(adapter)
+		closeRadios(radios)
 		return nil, adapterErr
 	}
 	return []Device{&winDevice{adapter: adapter, radios: radios}}, nil
+}
+
+// closeAdapter releases an adapter when it is present.
+func closeAdapter(adapter Adapter) {
+	if adapter != nil {
+		_ = adapter.Close()
+	}
+}
+
+// closeRadios releases a partially enumerated radio list.
+func closeRadios(radios []RadioDevice) {
+	for _, radio := range radios {
+		if radio != nil {
+			_ = radio.Close()
+		}
+	}
 }
 
 // readDefaultAdapter activates the default Bluetooth adapter and reads its
@@ -472,11 +506,13 @@ func readRadios(ctx context.Context, rt *winrt.Runtime) ([]RadioDevice, error) {
 	for index := range count {
 		object, err := radioVectorAt(vector, index, radioIIDRadio)
 		if err != nil {
+			closeRadios(radios)
 			return nil, err
 		}
 		kind, err := radioInt32(object, radioSlotRadioKind)
 		if err != nil {
 			radioClose(object)
+			closeRadios(radios)
 			return nil, err
 		}
 		if kind != radioKindBluetoothValue {
@@ -486,11 +522,27 @@ func readRadios(ctx context.Context, rt *winrt.Runtime) ([]RadioDevice, error) {
 		state, err := radioInt32(object, radioSlotRadioState)
 		if err != nil {
 			radioClose(object)
+			closeRadios(radios)
 			return nil, err
 		}
-		radios = append(radios, &winRadio{object: object, state: radioStateValue(state)})
+		name, err := radioString(object, radioSlotRadioName)
+		if err != nil {
+			radioClose(object)
+			closeRadios(radios)
+			return nil, err
+		}
+		radios = append(radios, &winRadio{object: object, name: name, state: radioStateValue(state)})
 	}
 	return radios, nil
+}
+
+// radioString reads a string property of one radio interface.
+func radioString(object winrt.Interface, slot uint16) (string, error) {
+	out := &winrt.StringOut{}
+	if err := object.Call(slot, out); err != nil {
+		return "", err
+	}
+	return out.String(), nil
 }
 
 // mapRadioError maps a WinRT error to a port or package error.
@@ -498,6 +550,8 @@ func mapRadioError(err error) error {
 	switch {
 	case err == nil:
 		return nil
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
 	case errors.Is(err, winrt.ErrClosed):
 		return errRadioClosed
 	case errors.Is(err, winrt.ErrUnsupported), errors.Is(err, winrt.ErrClassNotFound):

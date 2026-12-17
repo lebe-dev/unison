@@ -86,6 +86,15 @@ func TestSocketPathOwnDirectory(t *testing.T) {
 		t.Errorf("the pipe of %q changed from %q to %q", dir, path, again)
 	}
 
+	spelled := switchCase(dir)
+	same, err := SocketPath(spelled)
+	if err != nil {
+		t.Fatalf("socket path of %q: %v", spelled, err)
+	}
+	if same != path {
+		t.Errorf("the pipe changed with the case of the directory: %q to %q", path, same)
+	}
+
 	other, err := SocketPath(filepath.Join(t.TempDir(), "data"))
 	if err != nil {
 		t.Fatalf("socket path: %v", err)

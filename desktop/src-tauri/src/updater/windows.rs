@@ -18,6 +18,8 @@ const PARENT_ARG: &str = "--parent-pid=";
 const INSTALLER_ARG: &str = "--installer=";
 /// INSTALL_DIR_ARG names the directory of the installed app.
 const INSTALL_DIR_ARG: &str = "--install-dir=";
+/// DIGEST_ARG carries the SHA-256 hash of the verified installer.
+const DIGEST_ARG: &str = "--sha256=";
 /// RESTORE_ARG tells the helper whether the installer must not re-enable the
 /// startup entry of a user who turned it off.
 const RESTORE_ARG: &str = "--restore-autostart-off=";
@@ -50,8 +52,44 @@ struct Options {
     parent_pid: u32,
     installer: PathBuf,
     install_dir: PathBuf,
+    digest: [u8; 32],
     restore_autostart_off: bool,
     cleanup_dir: Option<PathBuf>,
+}
+
+/// hex_digest formats a SHA-256 hash as lowercase hex.
+fn hex_digest(digest: &[u8; 32]) -> String {
+    use std::fmt::Write;
+    let mut text = String::with_capacity(64);
+    for byte in digest {
+        let _ = write!(&mut text, "{byte:02x}");
+    }
+    text
+}
+
+/// parse_digest reads a lowercase or uppercase SHA-256 hash.
+fn parse_digest(text: &str) -> Option<[u8; 32]> {
+    let bytes = text.as_bytes();
+    if bytes.len() != 64 {
+        return None;
+    }
+    let mut digest = [0u8; 32];
+    for (index, pair) in bytes.as_chunks::<2>().0.iter().enumerate() {
+        let high = hex_digit(pair[0])?;
+        let low = hex_digit(pair[1])?;
+        digest[index] = (high << 4) | low;
+    }
+    Some(digest)
+}
+
+/// hex_digit returns one hex digit.
+fn hex_digit(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
 }
 
 impl Options {
@@ -63,6 +101,7 @@ impl Options {
             OsString::from(format!("{PARENT_ARG}{}", self.parent_pid)),
             OsString::from(format!("{INSTALLER_ARG}{}", self.installer.display())),
             OsString::from(format!("{INSTALL_DIR_ARG}{}", self.install_dir.display())),
+            OsString::from(format!("{DIGEST_ARG}{}", hex_digest(&self.digest))),
             OsString::from(format!("{RESTORE_ARG}{}", self.restore_autostart_off)),
         ];
         if let Some(dir) = &self.cleanup_dir {
@@ -77,6 +116,7 @@ fn options_from(args: impl IntoIterator<Item = OsString>) -> Result<Options, Str
     let mut parent_pid = None;
     let mut installer = None;
     let mut install_dir = None;
+    let mut digest = None;
     let mut restore_autostart_off = false;
     let mut cleanup_dir = None;
     for arg in args {
@@ -90,6 +130,10 @@ fn options_from(args: impl IntoIterator<Item = OsString>) -> Result<Options, Str
             installer = Some(PathBuf::from(value));
         } else if let Some(value) = text.strip_prefix(INSTALL_DIR_ARG).filter(|v| !v.is_empty()) {
             install_dir = Some(PathBuf::from(value));
+        } else if let Some(value) = text.strip_prefix(DIGEST_ARG).filter(|v| !v.is_empty()) {
+            let parsed =
+                parse_digest(value).ok_or_else(|| format!("{DIGEST_ARG} is not a SHA-256 hash"))?;
+            digest = Some(parsed);
         } else if let Some(value) = text.strip_prefix(RESTORE_ARG) {
             restore_autostart_off = match value {
                 "true" => true,
@@ -104,6 +148,7 @@ fn options_from(args: impl IntoIterator<Item = OsString>) -> Result<Options, Str
         parent_pid: parent_pid.ok_or_else(|| format!("{PARENT_ARG} is missing"))?,
         installer: installer.ok_or_else(|| format!("{INSTALLER_ARG} is missing"))?,
         install_dir: install_dir.ok_or_else(|| format!("{INSTALL_DIR_ARG} is missing"))?,
+        digest: digest.ok_or_else(|| format!("{DIGEST_ARG} is missing"))?,
         restore_autostart_off,
         cleanup_dir,
     })
@@ -114,11 +159,11 @@ fn requested(args: &[OsString]) -> bool {
     args.iter().any(|arg| arg == APPLY_ARG)
 }
 
-/// nsis_parameters returns the silent parameters of the installer. NSIS takes
-/// `/D=` as the last parameter and without quotes, even when the directory
+/// nsis_parameters returns the silent update parameters of the installer. NSIS
+/// takes `/D=` as the last parameter and without quotes, even when the directory
 /// carries a space.
 fn nsis_parameters(install_dir: &Path) -> String {
-    format!("/S /D={}", install_dir.display())
+    format!("/S /UPDATE /D={}", install_dir.display())
 }
 
 #[cfg(windows)]
@@ -130,6 +175,7 @@ mod runtime {
     use std::time::Duration;
 
     use tauri::AppHandle;
+    use windows_sys::Win32::Foundation::{ERROR_INVALID_PARAMETER, GetLastError, WAIT_OBJECT_0};
     use windows_sys::Win32::System::Threading::{
         CREATE_NO_WINDOW, DETACHED_PROCESS, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject,
     };
@@ -177,6 +223,7 @@ mod runtime {
     pub async fn install(
         app: &AppHandle,
         artifact_path: &Path,
+        digest: &[u8; 32],
         expected_version: &str,
         endpoint: Option<&str>,
         on_phase: &(dyn Fn(InstallPhase) + Send + Sync),
@@ -202,6 +249,7 @@ mod runtime {
             parent_pid: std::process::id(),
             installer: artifact_path.to_path_buf(),
             install_dir: install_dir.to_path_buf(),
+            digest: *digest,
             restore_autostart_off: !was_autostart_enabled,
             cleanup_dir: Some(staging.to_path_buf()),
         };
@@ -249,31 +297,42 @@ mod runtime {
         Ok(helper)
     }
 
-    /// stop_daemon stops the daemon before the installer replaces it. A clean
-    /// request lets the daemon close its database first, and a daemon that does not
-    /// obey is ended by force.
+    /// stop_daemon stops the daemon before the installer replaces it. The
+    /// daemon is targeted by the process that serves the endpoint, so other
+    /// users and other data directories are left alone. A clean request lets
+    /// the daemon close its database first, and a daemon that does not obey is
+    /// ended by force.
     async fn stop_daemon(endpoint: Option<&str>) -> Result<(), String> {
-        let _ = taskkill(false).await;
         if let Some(endpoint) = endpoint {
+            let Some(pid) = crate::proxy::pipe_server_pid(endpoint).await else {
+                crate::daemon::wait_stopped(endpoint, STOP_WAIT).await;
+                return Ok(());
+            };
+            let _ = taskkill(false, Some(pid)).await;
             crate::daemon::wait_stopped(endpoint, STOP_WAIT).await;
-        } else {
-            tokio::time::sleep(CLEAN_WAIT).await;
+            // Even after the pipe closes, a process may still hold the
+            // executable. A nonzero exit status can simply mean the process
+            // already exited.
+            taskkill(true, Some(pid)).await?;
+            if !crate::daemon::wait_stopped(endpoint, KILL_WAIT).await {
+                return Err(
+                    "the daemon is still running, so the app cannot be replaced".to_string()
+                );
+            }
+            return Ok(());
         }
-        // Even after the pipe closes, a process may still hold the executable.
-        // A nonzero exit status can simply mean the process already exited.
-        taskkill(true).await?;
-        if let Some(endpoint) = endpoint
-            && !crate::daemon::wait_stopped(endpoint, KILL_WAIT).await
-        {
-            return Err("the daemon is still running, so the app cannot be replaced".to_string());
-        }
+        let _ = taskkill(false, None).await;
+        tokio::time::sleep(CLEAN_WAIT).await;
+        taskkill(true, None).await?;
         Ok(())
     }
 
     /// Bound the OS stop command as well as the wait for the endpoint.
-    async fn taskkill(force: bool) -> Result<(), String> {
+    async fn taskkill(force: bool, pid: Option<u32>) -> Result<(), String> {
         let mut command = tokio::process::Command::new(system32(TASKKILL));
-        command.args(["/IM", crate::install::BINARY]);
+        let flag = if pid.is_some() { "/PID" } else { "/IM" };
+        let target = pid.map_or_else(|| crate::install::BINARY.to_string(), |pid| pid.to_string());
+        command.args([flag, target.as_str()]);
         if force {
             command.arg("/F");
         }
@@ -291,7 +350,13 @@ mod runtime {
     }
 
     /// apply runs the update in the detached helper and returns its exit code.
+    /// A parent that did not exit keeps the app running, so no second instance
+    /// is started there.
     fn apply(options: Options) -> i32 {
+        if let Err(err) = wait_for_parent(options.parent_pid) {
+            crate::journal::record("ERROR", &format!("the update was not installed: {err}"));
+            return 1;
+        }
         if let Err(err) = apply_update(&options) {
             crate::journal::record("ERROR", &format!("the update was not installed: {err}"));
             relaunch(&options.install_dir);
@@ -300,11 +365,12 @@ mod runtime {
         0
     }
 
-    /// apply_update waits for the app, runs the installer and starts the updated
-    /// app as the current user.
+    /// apply_update runs the installer and starts the updated app as the current
+    /// user.
     fn apply_update(options: &Options) -> Result<(), String> {
-        wait_for_parent(options.parent_pid);
+        let lock = open_verified(&options.installer, &options.digest)?;
         let code = elevate(&options.installer, &options.install_dir)?;
+        drop(lock);
         if code != 0 {
             return Err(format!("the installer exited with {code}"));
         }
@@ -323,16 +389,59 @@ mod runtime {
         Ok(())
     }
 
+    /// open_verified opens the installer without allowing writes or deletes,
+    /// checks its SHA-256 hash against the signed manifest and keeps the handle
+    /// open while the elevated installer runs.
+    fn open_verified(path: &Path, expected: &[u8; 32]) -> Result<std::fs::File, String> {
+        use std::io::Read;
+        use std::os::windows::fs::OpenOptionsExt;
+
+        use sha2::{Digest, Sha256};
+
+        const FILE_SHARE_READ: u32 = 0x1;
+        let mut file = std::fs::OpenOptions::new()
+            .read(true)
+            .share_mode(FILE_SHARE_READ)
+            .open(path)
+            .map_err(|err| format!("cannot open the installer {}: {err}", path.display()))?;
+        let mut hasher = Sha256::new();
+        let mut buffer = [0u8; 64 * 1024];
+        loop {
+            let read = file
+                .read(&mut buffer)
+                .map_err(|err| format!("cannot read the installer: {err}"))?;
+            if read == 0 {
+                break;
+            }
+            hasher.update(&buffer[..read]);
+        }
+        let digest: [u8; 32] = hasher.finalize().into();
+        if &digest != expected {
+            return Err("the installer changed after verification".to_string());
+        }
+        Ok(file)
+    }
+
     /// wait_for_parent waits until the app releases the binary of the installation.
-    fn wait_for_parent(pid: u32) {
-        // SAFETY: OpenProcess returns a valid handle or null when the process
-        // already exited.
+    fn wait_for_parent(pid: u32) -> Result<(), String> {
+        // SAFETY: OpenProcess returns a valid handle or null. A missing process
+        // is reported with ERROR_INVALID_PARAMETER, which means the app exited.
         let Some(handle) = OwnedHandle::new(unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) })
         else {
-            return;
+            // SAFETY: GetLastError has no preconditions.
+            let code = unsafe { GetLastError() };
+            if code == ERROR_INVALID_PARAMETER {
+                return Ok(());
+            }
+            return Err(format!("cannot open the app process {pid}: error {code}"));
         };
         // SAFETY: handle is valid and closed automatically on drop.
-        unsafe { WaitForSingleObject(handle.as_raw(), PARENT_WAIT_MS) };
+        let waited = unsafe { WaitForSingleObject(handle.as_raw(), PARENT_WAIT_MS) };
+        if waited == WAIT_OBJECT_0 {
+            Ok(())
+        } else {
+            Err("the app did not exit in time, so the update was not installed".to_string())
+        }
     }
 
     /// elevate runs the installer with one elevation prompt and returns its exit
@@ -376,8 +485,18 @@ mod tests {
 
     use super::*;
 
+    /// TEST_HASH is the digest used by the argument tests.
+    const TEST_HASH: &str = "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+    /// TEST_DIGEST is the digest argument used by the argument tests.
+    const TEST_DIGEST: &str =
+        "--sha256=000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f";
+
     fn args(list: &[&str]) -> Vec<OsString> {
         list.iter().map(OsString::from).collect()
+    }
+
+    fn test_hash() -> [u8; 32] {
+        parse_digest(TEST_HASH).expect("test hash")
     }
 
     #[test]
@@ -397,7 +516,7 @@ mod tests {
     #[test]
     fn nsis_parameters_put_the_directory_last_and_without_quotes() {
         let params = nsis_parameters(Path::new(r"C:\Program Files\Unison"));
-        assert_eq!(params, r"/S /D=C:\Program Files\Unison");
+        assert_eq!(params, r"/S /UPDATE /D=C:\Program Files\Unison");
         assert!(
             params.ends_with(r"/D=C:\Program Files\Unison"),
             "the directory is not the last parameter"
@@ -424,6 +543,7 @@ mod tests {
             "--parent-pid=4242",
             r"--installer=C:\Users\Some One\AppData\Local\Temp\unison-v0.3.0-windows.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
             "--restore-autostart-off=true",
             r"--cleanup-dir=C:\Users\Some One\AppData\Local\Temp\unison\updates\0.3.0",
         ]))
@@ -437,6 +557,7 @@ mod tests {
                     r"C:\Users\Some One\AppData\Local\Temp\unison-v0.3.0-windows.exe"
                 ),
                 install_dir: PathBuf::from(r"C:\Program Files\Unison"),
+                digest: test_hash(),
                 restore_autostart_off: true,
                 cleanup_dir: Some(PathBuf::from(
                     r"C:\Users\Some One\AppData\Local\Temp\unison\updates\0.3.0"
@@ -453,6 +574,7 @@ mod tests {
                 r"C:\Users\Some One\AppData\Local\Temp\unison-v0.3.0-windows.exe",
             ),
             install_dir: PathBuf::from(r"C:\Program Files\Unison"),
+            digest: test_hash(),
             restore_autostart_off: true,
             cleanup_dir: Some(PathBuf::from(
                 r"C:\Users\Some One\AppData\Local\Temp\unison\updates\0.3.0",
@@ -470,6 +592,7 @@ mod tests {
             "--parent-pid=7",
             r"--installer=C:\Temp\setup.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
             "--restore-autostart-off=false",
         ]))
         .expect("read the arguments");
@@ -485,6 +608,7 @@ mod tests {
             "--parent-pid=7",
             r"--installer=C:\Temp\setup.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
         ];
         for missing in 1..base.len() {
             let mut list = base.to_vec();
@@ -504,6 +628,7 @@ mod tests {
                 "--parent-pid=7",
                 "--installer=",
                 r"--install-dir=C:\Program Files\Unison",
+                TEST_DIGEST,
             ]))
             .is_err()
         );
@@ -513,6 +638,7 @@ mod tests {
                 "--parent-pid=7",
                 r"--installer=C:\Temp\setup.exe",
                 "--install-dir=",
+                TEST_DIGEST,
             ]))
             .is_err()
         );
@@ -521,6 +647,7 @@ mod tests {
             "--parent-pid=7",
             r"--installer=C:\Temp\setup.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
             "--cleanup-dir=",
         ]))
         .expect("empty cleanup-dir is ignored");
@@ -534,6 +661,7 @@ mod tests {
             "--parent-pid=7",
             r"--installer=C:\Temp\setup.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
             "--restore-autostart-off=yes",
         ]))
         .expect_err("an unknown value was accepted");
@@ -547,9 +675,33 @@ mod tests {
             "--parent-pid=abc",
             r"--installer=C:\Temp\setup.exe",
             r"--install-dir=C:\Program Files\Unison",
+            TEST_DIGEST,
         ]))
         .expect_err("a broken process id was accepted");
         assert!(err.contains("not a number"), "{err}");
+    }
+
+    #[test]
+    fn options_from_refuses_a_missing_or_broken_digest() {
+        assert!(
+            options_from(args(&[
+                APPLY_ARG,
+                "--parent-pid=7",
+                r"--installer=C:\Temp\setup.exe",
+                r"--install-dir=C:\Program Files\Unison",
+            ]))
+            .is_err()
+        );
+        assert!(
+            options_from(args(&[
+                APPLY_ARG,
+                "--parent-pid=7",
+                r"--installer=C:\Temp\setup.exe",
+                r"--install-dir=C:\Program Files\Unison",
+                "--sha256=nothex",
+            ]))
+            .is_err()
+        );
     }
 
     #[test]

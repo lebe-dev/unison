@@ -107,7 +107,11 @@ func SocketPath(dataDir string) (string, error) {
 	// A named pipe has no file system to put the endpoint into, so a data
 	// directory of its own gets a pipe name derived from its path.
 	if runtime.GOOS == "windows" {
-		return pipePath(dataDir), nil
+		abs, err := filepath.Abs(dataDir)
+		if err != nil {
+			return "", fmt.Errorf("daemon: resolve the data directory: %w", err)
+		}
+		return pipePath(abs), nil
 	}
 	return filepath.Join(dataDir, SocketFileName), nil
 }
@@ -139,8 +143,13 @@ func samePath(a, b string) bool {
 }
 
 // shortHash returns four bytes of the hash of a path, which tells the data
-// directories of two daemons apart.
+// directories of two daemons apart. Windows paths compare without the case, so
+// the hash does too.
 func shortHash(value string) string {
-	sum := sha256.Sum256([]byte(filepath.Clean(value)))
+	value = filepath.Clean(value)
+	if runtime.GOOS == "windows" {
+		value = strings.ToLower(value)
+	}
+	sum := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(sum[:4])
 }

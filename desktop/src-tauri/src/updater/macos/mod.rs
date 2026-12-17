@@ -57,6 +57,7 @@ pub fn run_arg() -> Option<i32> {
 pub async fn install(
     app: &AppHandle,
     artifact_path: &Path,
+    _digest: &[u8; 32],
     expected_version: &str,
     endpoint: Option<&str>,
     on_phase: &(dyn Fn(InstallPhase) + Send + Sync),

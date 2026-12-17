@@ -7,14 +7,26 @@ use std::path::PathBuf;
 /// absent or empty.
 const DEFAULT_SYSTEM_ROOT: &str = r"C:\Windows";
 
+/// windows_dir returns the Windows directory.
+fn windows_dir(system_root: Option<OsString>) -> PathBuf {
+    let root = system_root
+        .filter(|root| !root.is_empty())
+        .unwrap_or_else(|| OsString::from(DEFAULT_SYSTEM_ROOT));
+    PathBuf::from(root)
+}
+
 /// system32_binary returns the absolute path of a binary inside `System32`.
 /// Callers must not resolve system tools through `PATH` or the working
 /// directory.
 pub fn system32_binary(system_root: Option<OsString>, name: &str) -> PathBuf {
-    let root = system_root
-        .filter(|root| !root.is_empty())
-        .unwrap_or_else(|| OsString::from(DEFAULT_SYSTEM_ROOT));
-    PathBuf::from(root).join("System32").join(name)
+    windows_dir(system_root).join("System32").join(name)
+}
+
+/// windows_binary returns the absolute path of a binary inside the Windows
+/// directory, like Explorer. Callers must not resolve system tools through
+/// `PATH` or the working directory.
+pub fn windows_binary(system_root: Option<OsString>, name: &str) -> PathBuf {
+    windows_dir(system_root).join(name)
 }
 
 #[cfg(windows)]
@@ -25,12 +37,17 @@ mod platform {
     use std::path::{Path, PathBuf};
     use std::process::{Command, Stdio};
 
-    use windows_sys::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, GetLastError, HANDLE};
+    use windows_sys::Win32::Foundation::{
+        CloseHandle, ERROR_CANCELLED, GetLastError, HANDLE, LocalFree,
+    };
+    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
+    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
     use windows_sys::Win32::System::Com::{
         COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize,
     };
     use windows_sys::Win32::System::Threading::{
-        CREATE_NO_WINDOW, GetExitCodeProcess, INFINITE, WaitForSingleObject,
+        CREATE_NO_WINDOW, GetCurrentProcess, GetExitCodeProcess, INFINITE, OpenProcessToken,
+        WaitForSingleObject,
     };
     use windows_sys::Win32::UI::Shell::{
         SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
@@ -170,10 +187,67 @@ mod platform {
             Ok(code as i32)
         }
     }
+
+    /// process_user_sid returns the SID string of the user of the process.
+    pub fn process_user_sid(process: HANDLE) -> Result<String, u32> {
+        // SAFETY: the token and buffers are owned by the calls below, and the
+        // SID string is copied before its memory is released.
+        unsafe {
+            let mut token: HANDLE = std::ptr::null_mut();
+            if OpenProcessToken(process, TOKEN_QUERY, &mut token) == 0 {
+                return Err(GetLastError());
+            }
+            let Some(token) = OwnedHandle::new(token) else {
+                return Err(GetLastError());
+            };
+            let mut size = 0u32;
+            GetTokenInformation(
+                token.as_raw(),
+                TokenUser,
+                std::ptr::null_mut(),
+                0,
+                &mut size,
+            );
+            if size == 0 {
+                return Err(GetLastError());
+            }
+            // The TOKEN_USER struct contains a pointer, so the buffer must be
+            // aligned for it rather than a byte vector.
+            let words = (size as usize).div_ceil(std::mem::size_of::<usize>());
+            let mut buffer = vec![0usize; words];
+            if GetTokenInformation(
+                token.as_raw(),
+                TokenUser,
+                buffer.as_mut_ptr().cast(),
+                size,
+                &mut size,
+            ) == 0
+            {
+                return Err(GetLastError());
+            }
+            let user = &*(buffer.as_ptr() as *const TOKEN_USER);
+            let mut value: *mut u16 = std::ptr::null_mut();
+            if ConvertSidToStringSidW(user.User.Sid, &mut value) == 0 {
+                return Err(GetLastError());
+            }
+            let length = (0..).take_while(|index| *value.add(*index) != 0).count();
+            let sid = String::from_utf16_lossy(std::slice::from_raw_parts(value, length));
+            LocalFree(value.cast());
+            Ok(sid)
+        }
+    }
+
+    /// current_user_sid returns the SID string of the user of this process.
+    pub fn current_user_sid() -> Result<String, u32> {
+        process_user_sid(unsafe { GetCurrentProcess() })
+    }
 }
 
 #[cfg(windows)]
-pub use platform::{ElevateError, OwnedHandle, run_elevated, run_system_tool, system32, wide};
+pub use platform::{
+    ElevateError, OwnedHandle, current_user_sid, process_user_sid, run_elevated, run_system_tool,
+    system32, wide,
+};
 
 #[cfg(test)]
 mod tests {
@@ -199,6 +273,18 @@ mod tests {
                 .join("System32")
                 .join("taskkill.exe"),
             "an empty root turned into a relative path"
+        );
+    }
+
+    #[test]
+    fn windows_binary_resolves_in_the_windows_directory() {
+        assert_eq!(
+            windows_binary(Some(r"D:\Windows".into()), "explorer.exe"),
+            PathBuf::from(r"D:\Windows").join("explorer.exe")
+        );
+        assert_eq!(
+            windows_binary(None, "explorer.exe"),
+            PathBuf::from(r"C:\Windows").join("explorer.exe")
         );
     }
 }

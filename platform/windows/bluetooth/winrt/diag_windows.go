@@ -410,11 +410,17 @@ func (in *inspector) probeCompletion(operation uintptr) {
 	var current uintptr
 	get := in.callStep("probe:get_Completed", operation, slotAsyncGetCompleted, unsafe.Pointer(&current))
 	in.add("probe get_Completed hr=0x%08x handler=%s", uint32(get), address(current))
+	if !get.Failed() && current != 0 {
+		// get_Completed returns a reference on the handler, which the probe
+		// owns until it releases it.
+		in.release("probe:get_Completed", current)
+	}
 	remove := in.callInStep("probe:put_Completed null", operation, slotAsyncPutCompleted, 0)
 	in.add("probe put_Completed null hr=0x%08x", uint32(remove))
 	in.add("probe handler delivered before removal=%v", state.current() != AsyncStarted)
 	in.rt.callbacks.drop(handle)
 	in.fail("put_Completed", put)
+	in.fail("probe:get_Completed", get)
 }
 
 // printQueries emits the QueryInterface answers that the last step produced.

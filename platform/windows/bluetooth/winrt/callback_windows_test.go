@@ -86,6 +86,9 @@ func TestCallbackAnswersTheDelegateIdentifier(t *testing.T) {
 	if object.answers(iidIMarshal) {
 		t.Fatal("a callback object answered IMarshal")
 	}
+	if object.answers(iidIInspectable) {
+		t.Fatal("a delegate answered IInspectable")
+	}
 	if !object.answers(delegate) {
 		t.Fatal("the delegate identifier was refused")
 	}

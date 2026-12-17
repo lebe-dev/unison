@@ -270,6 +270,20 @@ func (r *Runtime) retain(ptr uintptr, iid GUID) Object {
 	return Object{ref: ref}
 }
 
+// retainOpen records a new reference unless the runtime is closing. The check
+// and the record share the lock with releaseAll, so Close either sees the
+// reference or the caller releases it itself.
+func (r *Runtime) retainOpen(ptr uintptr, iid GUID) (Object, bool) {
+	ref := &objectRef{rt: r, ptr: ptr, iid: iid}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.Closed() {
+		return Object{}, false
+	}
+	r.objects[ref] = struct{}{}
+	return Object{ref: ref}, true
+}
+
 // forget drops the record of a released reference.
 func (r *Runtime) forget(ref *objectRef) {
 	r.mu.Lock()

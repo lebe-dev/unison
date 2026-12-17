@@ -52,10 +52,11 @@ type discoveryGroup struct {
 
 	adverts chan advertisement
 
-	mu      sync.Mutex
-	closed  bool
-	bursts  map[*scanBurst]struct{}
-	probing map[uint64]struct{}
+	mu       sync.Mutex
+	stopping bool
+	closed   bool
+	bursts   map[*scanBurst]struct{}
+	probing  map[uint64]struct{}
 
 	wg  sync.WaitGroup
 	sem chan struct{}
@@ -106,7 +107,7 @@ func (g *discoveryGroup) attach(ctx context.Context) *scanBurst {
 	}
 
 	g.mu.Lock()
-	if g.closed {
+	if g.closed || g.stopping {
 		g.mu.Unlock()
 		burst.close()
 		return nil
@@ -145,7 +146,19 @@ func (g *discoveryGroup) endBurst(burst *scanBurst) {
 
 // stop asks the session for its cleanup. It is safe to call it more than once.
 func (g *discoveryGroup) stop() {
-	g.stopOnce.Do(func() { close(g.stopCh) })
+	g.stopOnce.Do(func() {
+		g.mu.Lock()
+		g.stopping = true
+		g.mu.Unlock()
+		close(g.stopCh)
+	})
+}
+
+// isStopped reports whether the session is stopping or already closed.
+func (g *discoveryGroup) isStopped() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.closed || g.stopping
 }
 
 // run handles advertisements until the session stops.
@@ -308,6 +321,10 @@ type scanBurst struct {
 	pending map[uint64]bool
 }
 
+// maxBurstPending bounds the addresses one burst remembers, so rotating peer
+// addresses cannot grow the map without limit.
+const maxBurstPending = 4096
+
 // deliver offers a candidate to the burst exactly once.
 func (b *scanBurst) deliver(entry *candidateEntry) {
 	b.mu.Lock()
@@ -317,6 +334,9 @@ func (b *scanBurst) deliver(entry *candidateEntry) {
 	}
 	if delivered, ok := b.pending[entry.address]; ok && delivered {
 		return
+	}
+	if len(b.pending) >= maxBurstPending {
+		clear(b.pending)
 	}
 	b.pending[entry.address] = true
 	select {

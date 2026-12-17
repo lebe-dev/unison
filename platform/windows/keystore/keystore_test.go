@@ -128,6 +128,8 @@ func TestValidateName(t *testing.T) {
 		"CON.bin",
 		"com1",
 		"lpt9.ext",
+		"COM¹",
+		"LPT².ext",
 		strings.Repeat("a", maxElemLen),
 	}
 	for _, name := range invalid {

@@ -70,12 +70,14 @@ func TestEncodeDropFilesLayout(t *testing.T) {
 
 func TestEncodeDropFilesRejectsInvalidPaths(t *testing.T) {
 	tests := map[string][]string{
-		"empty list":    nil,
-		"empty path":    {""},
-		"path with nul": {`C:\a.txt`, "C:\\b\x00.txt"},
-		"invalid utf-8": {"C:\\\xff.txt"},
-		"too long":      {string(bytes.Repeat([]byte("a"), maxDropPath+1))},
-		"too many":      make([]string, maxDropFiles+1),
+		"empty list":     nil,
+		"empty path":     {""},
+		"relative path":  {`..\secret`},
+		"drive relative": {`C:secret`},
+		"path with nul":  {`C:\a.txt`, "C:\\b\x00.txt"},
+		"invalid utf-8":  {"C:\\\xff.txt"},
+		"too long":       {string(bytes.Repeat([]byte("a"), maxDropPath+1))},
+		"too many":       make([]string, maxDropFiles+1),
 	}
 	for name, paths := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -88,15 +90,17 @@ func TestEncodeDropFilesRejectsInvalidPaths(t *testing.T) {
 
 func TestDecodeDropFilesRejectsBrokenPayloads(t *testing.T) {
 	tests := map[string][]byte{
-		"empty":             nil,
-		"short header":      make([]byte, dropFilesSize-1),
-		"offset inside":     dropPayload(dropFilesSize-1, true, wideList(`C:\a.txt`)),
-		"offset beyond":     dropPayload(uint32(dropFilesSize+len(`C:\a.txt`)+16), true, wideList(`C:\a.txt`)),
-		"missing end":       dropPayload(dropFilesSize, true, wideList(`C:\a.txt`)[:2*len(`C:\a.txt`)+2]),
-		"no terminator":     dropPayload(dropFilesSize, true, []byte(`C:\a.txt`)),
-		"odd byte list":     dropPayload(dropFilesSize, true, []byte{0x43}),
-		"invalid byte list": dropPayload(dropFilesSize, false, []byte("C:\\\xff.txt\x00\x00")),
-		"byte list endless": dropPayload(dropFilesSize, false, []byte("C:\\a.txt")),
+		"empty":              nil,
+		"short header":       make([]byte, dropFilesSize-1),
+		"offset inside":      dropPayload(dropFilesSize-1, true, wideList(`C:\a.txt`)),
+		"offset beyond":      dropPayload(uint32(dropFilesSize+len(`C:\a.txt`)+16), true, wideList(`C:\a.txt`)),
+		"missing end":        dropPayload(dropFilesSize, true, wideList(`C:\a.txt`)[:2*len(`C:\a.txt`)+2]),
+		"no terminator":      dropPayload(dropFilesSize, true, []byte(`C:\a.txt`)),
+		"odd byte list":      dropPayload(dropFilesSize, true, []byte{0x43}),
+		"invalid byte list":  dropPayload(dropFilesSize, false, []byte("C:\\\xff.txt\x00\x00")),
+		"byte list endless":  dropPayload(dropFilesSize, false, []byte("C:\\a.txt")),
+		"relative wide path": dropPayload(dropFilesSize, true, wideList(`..\secret`)),
+		"relative byte path": dropPayload(dropFilesSize, false, []byte("..\\secret\x00\x00")),
 	}
 	for name, payload := range tests {
 		t.Run(name, func(t *testing.T) {

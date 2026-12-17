@@ -65,12 +65,6 @@ if (-not $Installer) {
 if (-not $Installer) {
     $Installer = Join-Path $root "packaging/windows/build/$productName-$Version-setup.exe"
 }
-if (-not $InstallDir) {
-    $InstallDir = Find-InstallDir
-}
-if (-not $InstallDir) {
-    $InstallDir = Join-Path $env:ProgramFiles $productName
-}
 
 $failures = 0
 
@@ -112,7 +106,7 @@ function Find-InstallDir {
             if ($properties -notcontains 'InstallLocation') {
                 continue
             }
-            $location = ([string] $item.InstallLocation).TrimEnd('\')
+            $location = ([string] $item.InstallLocation).Trim().Trim('"').TrimEnd('\')
             if ($location) {
                 return $location
             }
@@ -131,6 +125,13 @@ function Get-PeSubsystem([string] $path) {
         return 0
     }
     return [BitConverter]::ToUInt16($bytes, $pe + 24 + 68)
+}
+
+if (-not $InstallDir) {
+    $InstallDir = Find-InstallDir
+}
+if (-not $InstallDir) {
+    $InstallDir = Join-Path $env:ProgramFiles $productName
 }
 
 # Operating system.

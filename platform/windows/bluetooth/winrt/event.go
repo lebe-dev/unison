@@ -1,5 +1,7 @@
 package winrt
 
+import "errors"
+
 // EventToken is the token that a WinRT event registration returns. It is the
 // value of the remove method of the same event.
 type EventToken struct {
@@ -69,22 +71,15 @@ func (s *eventSubscription) markReleased() bool {
 	return true
 }
 
-// remove drops the handler on the apartment thread. A runtime that is already
-// closed has dropped its handlers, so a late release has nothing to do.
-func (s *eventSubscription) remove() error {
-	if s.rt.Closed() {
-		return nil
-	}
-	return s.removeTracked()
-}
-
 // removeTracked drops the handler while the apartment is still alive, which is
 // the case during Close even though the runtime is already marked closed.
 func (s *eventSubscription) removeTracked() error {
 	return unsubscribeCallback(s.rt, s)
 }
 
-// Release removes the handler and drops the callback object.
+// Release removes the handler and drops the callback object on the apartment
+// thread. A registration that races with Close stays tracked until releaseAll
+// cleans it up.
 func (s *eventSubscription) Release() error {
 	if s == nil {
 		return ErrReleased
@@ -92,8 +87,14 @@ func (s *eventSubscription) Release() error {
 	if !s.markReleased() {
 		return ErrReleased
 	}
-	s.rt.forgetSub(s)
-	return s.remove()
+	err := s.rt.Do(func() error {
+		s.rt.forgetSub(s)
+		return s.removeTracked()
+	})
+	if errors.Is(err, ErrClosed) {
+		return nil
+	}
+	return err
 }
 
 // Subscribe registers sink for one event of the interface.

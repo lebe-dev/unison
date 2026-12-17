@@ -94,7 +94,11 @@ func (s *windowsSession) StartScan() error {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.closed || s.scanEvents != nil {
+	if s.closed {
+		cancel()
+		return corebt.ErrClosed
+	}
+	if s.scanEvents != nil {
 		cancel()
 		return nil
 	}

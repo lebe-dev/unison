@@ -553,44 +553,9 @@ fn unix_endpoint(
 /// windows_endpoint returns the named pipe of the current user.
 #[cfg(windows)]
 fn windows_endpoint() -> Result<String, String> {
-    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, LocalFree};
-    use windows_sys::Win32::Security::Authorization::ConvertSidToStringSidW;
-    use windows_sys::Win32::Security::{GetTokenInformation, TOKEN_QUERY, TOKEN_USER, TokenUser};
-    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
-
-    // SAFETY: the token and the buffers are owned by the calls below, and the
-    // strings are copied before the memory is released.
-    unsafe {
-        let mut token: HANDLE = std::ptr::null_mut();
-        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
-            return Err("cannot read the user of this process".to_string());
-        }
-
-        let mut size = 0u32;
-        GetTokenInformation(token, TokenUser, std::ptr::null_mut(), 0, &mut size);
-        let mut buffer = vec![0u8; size as usize];
-        let ok = GetTokenInformation(
-            token,
-            TokenUser,
-            buffer.as_mut_ptr().cast(),
-            size,
-            &mut size,
-        );
-        CloseHandle(token);
-        if ok == 0 || size == 0 {
-            return Err("cannot read the user of this process".to_string());
-        }
-
-        let user = &*(buffer.as_ptr() as *const TOKEN_USER);
-        let mut value: *mut u16 = std::ptr::null_mut();
-        if ConvertSidToStringSidW(user.User.Sid, &mut value) == 0 {
-            return Err("cannot read the user of this process".to_string());
-        }
-        let length = (0..).take_while(|i| *value.add(*i) != 0).count();
-        let sid = String::from_utf16_lossy(std::slice::from_raw_parts(value, length));
-        LocalFree(value.cast());
-        Ok(format!(r"\\.\pipe\unison-{sid}"))
-    }
+    let sid = crate::winutil::current_user_sid()
+        .map_err(|code| format!("cannot read the user of this process: error {code}"))?;
+    Ok(format!(r"\\.\pipe\unison-{sid}"))
 }
 
 #[cfg(all(test, unix))]

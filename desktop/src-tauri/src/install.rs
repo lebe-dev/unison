@@ -24,7 +24,7 @@ const SOURCE_ARG: &str = "--daemon-source=";
 #[cfg(any(windows, test))]
 const LOG_ARG: &str = "--log=";
 /// LOG_NAME names the report of the hidden mode in the temporary directory.
-#[cfg(windows)]
+#[cfg(any(windows, test))]
 const LOG_NAME: &str = "unison-daemon-install.log";
 
 /// PRODUCT is the name of the product: the folder in the program files and the
@@ -61,13 +61,11 @@ pub enum Offer {
 pub fn offer() -> Offer {
     #[cfg(windows)]
     {
-        if crate::agent::status() == crate::agent::LoginItemStatus::Enabled {
-            return Offer::Off;
-        }
-        if source().is_ok() {
-            return Offer::Available;
-        }
-        Offer::Missing
+        offer_from(
+            crate::agent::status(),
+            crate::agent::autostart_disabled(),
+            source().is_ok(),
+        )
     }
     #[cfg(not(windows))]
     {
@@ -75,10 +73,34 @@ pub fn offer() -> Offer {
     }
 }
 
+/// offer_from returns the offer for the state of the autostart entry, the
+/// user's autostart preference and the source of the daemon. A daemon whose
+/// autostart entry the user turned off on purpose needs no installation, since
+/// the app starts it directly.
+#[cfg(any(windows, test))]
+fn offer_from(
+    login: crate::agent::LoginItemStatus,
+    autostart_off: bool,
+    has_source: bool,
+) -> Offer {
+    if login == crate::agent::LoginItemStatus::Enabled || autostart_off {
+        return Offer::Off;
+    }
+    if has_source {
+        return Offer::Available;
+    }
+    Offer::Missing
+}
+
 /// source returns the daemon to install: the one next to the app, then the
 /// override of a development build.
 pub fn source() -> Result<PathBuf, String> {
-    source_from(next_to_app(), std::env::var_os(crate::daemon::BINARY_ENV))
+    let custom = if cfg!(debug_assertions) {
+        std::env::var_os(crate::daemon::BINARY_ENV)
+    } else {
+        None
+    };
+    source_from(next_to_app(), custom)
 }
 
 /// next_to_app returns the daemon of the directory of the app.
@@ -292,6 +314,16 @@ pub fn install() -> Result<(), String> {
     }
 }
 
+/// allowed_log_path accepts only the report file in the temporary directory of
+/// the user, so the elevated process never writes to an arbitrary path.
+#[cfg(any(windows, test))]
+fn allowed_log_path(path: &Path) -> bool {
+    path.file_name().is_some_and(|name| name == LOG_NAME)
+        && path
+            .parent()
+            .is_some_and(|parent| same_path(parent, &std::env::temp_dir()))
+}
+
 /// platform installs the daemon on Windows.
 #[cfg(windows)]
 mod platform {
@@ -302,7 +334,12 @@ mod platform {
     use crate::winutil::{ElevateError, run_elevated, run_system_tool};
 
     /// hidden runs the steps of the installation and returns the exit code.
-    pub fn hidden(options: Options) -> i32 {
+    pub fn hidden(mut options: Options) -> i32 {
+        options.log = options.log.filter(|path| allowed_log_path(path));
+        if let Some(path) = &options.log {
+            // Drop a file or link that another process left under the name.
+            let _ = std::fs::remove_file(path);
+        }
         match install_daemon(&options) {
             Ok(dir) => {
                 report(
@@ -321,14 +358,16 @@ mod platform {
     /// install_daemon copies the daemon, writes the startup entry and adds the
     /// firewall rule.
     fn install_daemon(options: &Options) -> Result<PathBuf, String> {
-        let source = source_from(
-            next_to_app(),
+        let custom = if cfg!(debug_assertions) {
             options
                 .source
                 .clone()
                 .map(PathBuf::into_os_string)
-                .or_else(|| std::env::var_os(crate::daemon::BINARY_ENV)),
-        )?;
+                .or_else(|| std::env::var_os(crate::daemon::BINARY_ENV))
+        } else {
+            None
+        };
+        let source = source_from(next_to_app(), custom)?;
         let exe = std::env::current_exe().map_err(|err| format!("cannot find the app: {err}"))?;
         let exe_dir = exe
             .parent()
@@ -345,12 +384,14 @@ mod platform {
             ),
         );
         copy(&source, &target)?;
+        // The firewall rule is added before the startup entry, so a failure
+        // leaves the installation incomplete and the app can offer a repair.
+        firewall(&target, options)?;
         crate::agent::register_binary(&target)?;
         report(
             options,
             &format!("unison: the startup entry {RUN_VALUE} is written"),
         );
-        firewall(&target, options)?;
         Ok(dir)
     }
 
@@ -518,6 +559,17 @@ mod tests {
             source_from(None, Some(OsString::new())).is_err(),
             "an empty override was taken for a path"
         );
+    }
+
+    #[test]
+    fn the_report_file_stays_in_the_temporary_directory() {
+        let temp = std::env::temp_dir();
+        assert!(allowed_log_path(&temp.join(LOG_NAME)));
+        assert!(!allowed_log_path(&temp.join("sub").join(LOG_NAME)));
+        assert!(!allowed_log_path(
+            &Path::new("C:\\Windows\\System32").join(LOG_NAME)
+        ));
+        assert!(!allowed_log_path(&temp.join("other.log")));
     }
 
     #[test]
@@ -721,6 +773,28 @@ mod tests {
     }
 
     #[test]
+    fn a_daemon_with_autostart_disabled_is_not_offered() {
+        use crate::agent::LoginItemStatus;
+
+        assert_eq!(
+            offer_from(LoginItemStatus::NotRegistered, true, true),
+            Offer::Off
+        );
+        assert_eq!(
+            offer_from(LoginItemStatus::NotRegistered, false, true),
+            Offer::Available
+        );
+        assert_eq!(
+            offer_from(LoginItemStatus::NotRegistered, false, false),
+            Offer::Missing
+        );
+        assert_eq!(
+            offer_from(LoginItemStatus::Enabled, false, false),
+            Offer::Off
+        );
+    }
+
+    #[test]
     fn offer_names_match_the_window() {
         assert_eq!(serde_json::to_string(&Offer::Off).unwrap(), r#""off""#);
         assert_eq!(
@@ -770,7 +844,7 @@ mod tests {
     fn the_installer_stops_the_daemon_before_the_copy() {
         let preinstall = hook("NSIS_HOOK_PREINSTALL");
         assert!(
-            preinstall.contains(&format!("taskkill /F /IM {BINARY}")),
+            preinstall.contains(&format!(r#""$SYSDIR\taskkill.exe" /F /IM {BINARY}"#)),
             "an upgrade over a running daemon cannot replace it"
         );
 
@@ -779,6 +853,23 @@ mod tests {
             !postinstall.contains("taskkill"),
             "the installer kills the daemon after the copy"
         );
+    }
+
+    #[test]
+    fn the_installer_runs_its_tools_from_the_system_directory() {
+        for name in [
+            "NSIS_HOOK_PREINSTALL",
+            "NSIS_HOOK_POSTINSTALL",
+            "NSIS_HOOK_PREUNINSTALL",
+        ] {
+            let body = hook(name);
+            for line in body.lines().filter(|line| line.contains("nsExec::")) {
+                assert!(
+                    line.contains(r#""$SYSDIR\"#),
+                    "{name} runs a tool outside the system directory: {line}"
+                );
+            }
+        }
     }
 
     #[cfg(not(windows))]

@@ -274,6 +274,21 @@ func writeWithFormat(t *testing.T, text, name string, value []byte) {
 	}
 }
 
+// putClipboardData moves data into global memory owned by the clipboard. The
+// system frees the memory when the content is replaced.
+func putClipboardData(format uint32, data []byte) error {
+	handle, err := allocateClipboardData(data)
+	if err != nil {
+		return err
+	}
+	stored, _, err := procSetClipboardData.Call(uintptr(format), handle)
+	if stored == 0 {
+		_, _, _ = procGlobalFree.Call(handle)
+		return callError("set clipboard data", err)
+	}
+	return nil
+}
+
 // grabClipboard runs change on an open clipboard of the calling thread.
 func grabClipboard(change func() error) error {
 	runtime.LockOSThread()

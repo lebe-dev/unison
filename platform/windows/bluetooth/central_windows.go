@@ -30,8 +30,8 @@ var (
 type winClientPlatform struct {
 	rt *winrt.Runtime
 
-	localOnce sync.Once
-	local     uint64
+	localMu sync.Mutex
+	local   uint64
 }
 
 // newClientPlatform returns the Windows platform over the runtime of the radio.
@@ -44,6 +44,10 @@ func newClientPlatform(radio *Radio) (clientPlatform, error) {
 		return nil, ports.ErrBluetoothUnsupported
 	}
 	source.mu.Lock()
+	if source.closed {
+		source.mu.Unlock()
+		return nil, errCentralClosed
+	}
 	rt, err := source.runtimeLocked()
 	source.mu.Unlock()
 	if err != nil {
@@ -53,32 +57,45 @@ func newClientPlatform(radio *Radio) (clientPlatform, error) {
 }
 
 // LocalAddress returns the address of the local adapter. A missing adapter is
-// reported as zero.
+// reported as zero. Only a successful non-zero read is cached, so a transient
+// failure can be retried.
 func (p *winClientPlatform) LocalAddress(ctx context.Context) (uint64, error) {
-	p.localOnce.Do(func() {
-		statics, err := p.rt.Activate(centralClassAdapter, iidCentralAdapterStatics)
-		if err != nil {
-			return
-		}
-		defer centralClose(statics)
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	p.localMu.Lock()
+	local := p.local
+	p.localMu.Unlock()
+	if local != 0 {
+		return local, nil
+	}
 
-		operation, err := centralCallObject(statics, centralSlotDefault, iidCentralAdapter)
-		if err != nil {
-			return
-		}
-		adapter, err := centralAwaitObject(ctx, operation, iidCentralAdapter)
-		if err != nil {
-			return
-		}
-		defer centralClose(adapter)
+	statics, err := p.rt.Activate(centralClassAdapter, iidCentralAdapterStatics)
+	if err != nil {
+		return 0, mapCentralError(err)
+	}
+	defer centralClose(statics)
 
-		value, err := centralUint64(adapter, centralSlotAddress)
-		if err != nil {
-			return
-		}
+	operation, err := centralCallObject(statics, centralSlotDefault, iidCentralAdapter)
+	if err != nil {
+		return 0, mapCentralError(err)
+	}
+	adapter, err := centralAwaitObject(ctx, operation, iidCentralAdapter)
+	if err != nil {
+		return 0, mapCentralError(err)
+	}
+	defer centralClose(adapter)
+
+	value, err := centralUint64(adapter, centralSlotAddress)
+	if err != nil {
+		return 0, mapCentralError(err)
+	}
+	if value != 0 {
+		p.localMu.Lock()
 		p.local = value
-	})
-	return p.local, nil
+		p.localMu.Unlock()
+	}
+	return value, nil
 }
 
 // Close releases nothing, because the radio owns the runtime.

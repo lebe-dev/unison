@@ -29,6 +29,41 @@ func (o Object) ptr() uintptr {
 	return o.ref.ptr
 }
 
+// ReleaseCallback drops an owned reference from a COM callback thread without
+// marshalling to the apartment thread, which a callback must not wait on.
+func (o Object) ReleaseCallback() error {
+	if o.borrowed != 0 {
+		return ErrBorrowed
+	}
+	ref := o.ref
+	if ref == nil {
+		return ErrReleased
+	}
+	if ref.markReleased() != nil {
+		return ErrReleased
+	}
+	releaseInterface(ref.ptr)
+	ref.rt.forget(ref)
+	return nil
+}
+
+// livePtr returns the interface pointer only while the reference holds it.
+func (o Object) livePtr() uintptr {
+	if o.borrowed != 0 {
+		return o.borrowed
+	}
+	ref := o.ref
+	if ref == nil {
+		return 0
+	}
+	ref.mu.Lock()
+	defer ref.mu.Unlock()
+	if ref.released {
+		return 0
+	}
+	return ref.ptr
+}
+
 // interfaceCall invokes one vtable method of an interface pointer. The
 // arguments exclude the interface itself.
 func interfaceCall(ptr uintptr, slot uint16, args []uintptr) HResult {
@@ -133,10 +168,14 @@ func callInterface(rt *Runtime, ptr uintptr, slot uint16, out Out, args []Arg) e
 	raw := make([]uintptr, 0, len(args)+1)
 	strings := make([]HString, 0, len(args))
 	guidRefs := make([]*GUID, 0, len(args))
+	objects := make([]uintptr, 0, len(args))
 
-	closeStrings := func() {
+	cleanup := func() {
 		for _, held := range strings {
 			held.Close()
+		}
+		for _, held := range objects {
+			releaseInterface(held)
 		}
 	}
 
@@ -145,7 +184,7 @@ func callInterface(rt *Runtime, ptr uintptr, slot uint16, out Out, args []Arg) e
 		case argString:
 			held, err := newHString(arg.text)
 			if err != nil {
-				closeStrings()
+				cleanup()
 				return err
 			}
 			strings = append(strings, held)
@@ -157,7 +196,17 @@ func callInterface(rt *Runtime, ptr uintptr, slot uint16, out Out, args []Arg) e
 			guidRefs = append(guidRefs, &value)
 			raw = append(raw, uintptr(unsafe.Pointer(&value)))
 		case argObject:
-			raw = append(raw, arg.obj.ptr())
+			objectPtr := arg.obj.livePtr()
+			if objectPtr == 0 {
+				cleanup()
+				return ErrReleased
+			}
+			// Keep an owned argument alive for the duration of the call.
+			if arg.obj.borrowed == 0 {
+				addRefInterface(objectPtr)
+				objects = append(objects, objectPtr)
+			}
+			raw = append(raw, objectPtr)
 		}
 	}
 	if out != nil {
@@ -165,7 +214,7 @@ func callInterface(rt *Runtime, ptr uintptr, slot uint16, out Out, args []Arg) e
 	}
 
 	code := interfaceCall(ptr, slot, raw)
-	closeStrings()
+	cleanup()
 	runtime.KeepAlive(args)
 	runtime.KeepAlive(guidRefs)
 

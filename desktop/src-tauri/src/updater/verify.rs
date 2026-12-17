@@ -133,8 +133,16 @@ fn from_base64(text: &str) -> Result<VerifyingKey, VerifyError> {
         .map_err(|err| VerifyError::new("public_key_invalid", format!("the key is invalid: {err}")))
 }
 
+/// VerifiedArtifact is a downloaded release with the digest of the signed
+/// manifest, which the platform installer verifies again before execution.
+#[derive(Debug)]
+pub struct VerifiedArtifact {
+    pub path: PathBuf,
+    pub digest: [u8; 32],
+}
+
 /// download_and_verify downloads the artifact of a release into the staging
-/// directory and returns the path of the verified file.
+/// directory and returns the verified file and its digest.
 pub async fn download_and_verify<P>(
     http: &reqwest::Client,
     root: &Path,
@@ -142,7 +150,7 @@ pub async fn download_and_verify<P>(
     key: &VerifyingKey,
     cancel: &AtomicBool,
     progress: P,
-) -> Result<PathBuf, VerifyError>
+) -> Result<VerifiedArtifact, VerifyError>
 where
     P: Fn(u64, u64),
 {
@@ -168,7 +176,7 @@ async fn download_with<P>(
     cancel: &AtomicBool,
     limits: Limits,
     progress: P,
-) -> Result<PathBuf, VerifyError>
+) -> Result<VerifiedArtifact, VerifyError>
 where
     P: Fn(u64, u64),
 {
@@ -200,7 +208,10 @@ where
                 let _ = fs::remove_file(&part);
                 VerifyError::new("staging", format!("cannot store the update: {err}"))
             })?;
-            Ok(path)
+            Ok(VerifiedArtifact {
+                path,
+                digest: expected,
+            })
         }
         Err(err) => {
             let _ = fs::remove_file(&part);
@@ -546,7 +557,7 @@ mod tests {
         let key = signing_key(7).verifying_key();
         let cancel = AtomicBool::new(false);
 
-        let path = download_and_verify(
+        let artifact = download_and_verify(
             &super::super::github::client().expect("client"),
             dir.path(),
             &release(server.base()),
@@ -557,7 +568,7 @@ mod tests {
         .await
         .expect("download");
 
-        assert_eq!(fs::read(&path).expect("read"), ARTIFACT);
+        assert_eq!(fs::read(&artifact.path).expect("read"), ARTIFACT);
         assert_eq!(hits.load(Ordering::Relaxed), 1);
     }
 

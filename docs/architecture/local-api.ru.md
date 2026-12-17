@@ -35,7 +35,7 @@ unisond [flags]
   -version            print the version and exit
   -data-dir path      data directory of this instance
   -endpoint path      local API endpoint of this instance
-  -clipboard mode     system, auto, x11, wayland или none на Linux, system или none на остальных
+  -clipboard mode     system, auto, x11, wayland или none на Linux, system, auto или none на остальных
   -name name          device name announced to peers
   -log-level level    debug, info, warn or error
   -log-stderr         copy the log to stderr
@@ -159,7 +159,8 @@ sudo ufw allow <порт>/udp
 На unix-сокете каталог создается с режимом 0700, а сокет - с 0600. Клиент отказывается от сокета,
 который принадлежит другому пользователю или доступен другим пользователям, а также от каталога,
 в который другие пользователи могут писать, поэтому эндпоинт нельзя подменить. Дескриптор named
-pipe дает доступ только текущему пользователю.
+pipe дает доступ только текущему пользователю, а клиент отказывается от pipe, серверный процесс
+которого работает от имени другого пользователя.
 
 | Лимит | Значение |
 |-------|-------|

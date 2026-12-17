@@ -191,6 +191,9 @@ func (p *Peripheral) Close() error {
 		close(p.done)
 		for _, c := range clients {
 			c.close()
+			if c.link != nil {
+				c.link.finish()
+			}
 		}
 		p.workers.Wait()
 		_ = p.platform.Close()

@@ -34,7 +34,7 @@ unisond [flags]
   -version            print the version and exit
   -data-dir path      data directory of this instance
   -endpoint path      local API endpoint of this instance
-  -clipboard mode     system, auto, x11, wayland or none on Linux, system or none elsewhere
+  -clipboard mode     system, auto, x11, wayland or none on Linux, system, auto or none elsewhere
   -name name          device name announced to peers
   -log-level level    debug, info, warn or error
   -log-stderr         copy the log to stderr
@@ -156,7 +156,8 @@ certificate is involved and `http://unison` is only the base URL of the generate
 On a unix socket the directory is created with mode 0700 and the socket with 0600. A client refuses
 a socket that belongs to another user or that other users can reach, and also refuses a directory
 that other users can write to, so the endpoint cannot be replaced. The descriptor of a named pipe
-grants access to the current user only.
+grants access to the current user only, and a client refuses a pipe whose server process runs as
+another user.
 
 | Limit | Value |
 |-------|-------|

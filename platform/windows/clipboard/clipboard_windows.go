@@ -162,15 +162,30 @@ func (c *Clipboard) watch(ctx context.Context, listener *listener, out chan<- po
 		if sequence == previous {
 			continue
 		}
-		previous = sequence
-		snapshot, ok := c.snapshot()
-		if !ok {
-			continue
-		}
-		select {
-		case out <- snapshot:
-		case <-ctx.Done():
-			return
+		for {
+			snapshot, ok, err := c.snapshot()
+			if err == nil {
+				previous = sequence
+				if ok {
+					select {
+					case out <- snapshot:
+					case <-ctx.Done():
+						return
+					}
+				}
+				break
+			}
+			// Another application held the clipboard open. The change is not
+			// consumed until the clipboard can be read.
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(openRetryInterval):
+			}
+			sequence = clipboardSequence()
+			if sequence == previous {
+				break
+			}
 		}
 	}
 }
@@ -207,50 +222,73 @@ func (c *Clipboard) write(ctx context.Context, content ports.Content, excluded b
 	return c.publish(prepared, excluded)
 }
 
-// publish places the prepared content on the open clipboard.
+// clipboardEntry is one format allocated for the clipboard.
+type clipboardEntry struct {
+	format uint32
+	data   []byte
+}
+
+// publish places the prepared content on the open clipboard. The memory of
+// every format is allocated before the clipboard is emptied, so a failed
+// allocation leaves the previous content alone. The origin marker goes first,
+// so a partial publish is still recognised as our own content.
 func (c *Clipboard) publish(prepared clipboardPayload, excluded bool) error {
-	if err := emptyClipboard(); err != nil {
-		return fmt.Errorf("clipboard: write: %w", err)
-	}
 	ids := registeredFormats()
+	entries := []clipboardEntry{{format: ids.origin, data: []byte(originPayload)}}
 	if prepared.plain != nil {
-		if err := putClipboardData(cfUnicodeText, prepared.plain); err != nil {
-			return fmt.Errorf("clipboard: write text: %w", err)
-		}
+		entries = append(entries, clipboardEntry{format: cfUnicodeText, data: prepared.plain})
 	}
 	if prepared.html != nil {
-		if err := putClipboardData(ids.html, prepared.html); err != nil {
-			return fmt.Errorf("clipboard: write html: %w", err)
-		}
+		entries = append(entries, clipboardEntry{format: ids.html, data: prepared.html})
 	}
 	if prepared.png != nil {
-		if err := putClipboardData(ids.png, prepared.png); err != nil {
-			return fmt.Errorf("clipboard: write png: %w", err)
-		}
+		entries = append(entries, clipboardEntry{format: ids.png, data: prepared.png})
 	}
 	if prepared.dib != nil {
-		if err := putClipboardData(cfDIB, prepared.dib); err != nil {
-			return fmt.Errorf("clipboard: write bitmap: %w", err)
-		}
+		entries = append(entries, clipboardEntry{format: cfDIB, data: prepared.dib})
 	}
 	if prepared.dropFiles != nil {
-		if err := putClipboardData(cfHDrop, prepared.dropFiles); err != nil {
-			return fmt.Errorf("clipboard: write files: %w", err)
-		}
+		entries = append(entries, clipboardEntry{format: cfHDrop, data: prepared.dropFiles})
 	}
 	if excluded {
 		zero := binary.LittleEndian.AppendUint32(nil, 0)
-		for _, format := range []uint32{ids.history, ids.cloud} {
-			if err := putClipboardData(format, zero); err != nil {
-				return fmt.Errorf("clipboard: write history marker: %w", err)
-			}
-		}
-		if err := putClipboardData(ids.exclude, []byte{0}); err != nil {
-			return fmt.Errorf("clipboard: write exclusion marker: %w", err)
+		entries = append(entries,
+			clipboardEntry{format: ids.history, data: zero},
+			clipboardEntry{format: ids.cloud, data: zero},
+			clipboardEntry{format: ids.exclude, data: []byte{0}},
+		)
+	}
+	for _, entry := range entries {
+		if entry.format == 0 {
+			return errors.New("clipboard: write: a clipboard format is not registered")
 		}
 	}
-	if err := putClipboardData(ids.origin, []byte(originPayload)); err != nil {
-		return fmt.Errorf("clipboard: write marker: %w", err)
+
+	handles := make([]uintptr, len(entries))
+	for index, entry := range entries {
+		handle, err := allocateClipboardData(entry.data)
+		if err != nil {
+			for _, pending := range handles[:index] {
+				_, _, _ = procGlobalFree.Call(pending)
+			}
+			return err
+		}
+		handles[index] = handle
+	}
+	if err := emptyClipboard(); err != nil {
+		for _, handle := range handles {
+			_, _, _ = procGlobalFree.Call(handle)
+		}
+		return fmt.Errorf("clipboard: write: %w", err)
+	}
+	for index, entry := range entries {
+		stored, _, err := procSetClipboardData.Call(uintptr(entry.format), handles[index])
+		if stored == 0 {
+			for _, pending := range handles[index:] {
+				_, _, _ = procGlobalFree.Call(pending)
+			}
+			return callError("clipboard: write: set clipboard data", err)
+		}
 	}
 	return nil
 }
@@ -303,18 +341,20 @@ func prepare(content ports.Content) (clipboardPayload, error) {
 }
 
 // snapshot reads the current clipboard content. It reports false when the
-// content carries nothing the adapter reads.
-func (c *Clipboard) snapshot() (ports.Snapshot, bool) {
+// content carries nothing the adapter reads, and an error when the clipboard
+// could not be opened.
+func (c *Clipboard) snapshot() (ports.Snapshot, bool, error) {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	if err := openClipboard(c.openTimeout); err != nil {
-		return ports.Snapshot{}, false
+		return ports.Snapshot{}, false, err
 	}
 	// The clipboard is copied and released before the data is converted, so
 	// other applications can use it again.
 	raw := readSnapshot()
 	closeClipboard()
-	return raw.content()
+	snapshot, ok := raw.content()
+	return snapshot, ok, nil
 }
 
 // rawSnapshot is the clipboard data copied by one read.
@@ -545,30 +585,24 @@ func emptyClipboard() error {
 	return nil
 }
 
-// putClipboardData moves data into global memory owned by the clipboard. The
-// system frees the memory when the content is replaced.
-func putClipboardData(format uint32, data []byte) error {
+// allocateClipboardData builds one global memory block with the data.
+func allocateClipboardData(data []byte) (uintptr, error) {
 	size := len(data)
 	if size == 0 {
 		size = 1
 	}
 	handle, _, err := procGlobalAlloc.Call(gmemMoveable, uintptr(size))
 	if handle == 0 {
-		return callError("allocate clipboard memory", err)
+		return 0, callError("allocate clipboard memory", err)
 	}
 	address, _, err := procGlobalLock.Call(handle)
 	if address == 0 {
 		_, _, _ = procGlobalFree.Call(handle)
-		return callError("lock clipboard memory", err)
+		return 0, callError("lock clipboard memory", err)
 	}
 	copy(byteSlice(address, size), data)
 	_, _, _ = procGlobalUnlock.Call(handle)
-	stored, _, err := procSetClipboardData.Call(uintptr(format), handle)
-	if stored == 0 {
-		_, _, _ = procGlobalFree.Call(handle)
-		return callError("set clipboard data", err)
-	}
-	return nil
+	return handle, nil
 }
 
 // registerFormat registers a clipboard format name and returns its identifier.
