@@ -156,13 +156,19 @@ describe("update dialog", () => {
     expect(updater.dialogOpen).toBe(false);
   });
 
-  it("keeps the dialog open during an installation", async () => {
-    open(snapshot({ status: { kind: "installing", phase: "applying_update" } }));
+  it.each([
+    ["preparing", "Preparing the update"],
+    ["stopping_daemon", "Stopping the daemon"],
+    ["applying_update", "Applying the update"],
+    ["restarting_services", "Restarting the services"],
+    ["relaunching", "Relaunching Unison"],
+  ] as const)("keeps the dialog open during %s", async (phase, label) => {
+    open(snapshot({ status: { kind: "installing", phase } }));
 
     await fireEvent.keyDown(window, { key: "Escape" });
 
     expect(updater.dialogOpen).toBe(true);
-    expect(screen.getByText("Applying the update")).toBeTruthy();
+    expect(screen.getByText(label)).toBeTruthy();
   });
 
   it("closes with Escape while no installation runs", async () => {

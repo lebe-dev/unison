@@ -74,6 +74,9 @@ func TestGATTServerReadMetadata(t *testing.T) {
 	if _, err := fake.raiseRead(ref, len(metadata)+1, 0); err == nil {
 		t.Fatal("offset past the record was accepted")
 	}
+	if _, err := fake.raiseRead(ref, -1, 0); err == nil {
+		t.Fatal("negative offset was accepted")
+	}
 }
 
 // TestGATTServerWriteWithoutResponse accepts a write without answering it.

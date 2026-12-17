@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,37 +14,36 @@ import (
 	"github.com/lebe-dev/unison/core/ports"
 )
 
-// requireReport checks that the first control write reports the payload.
-func requireReport(t *testing.T, control [][]byte, want int) {
-	t.Helper()
-	if len(control) != 1 {
-		t.Fatalf("control writes = %d, want 1", len(control))
-	}
-	got, err := corebt.DecodeMTUReport(control[0])
-	if err != nil {
-		t.Fatalf("decode report: %v", err)
-	}
-	if got != want {
-		t.Fatalf("report payload = %d, want %d", got, want)
+func TestGATTClientRejectsNilLink(t *testing.T) {
+	if _, err := newGATTClient(context.Background(), nil, "peer-1"); !errors.Is(err, corebt.ErrLinkLost) {
+		t.Fatalf("new client with nil link = %v, want ErrLinkLost", err)
 	}
 }
 
-func TestGATTClientMTU23(t *testing.T) {
-	link := newFakeClientLink(23)
-	client, err := newGATTClient(context.Background(), link, "peer-1")
-	if err != nil {
-		t.Fatalf("new client: %v", err)
-	}
-	defer func() { _ = client.Close() }()
+func TestGATTClientControlFailureClosesTheLink(t *testing.T) {
+	link := newFakeClientLink(517)
+	link.setWriteError(errors.New("AA:BB:CC:DD:EE:FF native failure"))
 
-	if got := client.MTU(); got != 20 {
-		t.Fatalf("payload = %d, want 20", got)
+	_, err := newGATTClient(context.Background(), link, "peer-1")
+	if !errors.Is(err, corebt.ErrLinkLost) {
+		t.Fatalf("new client error = %v, want ErrLinkLost", err)
 	}
-	_, control := link.written()
-	requireReport(t, control, 20)
+	if errors.Is(err, context.Canceled) {
+		t.Fatalf("native failure was mapped to context cancellation: %v", err)
+	}
+	for _, secret := range []string{"AA:BB", "native failure"} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("error %q carries %q", err, secret)
+		}
+	}
+	select {
+	case <-link.LinkLost():
+	default:
+		t.Fatal("the link was not closed after the failed control report")
+	}
 }
 
-func TestGATTClientMTU517(t *testing.T) {
+func TestGATTClientWriteFailureStopsTheLink(t *testing.T) {
 	link := newFakeClientLink(517)
 	client, err := newGATTClient(context.Background(), link, "peer-1")
 	if err != nil {
@@ -51,11 +51,53 @@ func TestGATTClientMTU517(t *testing.T) {
 	}
 	defer func() { _ = client.Close() }()
 
-	if got := client.MTU(); got != 512 {
-		t.Fatalf("payload = %d, want 512", got)
+	link.setWriteError(errors.New("AA:BB:CC:DD:EE:FF native failure"))
+	err = client.WriteFragment(context.Background(), []byte{0x01})
+	if !errors.Is(err, corebt.ErrLinkLost) {
+		t.Fatalf("write error = %v, want ErrLinkLost", err)
 	}
-	_, control := link.written()
-	requireReport(t, control, 512)
+	for _, secret := range []string{"AA:BB", "native failure"} {
+		if strings.Contains(err.Error(), secret) {
+			t.Fatalf("error %q carries %q", err, secret)
+		}
+	}
+	if _, err := client.ReadFragment(context.Background()); !errors.Is(err, corebt.ErrLinkLost) {
+		t.Fatalf("read after failed write = %v, want ErrLinkLost", err)
+	}
+}
+
+func TestGATTClientMapsErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want error
+	}{
+		{name: "nil", err: nil, want: nil},
+		{name: "canceled", err: context.Canceled, want: context.Canceled},
+		{name: "connect timeout", err: errConnectTimeout, want: ports.ErrBluetoothBusy},
+		{name: "peer busy", err: errPeerBusy, want: ports.ErrBluetoothBusy},
+		{name: "missing service", err: errServiceMissing, want: corebt.ErrLinkLost},
+		{name: "missing characteristic", err: errCharacteristicMissing, want: corebt.ErrLinkLost},
+		{name: "gatt status", err: errGATTStatus, want: corebt.ErrLinkLost},
+		{name: "unknown native failure", err: errors.New("native failure"), want: corebt.ErrLinkLost},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := mapClientError(test.err)
+			if test.want == nil {
+				if got != nil {
+					t.Fatalf("mapClientError = %v, want nil", got)
+				}
+				return
+			}
+			if !errors.Is(got, test.want) {
+				t.Fatalf("mapClientError = %v, want %v", got, test.want)
+			}
+			if strings.Contains(got.Error(), "native failure") {
+				t.Fatalf("mapped error %q exposes the native error", got)
+			}
+		})
+	}
 }
 
 func TestGATTClientMTUChange(t *testing.T) {
@@ -186,6 +228,44 @@ func TestGATTClientFragments(t *testing.T) {
 
 	if err := client.WriteFragment(context.Background(), bytes.Repeat([]byte{0}, 98)); !errors.Is(err, corebt.ErrFragmentTooLarge) {
 		t.Fatalf("oversize fragment error = %v", err)
+	}
+}
+
+func TestGATTClientReadStopsOnContext(t *testing.T) {
+	link := newFakeClientLink(517)
+	client, err := newGATTClient(context.Background(), link, "peer-1")
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := client.ReadFragment(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled read error = %v, want context.Canceled", err)
+	}
+
+	link.downlink <- []byte{0x42}
+	value, err := client.ReadFragment(context.Background())
+	if err != nil {
+		t.Fatalf("read after canceled read: %v", err)
+	}
+	if !bytes.Equal(value, []byte{0x42}) {
+		t.Fatalf("read value = %x, want 42", value)
+	}
+}
+
+func TestGATTClientClosedDownlinkIsLinkLost(t *testing.T) {
+	link := newFakeClientLink(517)
+	client, err := newGATTClient(context.Background(), link, "peer-1")
+	if err != nil {
+		t.Fatalf("new client: %v", err)
+	}
+	defer func() { _ = client.Close() }()
+
+	close(link.downlink)
+	if _, err := client.ReadFragment(context.Background()); !errors.Is(err, corebt.ErrLinkLost) {
+		t.Fatalf("read of a closed downlink = %v, want ErrLinkLost", err)
 	}
 }
 

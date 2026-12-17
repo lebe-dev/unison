@@ -3,6 +3,7 @@
 package daemon
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -45,6 +46,26 @@ func TestNewClipboardRejectsLinuxModes(t *testing.T) {
 		if !strings.Contains(err.Error(), "not available on Windows") {
 			t.Errorf("NewClipboard(%q) = %v, want an error about Windows", mode, err)
 		}
+	}
+}
+
+// TestNewKeystoreUsesKeysDir checks that the DPAPI keystore lives in the keys
+// directory of the data directory and reports its backend.
+func TestNewKeystoreUsesKeysDir(t *testing.T) {
+	dir := t.TempDir()
+	store, err := NewKeystore(dir)
+	if err != nil {
+		t.Fatalf("NewKeystore: %v", err)
+	}
+	withDir, ok := store.(interface{ Dir() string })
+	if !ok {
+		t.Fatalf("NewKeystore returned %T without a directory", store)
+	}
+	if got, want := withDir.Dir(), filepath.Join(dir, KeysDirName); got != want {
+		t.Fatalf("keystore directory = %q, want %q", got, want)
+	}
+	if got := keystoreBackend(store); got != "dpapi" {
+		t.Fatalf("keystore backend = %q, want dpapi", got)
 	}
 }
 

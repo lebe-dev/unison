@@ -83,6 +83,48 @@ func TestParseCFHTMLHeaderWithoutOffsets(t *testing.T) {
 	}
 }
 
+func TestParseCFHTMLHeaderStopsAtInvalidLine(t *testing.T) {
+	tests := []struct {
+		name      string
+		payload   string
+		wantBody  int
+		wantStart int
+	}{
+		{
+			name:      "unknown field",
+			payload:   "Version:1.0\r\nFake:1\r\nStartHTML:0000000010\r\n",
+			wantBody:  len("Version:1.0\r\n"),
+			wantStart: -1,
+		},
+		{
+			name:      "missing colon",
+			payload:   "Version:1.0\r\nbroken\r\nStartHTML:0000000010\r\n",
+			wantBody:  len("Version:1.0\r\n"),
+			wantStart: -1,
+		},
+		{
+			name:      "malformed offset",
+			payload:   "StartHTML:0000000010\r\nEndHTML:oops\r\nStartFragment:0000000020\r\n",
+			wantBody:  len("StartHTML:0000000010\r\n"),
+			wantStart: 10,
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			header, body := parseCFHTMLHeader([]byte(test.payload))
+			if body != test.wantBody {
+				t.Fatalf("body starts at %d, want %d", body, test.wantBody)
+			}
+			if header.startHTML != test.wantStart {
+				t.Fatalf("startHTML = %d, want %d", header.startHTML, test.wantStart)
+			}
+			if header.endHTML != -1 || header.startFragment != -1 || header.endFragment != -1 {
+				t.Fatalf("fields after the invalid line were read: %+v", header)
+			}
+		})
+	}
+}
+
 func TestParseOffset(t *testing.T) {
 	tests := []struct {
 		value string
@@ -128,6 +170,21 @@ func TestFragmentOf(t *testing.T) {
 		{
 			name:    "fragment beyond the payload",
 			payload: setOffset(t, windowsPayload, "StartFragment", 1000),
+			want:    windowsDocument,
+		},
+		{
+			name:    "reversed fragment range",
+			payload: setOffset(t, windowsPayload, "EndFragment", 100),
+			want:    windowsDocument,
+		},
+		{
+			name:    "empty fragment range",
+			payload: setOffset(t, windowsPayload, "EndFragment", 139),
+			want:    windowsDocument,
+		},
+		{
+			name:    "fragment starts at the payload end",
+			payload: setOffset(t, windowsPayload, "StartFragment", len(windowsPayload)),
 			want:    windowsDocument,
 		},
 		{

@@ -50,22 +50,19 @@ func TestRegisteredFormats(t *testing.T) {
 	}
 }
 
-func TestWriteRejectsUnsupportedContent(t *testing.T) {
+func TestWriteRejectsCanceledContext(t *testing.T) {
 	c, err := New(Options{})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
-	tests := []ports.Content{
-		{},
-		{Representations: []ports.Representation{{MIME: "image/gif", Data: []byte("GIF89a")}}},
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	content := ports.Content{Representations: []ports.Representation{{MIME: MIMETextPlain, Data: []byte("hello")}}}
+	if err := c.Write(ctx, content); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Write error = %v, want context.Canceled", err)
 	}
-	for _, content := range tests {
-		if err := c.Write(context.Background(), content); !errors.Is(err, ErrUnsupportedContent) {
-			t.Fatalf("Write error = %v, want ErrUnsupportedContent", err)
-		}
-		if err := c.WriteExcluded(context.Background(), content); !errors.Is(err, ErrUnsupportedContent) {
-			t.Fatalf("WriteExcluded error = %v, want ErrUnsupportedContent", err)
-		}
+	if err := c.WriteExcluded(ctx, content); !errors.Is(err, context.Canceled) {
+		t.Fatalf("WriteExcluded error = %v, want context.Canceled", err)
 	}
 }
 
@@ -136,4 +133,127 @@ func TestRawSnapshotScreenshotRequiresValidImage(t *testing.T) {
 	if snap.Content.Screenshot {
 		t.Fatal("broken image must not mark a text snapshot as a screenshot")
 	}
+}
+
+func TestRawSnapshotSensitiveDropsPayload(t *testing.T) {
+	snap, ok := (rawSnapshot{
+		ownedByUs: true,
+		sensitive: true,
+		text:      encodeText([]byte("secret")),
+		files:     encodeDropFilesForTest(t, `C:\secret.txt`),
+	}).content()
+	if !ok {
+		t.Fatal("sensitive snapshot was reported as empty")
+	}
+	if !snap.Sensitive || !snap.OwnedByUs {
+		t.Fatalf("snapshot flags = sensitive %t owned %t, want true and true", snap.Sensitive, snap.OwnedByUs)
+	}
+	if len(snap.Content.Representations) != 0 || snap.Content.Screenshot {
+		t.Fatalf("sensitive snapshot kept content: %+v", snap.Content)
+	}
+}
+
+func TestRawSnapshotEmptyContent(t *testing.T) {
+	if _, ok := (rawSnapshot{}).content(); ok {
+		t.Fatal("empty clipboard content produced a snapshot")
+	}
+	if _, ok := (rawSnapshot{files: []byte("broken")}).content(); ok {
+		t.Fatal("malformed file list produced a snapshot")
+	}
+}
+
+func TestRawSnapshotContentRepresentations(t *testing.T) {
+	html, err := buildCFHTML([]byte("<b>hi</b>"))
+	if err != nil {
+		t.Fatalf("buildCFHTML: %v", err)
+	}
+	validPNG, err := encodePNG(image.NewNRGBA(image.Rect(0, 0, 1, 1)))
+	if err != nil {
+		t.Fatalf("encodePNG: %v", err)
+	}
+	dib, err := encodeDIB(image.NewNRGBA(image.Rect(0, 0, 1, 1)))
+	if err != nil {
+		t.Fatalf("encodeDIB: %v", err)
+	}
+	files := encodeDropFilesForTest(t, `C:\a.txt`, `C:\b.txt`)
+
+	tests := []struct {
+		name      string
+		raw       rawSnapshot
+		wantOK    bool
+		wantMIMEs []string
+		wantShot  bool
+		wantOwned bool
+	}{
+		{
+			name: "text and html",
+			raw: rawSnapshot{
+				ownedByUs: true,
+				text:      encodeText([]byte("hello")),
+				html:      html,
+			},
+			wantOK:    true,
+			wantMIMEs: []string{MIMETextPlain, MIMETextHTML},
+			wantOwned: true,
+		},
+		{
+			name:      "png",
+			raw:       rawSnapshot{image: validPNG, screenshot: true},
+			wantOK:    true,
+			wantMIMEs: []string{MIMEImagePNG},
+			wantShot:  true,
+		},
+		{
+			name:      "bitmap converts to png",
+			raw:       rawSnapshot{image: dib, bitmap: true},
+			wantOK:    true,
+			wantMIMEs: []string{MIMEImagePNG},
+		},
+		{
+			name:      "broken png is ignored",
+			raw:       rawSnapshot{image: []byte("not a png"), screenshot: true},
+			wantOK:    false,
+			wantMIMEs: nil,
+		},
+		{
+			name:      "files",
+			raw:       rawSnapshot{files: files},
+			wantOK:    true,
+			wantMIMEs: []string{MIMEUnisonFile, MIMEUnisonFile},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			snap, ok := test.raw.content()
+			if ok != test.wantOK {
+				t.Fatalf("content ok = %t, want %t", ok, test.wantOK)
+			}
+			if !test.wantOK {
+				return
+			}
+			if snap.Content.Screenshot != test.wantShot {
+				t.Fatalf("screenshot = %t, want %t", snap.Content.Screenshot, test.wantShot)
+			}
+			if snap.OwnedByUs != test.wantOwned {
+				t.Fatalf("owned = %t, want %t", snap.OwnedByUs, test.wantOwned)
+			}
+			if len(snap.Content.Representations) != len(test.wantMIMEs) {
+				t.Fatalf("representations = %d, want %d", len(snap.Content.Representations), len(test.wantMIMEs))
+			}
+			for i, mime := range test.wantMIMEs {
+				if snap.Content.Representations[i].MIME != mime {
+					t.Fatalf("representation %d = %s, want %s", i, snap.Content.Representations[i].MIME, mime)
+				}
+			}
+		})
+	}
+}
+
+func encodeDropFilesForTest(t *testing.T, paths ...string) []byte {
+	t.Helper()
+	payload, err := encodeDropFiles(paths)
+	if err != nil {
+		t.Fatalf("encodeDropFiles: %v", err)
+	}
+	return payload
 }

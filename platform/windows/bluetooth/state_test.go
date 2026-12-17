@@ -131,6 +131,20 @@ func TestStateMapping(t *testing.T) {
 			},
 		},
 		{
+			name: "permission denied while the radio is off",
+			snap: snapshot{
+				adapter: adapterInfo{present: true, roles: full},
+				radio:   radioInfo{present: true, state: RadioStateOff},
+				access:  AccessDeniedByUser,
+			},
+			want: ports.BluetoothState{
+				Supported:  true,
+				Permission: ports.PermissionDenied,
+				Adapter:    ports.AdapterOff,
+				Detail:     detailPermission,
+			},
+		},
+		{
 			name: "unknown radio state",
 			snap: snapshot{
 				adapter: adapterInfo{present: true, roles: full},

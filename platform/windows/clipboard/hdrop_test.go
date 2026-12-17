@@ -3,6 +3,7 @@ package clipboard
 import (
 	"bytes"
 	"encoding/binary"
+	"strings"
 	"testing"
 	"unicode/utf16"
 )
@@ -65,6 +66,39 @@ func TestEncodeDropFilesLayout(t *testing.T) {
 	}
 	if got := payload[len(payload)-4:]; !bytes.Equal(got, make([]byte, 4)) {
 		t.Fatalf("payload ends with %v, want two NUL terminators", got)
+	}
+}
+
+func TestIsAbsolutePath(t *testing.T) {
+	absolute := []string{`C:\a.txt`, `c:/a.txt`, `\\server\share\a.txt`, `/tmp/a.txt`, `\a.txt`}
+	for _, path := range absolute {
+		if !isAbsolutePath(path) {
+			t.Errorf("isAbsolutePath(%q) = false, want true", path)
+		}
+	}
+	relative := []string{"", `a.txt`, `..\secret`, `C:secret`, `1:\secret`, `C:`}
+	for _, path := range relative {
+		if isAbsolutePath(path) {
+			t.Errorf("isAbsolutePath(%q) = true, want false", path)
+		}
+	}
+}
+
+func TestEncodeDropFilesAcceptsLimit(t *testing.T) {
+	path := `C:\` + strings.Repeat("a", maxDropPath-3)
+	if len(path) != maxDropPath {
+		t.Fatalf("test path is %d bytes, want %d", len(path), maxDropPath)
+	}
+	payload, err := encodeDropFiles([]string{path})
+	if err != nil {
+		t.Fatalf("encodeDropFiles: %v", err)
+	}
+	got, err := decodeDropFiles(payload)
+	if err != nil {
+		t.Fatalf("decodeDropFiles: %v", err)
+	}
+	if len(got) != 1 || got[0] != path {
+		t.Fatalf("decoded path of length %d does not match", len(got))
 	}
 }
 

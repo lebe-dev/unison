@@ -22,9 +22,15 @@ func TestArgumentsCarryTheirValues(t *testing.T) {
 	if got := Int32Arg(-1).num; got != 0xFFFFFFFFFFFFFFFF {
 		t.Fatalf("Int32Arg = %#x", got)
 	}
+	if got := Uint64Arg(0xAABBCCDDEEFF).num; got != 0xAABBCCDDEEFF {
+		t.Fatalf("Uint64Arg = %#x", got)
+	}
 	guid := GUID{Data1: 1}
 	if GUIDArg(guid).guid != guid {
 		t.Fatal("GUIDArg lost the identifier")
+	}
+	if arg := ObjectArg(Object{}); arg.kind != argObject || arg.obj.ref != nil {
+		t.Fatalf("ObjectArg = %+v", arg)
 	}
 }
 
@@ -38,6 +44,11 @@ func TestNumericOutsCoverTheirWidth(t *testing.T) {
 		signed Int32Out
 		id     GUIDOut
 	)
+	flag.value = 1
+	small.value = 517
+	medium.value = 0xFFFFFFFF
+	signed.value = -1
+	id.value = GUID{Data1: 7}
 	outs := []Out{&flag, &small, &medium, &signed, &id}
 	for _, out := range outs {
 		if out.slot() == nil {
@@ -49,38 +60,44 @@ func TestNumericOutsCoverTheirWidth(t *testing.T) {
 	if !flag.Set() || !small.Set() || !medium.Set() || !signed.Set() || !id.Set() {
 		t.Fatal("a stored out-parameter does not report a value")
 	}
-	if flag.Bool() || small.Value() != 0 || medium.Value() != 0 || signed.Value() != 0 || !id.Value().IsZero() {
-		t.Fatal("an empty out-parameter reports a value")
+	if !flag.Bool() || small.Value() != 517 || medium.Value() != 0xFFFFFFFF || signed.Value() != -1 || id.Value().Data1 != 7 {
+		t.Fatal("a stored out-parameter lost the value the callee wrote")
 	}
 	for _, out := range outs {
 		out.discard()
+	}
+	if flag.Bool() || small.Value() != 0 || medium.Value() != 0 || signed.Value() != 0 || !id.Value().IsZero() {
+		t.Fatal("discard did not clear a value left by a failed call")
 	}
 }
 
 // TestObjectOutRetainsTheInterface covers the owned reference of an object
 // out-parameter.
 func TestObjectOutRetainsTheInterface(t *testing.T) {
-	instance, err := New()
-	if err != nil {
-		t.Fatalf("New: %v", err)
-	}
-	defer func() { _ = instance.Close() }()
-
-	out := &ObjectOut{IID: iidIInspectable}
+	rt := newTestRuntime()
+	out := &ObjectOut{IID: GUID{Data1: 0xABCD}}
 	if out.Set() || out.Value() != nil {
 		t.Fatal("an empty out-parameter reports an interface")
 	}
-	out.store(instance)
-	if out.Set() {
+
+	// A null result is not an error: the method simply returned none.
+	out.store(rt)
+	if out.Set() || len(rt.objects) != 0 {
 		t.Fatal("a null interface was stored")
 	}
 
-	// A null out-parameter is not an error: the method simply returned none.
-	out.discard()
-	instance.mu.Lock()
-	tracked := len(instance.objects)
-	instance.mu.Unlock()
-	if tracked != 0 {
-		t.Fatalf("%d references tracked, want 0", tracked)
+	out.value = 0x1000
+	out.store(rt)
+	if !out.Set() || out.Value() == nil {
+		t.Fatal("the returned interface was not stored")
+	}
+	if got := out.Value().IID(); got.Data1 != 0xABCD {
+		t.Fatalf("stored interface iid = %v", got)
+	}
+	if out.value != 0 {
+		t.Fatalf("out-parameter still holds the raw pointer %#x", out.value)
+	}
+	if len(rt.objects) != 1 {
+		t.Fatalf("%d references tracked, want 1", len(rt.objects))
 	}
 }

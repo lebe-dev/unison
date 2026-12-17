@@ -85,9 +85,9 @@ func TestAdvertisementFallsBackWithoutName(t *testing.T) {
 	}
 }
 
-// TestAdvertisementFailedStart reports a start that never becomes live, then
-// accepts a later retry.
-func TestAdvertisementFailedStart(t *testing.T) {
+// TestPeripheralStartFailureAllowsRetry reports a service registration that
+// fails, then accepts a later retry.
+func TestPeripheralStartFailureAllowsRetry(t *testing.T) {
 	fastAdvertisement(t)
 	fake := newFakePlatform()
 	fake.startErr = errors.New("no radio")
@@ -102,6 +102,34 @@ func TestAdvertisementFailedStart(t *testing.T) {
 	fake.mu.Unlock()
 	if err := peripheral.Start(context.Background()); err != nil {
 		t.Fatalf("retry start: %v", err)
+	}
+}
+
+// TestAdvertisementStartFailureTriesEveryMode checks that a failing
+// StartAdvertising is retried for both modes and that the peripheral is not
+// marked live.
+func TestAdvertisementStartFailureTriesEveryMode(t *testing.T) {
+	fastAdvertisement(t)
+	fake := newFakePlatform()
+	fake.advertiseErr = errors.New("advertising failed")
+	peripheral := newPeripheral(fake, PeripheralConfig{Advertise: true})
+	t.Cleanup(func() { _ = peripheral.Close() })
+
+	if err := peripheral.Start(context.Background()); err == nil {
+		t.Fatal("a failing advertisement start was accepted")
+	}
+	fake.mu.Lock()
+	attempts := fake.startCount
+	modes := append([]advertisementMode(nil), fake.modes...)
+	fake.mu.Unlock()
+	if attempts != 2*advertisementAttempts {
+		t.Fatalf("advertising attempts = %d, want %d", attempts, 2*advertisementAttempts)
+	}
+	if len(modes) == 0 || modes[0] != defaultAdvertisementMode || modes[len(modes)-1] != fallbackAdvertisementMode {
+		t.Fatalf("advertised modes = %+v", modes)
+	}
+	if peripheral.live.Load() {
+		t.Fatal("a failed advertisement was marked live")
 	}
 }
 

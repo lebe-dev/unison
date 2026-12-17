@@ -26,10 +26,11 @@ type fakeServerPlatform struct {
 	started bool
 	closed  bool
 
-	startErr error
-	modes    []advertisementMode
-	status   advertisementStatus
-	changed  chan struct{}
+	startErr     error
+	advertiseErr error
+	modes        []advertisementMode
+	status       advertisementStatus
+	changed      chan struct{}
 
 	modeStatus   func(advertisementMode) advertisementStatus
 	intermediate []advertisementStatus
@@ -91,6 +92,11 @@ func (f *fakeServerPlatform) StartAdvertising(_ context.Context, mode advertisem
 	f.mu.Lock()
 	f.startCount++
 	f.modes = append(f.modes, mode)
+	if f.advertiseErr != nil {
+		err := f.advertiseErr
+		f.mu.Unlock()
+		return err
+	}
 	status := advertisementStarted
 	if f.modeStatus != nil {
 		status = f.modeStatus(mode)

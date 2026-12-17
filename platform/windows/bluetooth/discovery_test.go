@@ -242,6 +242,135 @@ func TestCentralRedactsIdentities(t *testing.T) {
 	awaitScanClosed(t, events)
 }
 
+func TestCentralRefusesUnknownToken(t *testing.T) {
+	central, platform := newFakeCentral(t)
+	if _, err := central.Connect(context.Background(), "peer-99"); !errors.Is(err, platformbluetooth.ErrCandidate) {
+		t.Fatalf("connect with an unknown token = %v, want ErrCandidate", err)
+	}
+	platform.mu.Lock()
+	connects := platform.connectCalls
+	platform.mu.Unlock()
+	if connects != 0 {
+		t.Fatalf("an unknown token reached the platform: %d connects", connects)
+	}
+}
+
+func TestCentralIgnoresZeroAddress(t *testing.T) {
+	central, platform := newFakeCentral(t)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := central.Scan(ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	platform.watcher.emit(advertisement{address: 0, service: true})
+	expectNoCandidate(t, events)
+	if probes := platform.probes(); probes != 0 {
+		t.Fatalf("zero address probe = %d", probes)
+	}
+
+	cancel()
+	awaitScanClosed(t, events)
+}
+
+func TestCentralDropsInvalidMetadataProbe(t *testing.T) {
+	central, platform := newFakeCentral(t)
+	platform.metadata = []byte("invalid metadata")
+	logs := &bytes.Buffer{}
+	central.SetLogger(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := central.Scan(ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	address := uint64(0xAABBCCDDEEFF)
+	platform.watcher.emit(advertisement{address: address, service: true})
+	expectNoCandidate(t, events)
+	pollUntil(t, func() bool { return platform.probes() == 1 })
+	pollUntil(t, func() bool { return strings.Contains(logs.String(), "invalid metadata") })
+	for _, secret := range []string{fmt.Sprintf("%d", address), fmt.Sprintf("%x", address), "AA:BB"} {
+		if strings.Contains(strings.ToLower(logs.String()), strings.ToLower(secret)) {
+			t.Fatalf("logs leak %q: %s", secret, logs.String())
+		}
+	}
+
+	cancel()
+	awaitScanClosed(t, events)
+}
+
+func TestCentralRetriesAFailedProbeAfterCooldown(t *testing.T) {
+	central, platform := newFakeCentral(t)
+	clock := &fakeClock{current: time.Now()}
+	central.now = clock.now
+	platform.probeErr = errors.New("probe failed")
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := central.Scan(ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	const address = uint64(0x7777)
+	platform.watcher.emit(advertisement{address: address, service: true})
+	expectNoCandidate(t, events)
+	pollUntil(t, func() bool { return platform.probes() == 1 })
+
+	platform.watcher.emit(advertisement{address: address, service: true})
+	expectNoCandidate(t, events)
+	if probes := platform.probes(); probes != 1 {
+		t.Fatalf("probes during cooldown = %d, want 1", probes)
+	}
+
+	clock.advance(probeCooldown + time.Second)
+	platform.mu.Lock()
+	platform.probeErr = nil
+	platform.mu.Unlock()
+	platform.watcher.emit(advertisement{address: address, service: true})
+	candidate := awaitCandidate(t, events)
+	if candidate.ID != "peer-1" {
+		t.Fatalf("candidate ID = %q, want peer-1", candidate.ID)
+	}
+	if probes := platform.probes(); probes != 2 {
+		t.Fatalf("probes after cooldown = %d, want 2", probes)
+	}
+
+	cancel()
+	awaitScanClosed(t, events)
+}
+
+func TestCentralLogsProbeFailureWithoutIdentity(t *testing.T) {
+	central, platform := newFakeCentral(t)
+	platform.probeErr = errors.New("AA:BB:CC:DD:EE:FF native failure")
+	logs := &bytes.Buffer{}
+	central.SetLogger(slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	events, err := central.Scan(ctx)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+
+	address := uint64(0xAABBCCDDEEFF)
+	platform.watcher.emit(advertisement{address: address, service: true})
+	expectNoCandidate(t, events)
+	pollUntil(t, func() bool { return strings.Contains(logs.String(), "metadata probe failed") })
+	for _, secret := range []string{"AA:BB", fmt.Sprintf("%d", address), fmt.Sprintf("%x", address)} {
+		if strings.Contains(strings.ToLower(logs.String()), strings.ToLower(secret)) {
+			t.Fatalf("logs leak %q: %s", secret, logs.String())
+		}
+	}
+
+	cancel()
+	awaitScanClosed(t, events)
+}
+
 func TestCentralIgnoresLocalAndDialed(t *testing.T) {
 	central, platform := newFakeCentral(t)
 	local := uint64(0x0A0B0C0D0E0F)

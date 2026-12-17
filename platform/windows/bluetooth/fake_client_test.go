@@ -225,6 +225,13 @@ func (l *fakeClientLink) setMTU(mtu int) {
 	l.mtuChanges <- mtu
 }
 
+// setWriteError makes the next writes fail with err.
+func (l *fakeClientLink) setWriteError(err error) {
+	l.mu.Lock()
+	l.writeErr = err
+	l.mu.Unlock()
+}
+
 // written returns the uplink and control values.
 func (l *fakeClientLink) written() (uplink, control [][]byte) {
 	l.mu.Lock()

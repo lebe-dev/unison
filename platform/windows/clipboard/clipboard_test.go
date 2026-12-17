@@ -109,6 +109,36 @@ func TestPayloadOfFiles(t *testing.T) {
 	}
 }
 
+func TestPayloadOfFilePathWinsOverMIME(t *testing.T) {
+	got, err := payloadOf(ports.Content{Representations: []ports.Representation{
+		{MIME: MIMETextPlain, FilePath: `C:\a.txt`, Data: []byte("ignored")},
+	}})
+	if err != nil {
+		t.Fatalf("payloadOf: %v", err)
+	}
+	if len(got.files) != 1 || got.files[0] != `C:\a.txt` {
+		t.Fatalf("payloadOf files = %v, want C:\\a.txt", got.files)
+	}
+	if got.text.hasPlain || got.text.hasHTML || got.png != nil {
+		t.Fatalf("payloadOf kept content beside the file: %+v", got)
+	}
+}
+
+func TestPayloadOfMixedContent(t *testing.T) {
+	got, err := payloadOf(ports.Content{Representations: []ports.Representation{
+		{MIME: MIMETextPlain, Data: []byte("hello")},
+		{MIME: MIMETextHTML, Data: []byte("<b>hello</b>")},
+		{MIME: MIMEImagePNG, Data: []byte("\x89PNG\r\n\x1a\n")},
+		{MIME: MIMEUnisonFile, FilePath: `C:\a.txt`},
+	}})
+	if err != nil {
+		t.Fatalf("payloadOf: %v", err)
+	}
+	if !got.text.hasPlain || !got.text.hasHTML || got.png == nil || len(got.files) != 1 {
+		t.Fatalf("payloadOf dropped part of the content: %+v", got)
+	}
+}
+
 func TestPayloadOfRejectsUnsupportedContent(t *testing.T) {
 	tests := []ports.Content{
 		{},

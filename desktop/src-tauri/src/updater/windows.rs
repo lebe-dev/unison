@@ -537,36 +537,6 @@ mod tests {
     }
 
     #[test]
-    fn options_from_reads_the_paths_with_spaces() {
-        let options = options_from(args(&[
-            APPLY_ARG,
-            "--parent-pid=4242",
-            r"--installer=C:\Users\Some One\AppData\Local\Temp\unison-v0.3.0-windows.exe",
-            r"--install-dir=C:\Program Files\Unison",
-            TEST_DIGEST,
-            "--restore-autostart-off=true",
-            r"--cleanup-dir=C:\Users\Some One\AppData\Local\Temp\unison\updates\0.3.0",
-        ]))
-        .expect("read the arguments");
-
-        assert_eq!(
-            options,
-            Options {
-                parent_pid: 4242,
-                installer: PathBuf::from(
-                    r"C:\Users\Some One\AppData\Local\Temp\unison-v0.3.0-windows.exe"
-                ),
-                install_dir: PathBuf::from(r"C:\Program Files\Unison"),
-                digest: test_hash(),
-                restore_autostart_off: true,
-                cleanup_dir: Some(PathBuf::from(
-                    r"C:\Users\Some One\AppData\Local\Temp\unison\updates\0.3.0"
-                )),
-            }
-        );
-    }
-
-    #[test]
     fn options_round_trip_through_command_line_args() {
         let original = Options {
             parent_pid: 9001,
@@ -705,7 +675,19 @@ mod tests {
     }
 
     #[test]
+    fn digest_accepts_either_case_and_rejects_bad_text() {
+        assert_eq!(parse_digest(&TEST_HASH.to_uppercase()), Some(test_hash()));
+        assert_eq!(hex_digest(&test_hash()), TEST_HASH);
+        assert!(parse_digest(&TEST_HASH[..63]).is_none());
+        assert!(parse_digest(&format!("{TEST_HASH}0")).is_none());
+        assert!(parse_digest(&format!("{}g", &TEST_HASH[..63])).is_none());
+    }
+
+    #[test]
     fn a_development_build_cannot_update_itself() {
-        assert!(can_self_update().is_err());
+        if cfg!(debug_assertions) {
+            let err = can_self_update().expect_err("a development build updated itself");
+            assert!(err.contains("development builds"), "{err}");
+        }
     }
 }

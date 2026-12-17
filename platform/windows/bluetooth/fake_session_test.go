@@ -285,6 +285,39 @@ func TestPlatformOpenRequiresTheRadio(t *testing.T) {
 	}
 }
 
+func TestPlatformOpenRejectsCanceledContext(t *testing.T) {
+	roles := newFakeRoles(t)
+	platform, _ := newFakeWindowsPlatform(t, roles)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := platform.Open(ctx, platformbluetooth.Config{Metadata: validMetadata(t)}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("open = %v, want context.Canceled", err)
+	}
+	if roles.count() != 0 {
+		t.Fatal("a canceled open built a session")
+	}
+}
+
+func TestPeripheralStartFailureMapping(t *testing.T) {
+	tests := []struct {
+		name string
+		err  error
+		want error
+	}{
+		{name: "metadata", err: ErrPeripheralMetadata, want: platformbluetooth.ErrConfig},
+		{name: "canceled", err: context.Canceled, want: context.Canceled},
+		{name: "closed radio", err: errRadioClosed, want: corebt.ErrClosed},
+		{name: "unknown", err: errors.New("start failed"), want: ports.ErrBluetoothBusy},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if got := peripheralStartFailure(test.err); !errors.Is(got, test.want) {
+				t.Fatalf("peripheralStartFailure = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestPlatformOpenRequiresBothRoles(t *testing.T) {
 	cases := map[string]Roles{
 		"no peripheral": {LowEnergy: true, Central: true},

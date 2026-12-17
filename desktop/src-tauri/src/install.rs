@@ -232,13 +232,6 @@ fn firewall_steps(binary: &Path) -> [Vec<String>; 2] {
     [delete, add]
 }
 
-/// netsh_path returns the absolute path of netsh. An elevated process must not
-/// run a program of the directory it starts from.
-#[cfg(test)]
-fn netsh_path(system_root: Option<OsString>) -> PathBuf {
-    crate::winutil::system32_binary(system_root, "netsh.exe")
-}
-
 /// last_line returns the last line of a report that carries text.
 #[cfg(any(windows, test))]
 fn last_line(text: &str) -> Option<&str> {
@@ -567,6 +560,9 @@ mod tests {
         assert!(allowed_log_path(&temp.join(LOG_NAME)));
         assert!(!allowed_log_path(&temp.join("sub").join(LOG_NAME)));
         assert!(!allowed_log_path(
+            &temp.join("sub").join("..").join(LOG_NAME)
+        ));
+        assert!(!allowed_log_path(
             &Path::new("C:\\Windows\\System32").join(LOG_NAME)
         ));
         assert!(!allowed_log_path(&temp.join("other.log")));
@@ -670,25 +666,30 @@ mod tests {
     }
 
     #[test]
-    fn netsh_lives_in_the_system_directory() {
-        assert_eq!(
-            netsh_path(Some(r"D:\Windows".into())),
-            PathBuf::from(r"D:\Windows")
-                .join("System32")
-                .join("netsh.exe")
-        );
-        assert_eq!(
-            netsh_path(None),
-            PathBuf::from(r"C:\Windows")
-                .join("System32")
-                .join("netsh.exe")
-        );
-        assert_eq!(
-            netsh_path(Some(OsString::new())),
-            PathBuf::from(r"C:\Windows")
-                .join("System32")
-                .join("netsh.exe"),
-            "an empty root turned into a relative path"
+    fn same_path_ignores_case_separators_and_trailing_separator() {
+        assert!(same_path(
+            Path::new(r"C:\Program Files\Unison\"),
+            Path::new("c:/program files/unison")
+        ));
+        assert!(!same_path(
+            Path::new(r"C:\Program Files\Unison"),
+            Path::new(r"C:\Program Files\Unison2")
+        ));
+    }
+
+    #[test]
+    fn copy_removes_the_temporary_file_when_the_replace_fails() {
+        let dir = TempDir::new();
+        let source = dir.join("unisond.exe");
+        std::fs::write(&source, b"the daemon").unwrap();
+        let target = dir.join("program/unisond.exe");
+        std::fs::create_dir_all(&target).unwrap();
+
+        let err = copy(&source, &target).expect_err("a directory was replaced by a daemon");
+        assert!(err.starts_with("cannot replace"), "{err}");
+        assert!(
+            !target.with_extension("exe.tmp").exists(),
+            "the temporary file stayed"
         );
     }
 

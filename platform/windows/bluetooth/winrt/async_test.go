@@ -118,8 +118,8 @@ func TestAsyncStatusString(t *testing.T) {
 	}
 }
 
-// TestOperationWithoutRuntime covers the wrapper of an operation.
-func TestOperationWithoutRuntime(t *testing.T) {
+// TestOperationIsTrackedUntilRelease covers the bookkeeping of an operation.
+func TestOperationIsTrackedUntilRelease(t *testing.T) {
 	instance, err := New()
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -137,9 +137,7 @@ func TestOperationWithoutRuntime(t *testing.T) {
 	if tracked != 1 {
 		t.Fatalf("%d operations tracked, want 1", tracked)
 	}
-	if err := op.Release(); err == nil {
-		t.Log("the stub released the operation without a platform error")
-	}
+	_ = op.Release()
 	instance.mu.Lock()
 	tracked = len(instance.ops)
 	instance.mu.Unlock()
@@ -181,8 +179,8 @@ func TestAsyncStateCompleteAfterClose(t *testing.T) {
 		t.Fatal("a completion after close was delivered")
 	}
 	status, err := state.wait(context.Background(), make(chan struct{}))
-	if !errors.Is(err, context.Canceled) && err != nil {
-		t.Fatalf("wait: %v", err)
+	if err != nil {
+		t.Fatalf("wait after close: %v", err)
 	}
 	if status != AsyncStarted {
 		t.Fatalf("status = %v, want started", status)
