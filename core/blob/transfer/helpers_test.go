@@ -51,8 +51,9 @@ type node struct {
 	svc   *Service
 	fetch *Fetcher
 
-	mu       sync.Mutex
-	sessions map[model.DeviceID]*session.Session
+	mu         sync.Mutex
+	sessions   map[model.DeviceID]*session.Session
+	restricted map[model.DeviceID]bool
 	// handler serves blob request streams instead of the service when set.
 	handler func(peer model.DeviceID) session.RequestHandler
 }
@@ -87,7 +88,24 @@ func (h *testNetwork) newNodeWith(seed byte, share ShareAuthorizer) *node {
 	if err != nil {
 		t.Fatalf("open blob store: %v", err)
 	}
-	svc, err := NewService(ServiceOptions{Blobs: blobs, Share: share, Logger: discardLogger()})
+	n := &node{
+		h:          h,
+		t:          t,
+		id:         testIdentity(t, seed),
+		blobs:      blobs,
+		trust:      newMemTrust(),
+		sessions:   make(map[model.DeviceID]*session.Session),
+		restricted: make(map[model.DeviceID]bool),
+	}
+	restricted := func(_ context.Context, peer model.DeviceID) (bool, error) {
+		return n.isRestricted(peer), nil
+	}
+	svc, err := NewService(ServiceOptions{
+		Blobs:      blobs,
+		Share:      share,
+		Restricted: restricted,
+		Logger:     discardLogger(),
+	})
 	if err != nil {
 		t.Fatalf("blob service: %v", err)
 	}
@@ -95,22 +113,29 @@ func (h *testNetwork) newNodeWith(seed byte, share ShareAuthorizer) *node {
 		Blobs:           blobs,
 		RangeChunks:     1,
 		PerPeerRequests: 1,
+		Restricted:      restricted,
 		Logger:          discardLogger(),
 	})
 	if err != nil {
 		t.Fatalf("blob fetcher: %v", err)
 	}
+	n.svc = svc
+	n.fetch = fetcher
+	return n
+}
 
-	return &node{
-		h:        h,
-		t:        t,
-		id:       testIdentity(t, seed),
-		blobs:    blobs,
-		trust:    newMemTrust(),
-		svc:      svc,
-		fetch:    fetcher,
-		sessions: make(map[model.DeviceID]*session.Session),
-	}
+// setRestricted marks peer as restricted by inactivity on n.
+func (n *node) setRestricted(peer model.DeviceID, restricted bool) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	n.restricted[peer] = restricted
+}
+
+// isRestricted reports whether peer is restricted by inactivity on n.
+func (n *node) isRestricted(peer model.DeviceID) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.restricted[peer]
 }
 
 // DeviceID returns the device ID of the node.

@@ -16,6 +16,7 @@ the interfaces to the operating system, so everything else builds and runs on an
 | `protocol` | the protocol version shared by the sessions and the relay |
 | `session` | the peer protocol over QUIC streams |
 | `transport` | QUIC with mutual TLS and the authentication proof |
+| `bluetooth` | the BLE wire formats, the reassembler and the packet connections |
 | `discovery` | mDNS/DNS-SD announcements and browsing |
 | `pairing` | the pairing window, the short code and the QR code |
 | `mediate` | introductions of two devices through a third one |
@@ -38,8 +39,9 @@ the interfaces to the operating system, so everything else builds and runs on an
 ## Node composition
 
 `node.New(node.Config{...})` takes the data directory, the device name and platform, the platform
-ports (keystore, clipboard, discovery), an optional clock and logger, the connection limits and a
-function that binds packet connections, which is how a test runs a node on the virtual network.
+ports (keystore, clipboard, discovery), an optional clock and logger, the connection limits, an
+optional Bluetooth radio and a function that binds packet connections, which is how a test runs a
+node on the virtual network.
 
 `Start` opens the database with the migrations of the trust, clipboard, blob and history domains,
 loads the identity, binds the main listener on the persisted port and a second socket for outgoing
@@ -50,6 +52,7 @@ sockets, discovery and the database.
 The node owns:
 
 - the connections: one per paired device, with reconnects, path selection and the address cache;
+- the Bluetooth radio session, its metadata, its discovery bursts and its in-memory candidates;
 - the pairing window and the translation of its events;
 - the event bus and its subscribers;
 - the network state and the decider of `core/policy`;
@@ -60,6 +63,12 @@ The node owns:
 `AddSessionHook` registers a handler on every new session, which is how the clipboard, the blob
 transfer, the share service and gossip attach to the protocol. Handlers must be registered before
 the session opens, because the peer may send messages right after its Hello.
+
+`session.Open` runs the post-handshake admission step before it starts serving control messages,
+request streams or transfer streams. The admission hook of the node evaluates the peer record,
+persists the inactivity decision and records contact. Handlers learn the admitted state, the
+restriction state and the authenticated transport path from the session. A session whose admission
+state cannot be read or saved closes before any application message is dispatched.
 
 `Subscribe` returns a subscriber with an event queue of its own, so a slow reader misses events
 instead of holding up the core. The events include `peer-online`, `peer-offline`, `clipboard`,
@@ -83,7 +92,7 @@ instead of starting with fresh data.
 | Migrations | forward-only SQL, one block per domain |
 
 Plaintext columns hold only what is queried: identifiers, origin device, sequence numbers, expiry
-times and blob hashes. Every other value is sealed by `Sealer`, which binds the ciphertext to its
+times, the screenshot classifier and blob hashes. Every other value is sealed by `Sealer`, which binds the ciphertext to its
 table and row key with XChaCha20-Poly1305 and an AAD of `table + row key`, so a value cannot be
 moved to another row.
 
@@ -114,8 +123,11 @@ Settings are typed values addressed by key. The keys that core reads:
 | `policy.network.<condition>.<kind>.mode` / `.max_size` | one cell of the network policy |
 | `policy.network.<condition>.relay` | the relay is allowed on the condition |
 | `policy.relay.max_size`, `policy.relay.files_on_request` | relay limits |
+| `policy.bluetooth.max_size` | the largest text item applied over Bluetooth |
+| `bluetooth.enabled`, `bluetooth.prefer_text` | the Bluetooth path and the preference of text over the relay |
 | `clip.pause.active`, `clip.pause.until` | the clipboard pause |
 | `clipboard.strip_tracking` | remove advertising parameters from the URLs in text |
+| `trust.inactivity_threshold_days` | the inactivity threshold of Personal devices in days, 7 by default |
 | `sentry.enabled` | consent to report errors |
 
 ## Identity and trust
@@ -126,10 +138,28 @@ first 32 bytes of BLAKE3 over both public keys. Hybrid signatures carry both par
 them only when both verify; signature types separate the domains of different messages.
 
 `core/trust` records which devices are trusted and what each may do. A peer record holds the
-identity, the role assigned at pairing, the local confirmation flags, the address cache and the time
-the device was last seen. A revoked device stays in the table as a deny-list entry and is never
-trusted again. Public keys and the filtering columns are plaintext, the profile and the address
-cache are sealed.
+identity, the role assigned at pairing, the local confirmation flags, the local automatic clipboard
+preference, the inactivity restriction, the last confirmed contact, the address cache and the time
+the device was last seen. A revoked device stays in the table as a deny-list entry against
+unsolicited connections and stale introductions until it is explicitly paired again. Public keys and
+the filtering columns are plaintext, the profile and the address cache are sealed.
+
+The inactivity threshold is stored in `trust.inactivity_threshold_days` as a positive whole number of
+days with a default of 7. A Personal peer is restricted when it connects after the last confirmed
+contact has reached the threshold, and an unusable or future contact restricts it as well. Admission
+compares the prior contact before recording the new one and persists a newly applicable restriction
+together with the contact in one transaction. A live authenticated Personal session checkpoints
+contact at a bounded interval and records the end of the last active session, and a live session
+that bridges a transport handover keeps the peer continuous. Discovery, failed handshakes and
+contact reported by another device do not refresh contact. Admission and restoration are serialized
+per peer, and a superseded connection cannot overwrite the current contact or restriction. If the
+admission state cannot be read or saved, the session closes before any application message is
+handled. The restriction stays in force across later contact and confirmation flag changes until
+the local user restores trust. Restoring trust through the local device action commits the
+unrestricted state before the live link and subscribers see it, publishes the device update and
+resumes history exchange on the connected session; a session admitted after the restore starts the
+exchange with the committed state. The trust migration adds these fields to existing records and
+seeds contact from the stored last seen time while leaving the threshold unset.
 
 The Personal group shares its secrets through `group_secrets`: the discovery key of the group and
 the rendezvous key of each pair. Introductions spread a new Personal device to the rest of the
@@ -204,8 +234,27 @@ Incoming items are decided by `core/policy`:
 | confirm | the item is recorded and waits for the user |
 | auto | the item is applied at once, up to the size limit of the cell |
 
+An allowed incoming announcement marked as history-only is recorded and does not write the
+clipboard, download payloads or prompt the user. Pause, validation and policy apply to it like to
+any other announcement.
+
+The sender distinguishes automatic captures, including files captured from the clipboard, from
+explicit submissions. Explicit clipboard submissions and file offers keep the normal delivery and
+confirmation rules. For an automatic capture the sender reads its local preference for each online
+recipient: an enabled recipient gets a normal announcement, a disabled recipient that advertises
+`clip-history-only/1` gets a history-only announcement, and a disabled recipient without the
+capability or an offline recipient gets no live announcement and receives the entry through history
+reconciliation. Preference changes apply to subsequent captures without a reconnect, and entries
+already recorded in history are not applied retroactively.
+
 A pause silences both directions: nothing is captured or announced, and an incoming item is dropped
 without being recorded.
+
+While a Personal peer is restricted by inactivity, automatic captures are not announced to it,
+including history-only announcements, and its incoming history-only announcements are deferred to
+catch-up after restoration. Incoming clipboard items of a restricted peer use the confirmation flow
+for every item, while explicit submissions keep their normal path. Approving an item leaves the peer
+restricted.
 
 ## Policy
 
@@ -225,6 +274,11 @@ The decision fails closed: an unknown role, kind, source or path is rejected. A 
 never inject a clipboard item. An item that arrives over the relay when the row disallows the relay
 is rejected, and files over the relay stay metadata until the user asks for them. The limits are
 stored in the `policy.*` settings and a change applies to the next item.
+
+The Bluetooth path is decided by one extra cell, `policy.bluetooth.max_size`. Text up to that limit
+is applied automatically, text above it stays in the history and is not applied, and images, history
+blobs and files are metadata only on this path whatever the size. The cell does not change the
+network rows; see [Bluetooth](bluetooth.md).
 
 ## Blob store
 
@@ -247,6 +301,11 @@ work. A fetch carries the size the item or the offer announced as `MaxSize`; a s
 tree describes a larger blob is dropped with `ErrSize` before anything is stored, so a peer cannot
 pass the size limits of the policy by announcing a small item.
 
+A restricted peer is left out of the sources of a background fetch, and availability answers from it
+are ignored. A restricted requester gets no availability and no history payload: `have-blob` reports
+no blob and `blob.request` streams without a transfer ID are denied. Share payloads stay under the
+transfer ID and share authorizer checks.
+
 ## History
 
 `core/history` is the log of the device: one row per origin device and origin sequence number, plus
@@ -254,6 +313,8 @@ the version vector that outlives the cleanup of expired entries.
 
 - captured and received items are recorded together with the payload description of every blob, so
   the local API can tell a stored payload from one that still has to be downloaded;
+- the version vector of an origin tracks the highest sequence accounted for without gaps, so an entry
+  recorded out of order does not hide entries missed before it;
 - a manual deletion adds a tombstone with the id of the deleted item, and the tombstone travels like
   any other entry;
 - expiry is decided by the origin device and carried in the item, so an expired item disappears on
@@ -266,7 +327,14 @@ the version vector that outlives the cleanup of expired entries.
 
 When a session with a Personal peer opens, both sides send their version vector and answer with the
 entries the peer misses, oldest first, up to 64 entries or 512 KiB per batch and 4096 entries or
-16 MiB per exchange. Payloads are not part of the exchange.
+16 MiB per exchange. Payloads are not part of the exchange. A batch advances the receiver over
+sequences the sender no longer holds after expiry cleanup, while an entry recorded from a live
+announcement leaves the gap open so the next exchange still requests the missed entries.
+
+While a Personal peer is restricted by inactivity, the exchange is paused in both directions: no
+version vector is sent or answered, no missing entries are sent and no batch is recorded. Stored
+entries and the version vector stay intact, and the exchange resumes on the connected session once
+the local user restores trust.
 
 ## Share
 
@@ -282,6 +350,12 @@ A transfer pulls its files over the blob protocol with the `share.request` paylo
 transfer ID of the offer, so an interrupted transfer continues from the chunks that are already
 stored. The sender serves those requests only while it tracks the transfer as offered, accepted or
 transferring, which the `transfer.ShareAuthorizer` of the share service checks.
+
+While a Personal peer is restricted by inactivity, every incoming file offer waits for the local
+decision, with policy denials and blob size limits still applied. An explicit offer the user sends
+or accepts still completes under the existing peer, transfer ID and payload checks: the sender
+serves `share.request` for the authorized transfer even while restricted. Accepting an offer leaves
+the peer restricted.
 
 | Limit | Value |
 |-------|-------|
@@ -317,8 +391,14 @@ owns.
 | `Keystore` | load, store and delete a small secret by name |
 | `Clipboard` | watch the local clipboard and replace its content |
 | `Discovery` | advertise and browse a service on the local network |
+| `Bluetooth` | run one BLE radio session, scan, connect and accept links |
 | `Clock` | the time source, so tests control time |
 
 A platform package reports `ErrUnsupported` when its build cannot provide the port, for example a
 macOS keystore built without cgo, and the daemon does not start with a port it needs.
 `ports.SystemClock` is the real clock and `core/ports/fake` implements the ports for tests.
+
+The Bluetooth port is optional, unlike the other ports: `node.Config.Bluetooth` may be nil, and a
+nil, unsupported or denied radio never fails startup. An unsupported platform reports
+`Supported = false`, and the path stays off. `core/ports/fake` has a deterministic radio with
+latency, loss, duplicate, reorder and a forced disconnect for the tests.

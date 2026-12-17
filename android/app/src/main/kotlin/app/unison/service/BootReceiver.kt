@@ -14,11 +14,15 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) {
             return
         }
-        // The service itself waits for Wi-Fi in the Wi-Fi only mode.
-        if (UnisonSettings.operatingMode(context) == OperatingMode.APP_OPEN) {
+        // The service starts only after the first run screen, and it waits for
+        // Wi-Fi in the Wi-Fi only mode on its own.
+        if (!UnisonSettings.onboarded(context) || UnisonSettings.operatingMode(context) == OperatingMode.APP_OPEN) {
             return
         }
 
+        // The receiver never touches the radio. The backend opens no scanner or
+        // advertiser until the core starts a session, and the core does that
+        // only when its Bluetooth setting is on.
         try {
             UnisonService.start(context)
         } catch (e: Exception) {

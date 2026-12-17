@@ -366,9 +366,10 @@ fn watcher_host() -> bool {
 
 /// tray_icon returns the image of the menu bar entry.
 ///
-/// The glyph is a template image: black shapes on a transparent background,
-/// which the menu bar tints with the theme colour. The tray scales the image to
-/// a height of 18 points, so the 2x asset keeps the glyph sharp on Retina
+/// The glyph is the pair of rings of the app icon: a template image, whose
+/// opaque pixels the menu bar tints with the theme colour, so the rings are
+/// light on a dark menu bar and dark on a light one. The tray scales the image
+/// to a height of 18 points, so the 2x asset keeps the edges sharp on Retina
 /// displays.
 #[cfg(target_os = "macos")]
 fn tray_icon(_app: &AppHandle) -> Option<Image<'static>> {

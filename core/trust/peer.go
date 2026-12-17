@@ -27,6 +27,9 @@ var (
 	ErrSecretNotFound = errors.New("trust: secret not found")
 	// ErrInvalidSecret reports a group secret of the wrong size.
 	ErrInvalidSecret = errors.New("trust: invalid secret")
+	// ErrInvalidThreshold reports an inactivity threshold that is not a
+	// positive whole number of days.
+	ErrInvalidThreshold = errors.New("trust: invalid inactivity threshold")
 )
 
 // Peer is a paired device with the policy the local device applies to it.
@@ -53,6 +56,14 @@ type Peer struct {
 	// the confirmation flags of this device remotely. The permission is granted
 	// until it is refused.
 	RemoteSettingsDenied bool
+	// ClipboardAutoApplyDisabled reports that this device withholds automatic
+	// clipboard updates from the peer. Automatic updates are enabled by
+	// default.
+	ClipboardAutoApplyDisabled bool
+	// Restricted reports that automatic exchange with the Personal peer is
+	// restricted until the local user restores trust. The restriction stays in
+	// force across later contact and confirmation flag changes.
+	Restricted bool
 	// IntroducedBy is the Personal device that introduced this peer, or the zero
 	// device ID when the peer was paired directly.
 	IntroducedBy model.DeviceID
@@ -60,6 +71,9 @@ type Peer struct {
 	AddedAt time.Time
 	// LastSeenAt is when the peer was last reachable.
 	LastSeenAt time.Time
+	// LastContactAt is the last confirmed contact with the peer, used to decide
+	// whether a returning Personal peer is restricted by inactivity.
+	LastContactAt time.Time
 	// LastAddrs are the addresses that last reached the peer, most recent
 	// first. The cache is bounded by MaxAddrs.
 	LastAddrs []string
@@ -87,6 +101,12 @@ func (p Peer) Validate() error {
 	}
 	if p.Confirm.Any() && p.Role != model.RolePersonal {
 		return fmt.Errorf("%w: confirmation applies to personal peers only", ErrInvalidPeer)
+	}
+	if p.ClipboardAutoApplyDisabled && p.Role != model.RolePersonal {
+		return fmt.Errorf("%w: automatic clipboard update applies to personal peers only", ErrInvalidPeer)
+	}
+	if p.Restricted && p.Role != model.RolePersonal {
+		return fmt.Errorf("%w: inactive device restriction applies to personal peers only", ErrInvalidPeer)
 	}
 	if !p.IntroducedBy.IsZero() && p.IntroducedBy == p.Public.DeviceID {
 		return fmt.Errorf("%w: a peer cannot introduce itself", ErrInvalidPeer)

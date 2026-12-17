@@ -30,6 +30,7 @@ fun pathLabel(path: Local.Path): String? =
     when (path) {
         Local.Path.PATH_LAN -> stringResource(R.string.device_path_lan)
         Local.Path.PATH_RELAY -> stringResource(R.string.device_path_relay)
+        Local.Path.PATH_BLUETOOTH -> stringResource(R.string.device_path_bluetooth)
         else -> null
     }
 

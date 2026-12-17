@@ -47,12 +47,18 @@ const (
 	// UnisonServiceRevokeDeviceProcedure is the fully-qualified name of the UnisonService's
 	// RevokeDevice RPC.
 	UnisonServiceRevokeDeviceProcedure = "/unison.local.v1.UnisonService/RevokeDevice"
+	// UnisonServiceRestoreDeviceProcedure is the fully-qualified name of the UnisonService's
+	// RestoreDevice RPC.
+	UnisonServiceRestoreDeviceProcedure = "/unison.local.v1.UnisonService/RestoreDevice"
 	// UnisonServiceSetDeviceConfirmationProcedure is the fully-qualified name of the UnisonService's
 	// SetDeviceConfirmation RPC.
 	UnisonServiceSetDeviceConfirmationProcedure = "/unison.local.v1.UnisonService/SetDeviceConfirmation"
 	// UnisonServiceSetDeviceRemoteSettingsProcedure is the fully-qualified name of the UnisonService's
 	// SetDeviceRemoteSettings RPC.
 	UnisonServiceSetDeviceRemoteSettingsProcedure = "/unison.local.v1.UnisonService/SetDeviceRemoteSettings"
+	// UnisonServiceSetDeviceAutomaticClipboardUpdateProcedure is the fully-qualified name of the
+	// UnisonService's SetDeviceAutomaticClipboardUpdate RPC.
+	UnisonServiceSetDeviceAutomaticClipboardUpdateProcedure = "/unison.local.v1.UnisonService/SetDeviceAutomaticClipboardUpdate"
 	// UnisonServiceSetPeerAddressProcedure is the fully-qualified name of the UnisonService's
 	// SetPeerAddress RPC.
 	UnisonServiceSetPeerAddressProcedure = "/unison.local.v1.UnisonService/SetPeerAddress"
@@ -187,10 +193,17 @@ type UnisonServiceClient interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	RenameDevice(context.Context, *connect.Request[v1.RenameDeviceRequest]) (*connect.Response[v1.RenameDeviceResponse], error)
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// Clear the inactivity restriction of a Personal device and resume exchange
+	// under its saved settings.
+	RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error)
 	SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error)
 	// Permission of a paired device to change the confirmation flags of this
 	// device remotely.
 	SetDeviceRemoteSettings(context.Context, *connect.Request[v1.SetDeviceRemoteSettingsRequest]) (*connect.Response[v1.SetDeviceRemoteSettingsResponse], error)
+	// Whether this device updates the clipboard of a paired Personal device
+	// automatically with captured items. The preference is local to this device
+	// and can be changed while the recipient is offline.
+	SetDeviceAutomaticClipboardUpdate(context.Context, *connect.Request[v1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[v1.SetDeviceAutomaticClipboardUpdateResponse], error)
 	// Address of a paired device, entered by the user. It is tried before the
 	// discovered and cached ones, for networks where discovery does not work.
 	SetPeerAddress(context.Context, *connect.Request[v1.SetPeerAddressRequest]) (*connect.Response[v1.SetPeerAddressResponse], error)
@@ -316,6 +329,12 @@ func NewUnisonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			connect.WithSchema(unisonServiceMethods.ByName("RevokeDevice")),
 			connect.WithClientOptions(opts...),
 		),
+		restoreDevice: connect.NewClient[v1.RestoreDeviceRequest, v1.RestoreDeviceResponse](
+			httpClient,
+			baseURL+UnisonServiceRestoreDeviceProcedure,
+			connect.WithSchema(unisonServiceMethods.ByName("RestoreDevice")),
+			connect.WithClientOptions(opts...),
+		),
 		setDeviceConfirmation: connect.NewClient[v1.SetDeviceConfirmationRequest, v1.SetDeviceConfirmationResponse](
 			httpClient,
 			baseURL+UnisonServiceSetDeviceConfirmationProcedure,
@@ -326,6 +345,12 @@ func NewUnisonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 			httpClient,
 			baseURL+UnisonServiceSetDeviceRemoteSettingsProcedure,
 			connect.WithSchema(unisonServiceMethods.ByName("SetDeviceRemoteSettings")),
+			connect.WithClientOptions(opts...),
+		),
+		setDeviceAutomaticClipboardUpdate: connect.NewClient[v1.SetDeviceAutomaticClipboardUpdateRequest, v1.SetDeviceAutomaticClipboardUpdateResponse](
+			httpClient,
+			baseURL+UnisonServiceSetDeviceAutomaticClipboardUpdateProcedure,
+			connect.WithSchema(unisonServiceMethods.ByName("SetDeviceAutomaticClipboardUpdate")),
 			connect.WithClientOptions(opts...),
 		),
 		setPeerAddress: connect.NewClient[v1.SetPeerAddressRequest, v1.SetPeerAddressResponse](
@@ -597,57 +622,59 @@ func NewUnisonServiceClient(httpClient connect.HTTPClient, baseURL string, opts 
 
 // unisonServiceClient implements UnisonServiceClient.
 type unisonServiceClient struct {
-	getStatus               *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
-	watchEvents             *connect.Client[v1.WatchEventsRequest, v1.WatchEventsResponse]
-	listDevices             *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
-	renameDevice            *connect.Client[v1.RenameDeviceRequest, v1.RenameDeviceResponse]
-	revokeDevice            *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
-	setDeviceConfirmation   *connect.Client[v1.SetDeviceConfirmationRequest, v1.SetDeviceConfirmationResponse]
-	setDeviceRemoteSettings *connect.Client[v1.SetDeviceRemoteSettingsRequest, v1.SetDeviceRemoteSettingsResponse]
-	setPeerAddress          *connect.Client[v1.SetPeerAddressRequest, v1.SetPeerAddressResponse]
-	retryDevice             *connect.Client[v1.RetryDeviceRequest, v1.RetryDeviceResponse]
-	openPairingWindow       *connect.Client[v1.OpenPairingWindowRequest, v1.OpenPairingWindowResponse]
-	extendPairingWindow     *connect.Client[v1.ExtendPairingWindowRequest, v1.ExtendPairingWindowResponse]
-	closePairingWindow      *connect.Client[v1.ClosePairingWindowRequest, v1.ClosePairingWindowResponse]
-	listPairingCandidates   *connect.Client[v1.ListPairingCandidatesRequest, v1.ListPairingCandidatesResponse]
-	startSas                *connect.Client[v1.StartSasRequest, v1.StartSasResponse]
-	confirmSas              *connect.Client[v1.ConfirmSasRequest, v1.ConfirmSasResponse]
-	rejectSas               *connect.Client[v1.RejectSasRequest, v1.RejectSasResponse]
-	getPairingQr            *connect.Client[v1.GetPairingQrRequest, v1.GetPairingQrResponse]
-	scanPairingQr           *connect.Client[v1.ScanPairingQrRequest, v1.ScanPairingQrResponse]
-	getClip                 *connect.Client[v1.GetClipRequest, v1.GetClipResponse]
-	setClip                 *connect.Client[v1.SetClipRequest, v1.SetClipResponse]
-	listHistory             *connect.Client[v1.ListHistoryRequest, v1.ListHistoryResponse]
-	getHistoryItem          *connect.Client[v1.GetHistoryItemRequest, v1.GetHistoryItemResponse]
-	getHistoryThumbnail     *connect.Client[v1.GetHistoryThumbnailRequest, v1.GetHistoryThumbnailResponse]
-	deleteHistoryItem       *connect.Client[v1.DeleteHistoryItemRequest, v1.DeleteHistoryItemResponse]
-	clearHistory            *connect.Client[v1.ClearHistoryRequest, v1.ClearHistoryResponse]
-	fetchHistoryItem        *connect.Client[v1.FetchHistoryItemRequest, v1.FetchHistoryItemResponse]
-	copyHistoryItem         *connect.Client[v1.CopyHistoryItemRequest, v1.CopyHistoryItemResponse]
-	applyHistoryItem        *connect.Client[v1.ApplyHistoryItemRequest, v1.ApplyHistoryItemResponse]
-	sendFiles               *connect.Client[v1.SendFilesRequest, v1.SendFilesResponse]
-	listTransfers           *connect.Client[v1.ListTransfersRequest, v1.ListTransfersResponse]
-	cancelTransfer          *connect.Client[v1.CancelTransferRequest, v1.CancelTransferResponse]
-	acceptTransfer          *connect.Client[v1.AcceptTransferRequest, v1.AcceptTransferResponse]
-	rejectTransfer          *connect.Client[v1.RejectTransferRequest, v1.RejectTransferResponse]
-	setFriendsDiscovery     *connect.Client[v1.SetFriendsDiscoveryRequest, v1.SetFriendsDiscoveryResponse]
-	startMediatedPair       *connect.Client[v1.StartMediatedPairRequest, v1.StartMediatedPairResponse]
-	confirmMediatedPair     *connect.Client[v1.ConfirmMediatedPairRequest, v1.ConfirmMediatedPairResponse]
-	rejectMediatedPair      *connect.Client[v1.RejectMediatedPairRequest, v1.RejectMediatedPairResponse]
-	cancelMediatedPair      *connect.Client[v1.CancelMediatedPairRequest, v1.CancelMediatedPairResponse]
-	listMediatedPairs       *connect.Client[v1.ListMediatedPairsRequest, v1.ListMediatedPairsResponse]
-	listRequests            *connect.Client[v1.ListRequestsRequest, v1.ListRequestsResponse]
-	decideRequest           *connect.Client[v1.DecideRequestRequest, v1.DecideRequestResponse]
-	getPause                *connect.Client[v1.GetPauseRequest, v1.GetPauseResponse]
-	setPause                *connect.Client[v1.SetPauseRequest, v1.SetPauseResponse]
-	getSettings             *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
-	updateSettings          *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
-	exportSettings          *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
-	importSettings          *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
-	getRelay                *connect.Client[v1.GetRelayRequest, v1.GetRelayResponse]
-	setRelay                *connect.Client[v1.SetRelayRequest, v1.SetRelayResponse]
-	relayOff                *connect.Client[v1.RelayOffRequest, v1.RelayOffResponse]
-	testRelay               *connect.Client[v1.TestRelayRequest, v1.TestRelayResponse]
+	getStatus                         *connect.Client[v1.GetStatusRequest, v1.GetStatusResponse]
+	watchEvents                       *connect.Client[v1.WatchEventsRequest, v1.WatchEventsResponse]
+	listDevices                       *connect.Client[v1.ListDevicesRequest, v1.ListDevicesResponse]
+	renameDevice                      *connect.Client[v1.RenameDeviceRequest, v1.RenameDeviceResponse]
+	revokeDevice                      *connect.Client[v1.RevokeDeviceRequest, v1.RevokeDeviceResponse]
+	restoreDevice                     *connect.Client[v1.RestoreDeviceRequest, v1.RestoreDeviceResponse]
+	setDeviceConfirmation             *connect.Client[v1.SetDeviceConfirmationRequest, v1.SetDeviceConfirmationResponse]
+	setDeviceRemoteSettings           *connect.Client[v1.SetDeviceRemoteSettingsRequest, v1.SetDeviceRemoteSettingsResponse]
+	setDeviceAutomaticClipboardUpdate *connect.Client[v1.SetDeviceAutomaticClipboardUpdateRequest, v1.SetDeviceAutomaticClipboardUpdateResponse]
+	setPeerAddress                    *connect.Client[v1.SetPeerAddressRequest, v1.SetPeerAddressResponse]
+	retryDevice                       *connect.Client[v1.RetryDeviceRequest, v1.RetryDeviceResponse]
+	openPairingWindow                 *connect.Client[v1.OpenPairingWindowRequest, v1.OpenPairingWindowResponse]
+	extendPairingWindow               *connect.Client[v1.ExtendPairingWindowRequest, v1.ExtendPairingWindowResponse]
+	closePairingWindow                *connect.Client[v1.ClosePairingWindowRequest, v1.ClosePairingWindowResponse]
+	listPairingCandidates             *connect.Client[v1.ListPairingCandidatesRequest, v1.ListPairingCandidatesResponse]
+	startSas                          *connect.Client[v1.StartSasRequest, v1.StartSasResponse]
+	confirmSas                        *connect.Client[v1.ConfirmSasRequest, v1.ConfirmSasResponse]
+	rejectSas                         *connect.Client[v1.RejectSasRequest, v1.RejectSasResponse]
+	getPairingQr                      *connect.Client[v1.GetPairingQrRequest, v1.GetPairingQrResponse]
+	scanPairingQr                     *connect.Client[v1.ScanPairingQrRequest, v1.ScanPairingQrResponse]
+	getClip                           *connect.Client[v1.GetClipRequest, v1.GetClipResponse]
+	setClip                           *connect.Client[v1.SetClipRequest, v1.SetClipResponse]
+	listHistory                       *connect.Client[v1.ListHistoryRequest, v1.ListHistoryResponse]
+	getHistoryItem                    *connect.Client[v1.GetHistoryItemRequest, v1.GetHistoryItemResponse]
+	getHistoryThumbnail               *connect.Client[v1.GetHistoryThumbnailRequest, v1.GetHistoryThumbnailResponse]
+	deleteHistoryItem                 *connect.Client[v1.DeleteHistoryItemRequest, v1.DeleteHistoryItemResponse]
+	clearHistory                      *connect.Client[v1.ClearHistoryRequest, v1.ClearHistoryResponse]
+	fetchHistoryItem                  *connect.Client[v1.FetchHistoryItemRequest, v1.FetchHistoryItemResponse]
+	copyHistoryItem                   *connect.Client[v1.CopyHistoryItemRequest, v1.CopyHistoryItemResponse]
+	applyHistoryItem                  *connect.Client[v1.ApplyHistoryItemRequest, v1.ApplyHistoryItemResponse]
+	sendFiles                         *connect.Client[v1.SendFilesRequest, v1.SendFilesResponse]
+	listTransfers                     *connect.Client[v1.ListTransfersRequest, v1.ListTransfersResponse]
+	cancelTransfer                    *connect.Client[v1.CancelTransferRequest, v1.CancelTransferResponse]
+	acceptTransfer                    *connect.Client[v1.AcceptTransferRequest, v1.AcceptTransferResponse]
+	rejectTransfer                    *connect.Client[v1.RejectTransferRequest, v1.RejectTransferResponse]
+	setFriendsDiscovery               *connect.Client[v1.SetFriendsDiscoveryRequest, v1.SetFriendsDiscoveryResponse]
+	startMediatedPair                 *connect.Client[v1.StartMediatedPairRequest, v1.StartMediatedPairResponse]
+	confirmMediatedPair               *connect.Client[v1.ConfirmMediatedPairRequest, v1.ConfirmMediatedPairResponse]
+	rejectMediatedPair                *connect.Client[v1.RejectMediatedPairRequest, v1.RejectMediatedPairResponse]
+	cancelMediatedPair                *connect.Client[v1.CancelMediatedPairRequest, v1.CancelMediatedPairResponse]
+	listMediatedPairs                 *connect.Client[v1.ListMediatedPairsRequest, v1.ListMediatedPairsResponse]
+	listRequests                      *connect.Client[v1.ListRequestsRequest, v1.ListRequestsResponse]
+	decideRequest                     *connect.Client[v1.DecideRequestRequest, v1.DecideRequestResponse]
+	getPause                          *connect.Client[v1.GetPauseRequest, v1.GetPauseResponse]
+	setPause                          *connect.Client[v1.SetPauseRequest, v1.SetPauseResponse]
+	getSettings                       *connect.Client[v1.GetSettingsRequest, v1.GetSettingsResponse]
+	updateSettings                    *connect.Client[v1.UpdateSettingsRequest, v1.UpdateSettingsResponse]
+	exportSettings                    *connect.Client[v1.ExportSettingsRequest, v1.ExportSettingsResponse]
+	importSettings                    *connect.Client[v1.ImportSettingsRequest, v1.ImportSettingsResponse]
+	getRelay                          *connect.Client[v1.GetRelayRequest, v1.GetRelayResponse]
+	setRelay                          *connect.Client[v1.SetRelayRequest, v1.SetRelayResponse]
+	relayOff                          *connect.Client[v1.RelayOffRequest, v1.RelayOffResponse]
+	testRelay                         *connect.Client[v1.TestRelayRequest, v1.TestRelayResponse]
 }
 
 // GetStatus calls unison.local.v1.UnisonService.GetStatus.
@@ -675,6 +702,11 @@ func (c *unisonServiceClient) RevokeDevice(ctx context.Context, req *connect.Req
 	return c.revokeDevice.CallUnary(ctx, req)
 }
 
+// RestoreDevice calls unison.local.v1.UnisonService.RestoreDevice.
+func (c *unisonServiceClient) RestoreDevice(ctx context.Context, req *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error) {
+	return c.restoreDevice.CallUnary(ctx, req)
+}
+
 // SetDeviceConfirmation calls unison.local.v1.UnisonService.SetDeviceConfirmation.
 func (c *unisonServiceClient) SetDeviceConfirmation(ctx context.Context, req *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error) {
 	return c.setDeviceConfirmation.CallUnary(ctx, req)
@@ -683,6 +715,12 @@ func (c *unisonServiceClient) SetDeviceConfirmation(ctx context.Context, req *co
 // SetDeviceRemoteSettings calls unison.local.v1.UnisonService.SetDeviceRemoteSettings.
 func (c *unisonServiceClient) SetDeviceRemoteSettings(ctx context.Context, req *connect.Request[v1.SetDeviceRemoteSettingsRequest]) (*connect.Response[v1.SetDeviceRemoteSettingsResponse], error) {
 	return c.setDeviceRemoteSettings.CallUnary(ctx, req)
+}
+
+// SetDeviceAutomaticClipboardUpdate calls
+// unison.local.v1.UnisonService.SetDeviceAutomaticClipboardUpdate.
+func (c *unisonServiceClient) SetDeviceAutomaticClipboardUpdate(ctx context.Context, req *connect.Request[v1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[v1.SetDeviceAutomaticClipboardUpdateResponse], error) {
+	return c.setDeviceAutomaticClipboardUpdate.CallUnary(ctx, req)
 }
 
 // SetPeerAddress calls unison.local.v1.UnisonService.SetPeerAddress.
@@ -916,10 +954,17 @@ type UnisonServiceHandler interface {
 	ListDevices(context.Context, *connect.Request[v1.ListDevicesRequest]) (*connect.Response[v1.ListDevicesResponse], error)
 	RenameDevice(context.Context, *connect.Request[v1.RenameDeviceRequest]) (*connect.Response[v1.RenameDeviceResponse], error)
 	RevokeDevice(context.Context, *connect.Request[v1.RevokeDeviceRequest]) (*connect.Response[v1.RevokeDeviceResponse], error)
+	// Clear the inactivity restriction of a Personal device and resume exchange
+	// under its saved settings.
+	RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error)
 	SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error)
 	// Permission of a paired device to change the confirmation flags of this
 	// device remotely.
 	SetDeviceRemoteSettings(context.Context, *connect.Request[v1.SetDeviceRemoteSettingsRequest]) (*connect.Response[v1.SetDeviceRemoteSettingsResponse], error)
+	// Whether this device updates the clipboard of a paired Personal device
+	// automatically with captured items. The preference is local to this device
+	// and can be changed while the recipient is offline.
+	SetDeviceAutomaticClipboardUpdate(context.Context, *connect.Request[v1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[v1.SetDeviceAutomaticClipboardUpdateResponse], error)
 	// Address of a paired device, entered by the user. It is tried before the
 	// discovered and cached ones, for networks where discovery does not work.
 	SetPeerAddress(context.Context, *connect.Request[v1.SetPeerAddressRequest]) (*connect.Response[v1.SetPeerAddressResponse], error)
@@ -1041,6 +1086,12 @@ func NewUnisonServiceHandler(svc UnisonServiceHandler, opts ...connect.HandlerOp
 		connect.WithSchema(unisonServiceMethods.ByName("RevokeDevice")),
 		connect.WithHandlerOptions(opts...),
 	)
+	unisonServiceRestoreDeviceHandler := connect.NewUnaryHandler(
+		UnisonServiceRestoreDeviceProcedure,
+		svc.RestoreDevice,
+		connect.WithSchema(unisonServiceMethods.ByName("RestoreDevice")),
+		connect.WithHandlerOptions(opts...),
+	)
 	unisonServiceSetDeviceConfirmationHandler := connect.NewUnaryHandler(
 		UnisonServiceSetDeviceConfirmationProcedure,
 		svc.SetDeviceConfirmation,
@@ -1051,6 +1102,12 @@ func NewUnisonServiceHandler(svc UnisonServiceHandler, opts ...connect.HandlerOp
 		UnisonServiceSetDeviceRemoteSettingsProcedure,
 		svc.SetDeviceRemoteSettings,
 		connect.WithSchema(unisonServiceMethods.ByName("SetDeviceRemoteSettings")),
+		connect.WithHandlerOptions(opts...),
+	)
+	unisonServiceSetDeviceAutomaticClipboardUpdateHandler := connect.NewUnaryHandler(
+		UnisonServiceSetDeviceAutomaticClipboardUpdateProcedure,
+		svc.SetDeviceAutomaticClipboardUpdate,
+		connect.WithSchema(unisonServiceMethods.ByName("SetDeviceAutomaticClipboardUpdate")),
 		connect.WithHandlerOptions(opts...),
 	)
 	unisonServiceSetPeerAddressHandler := connect.NewUnaryHandler(
@@ -1329,10 +1386,14 @@ func NewUnisonServiceHandler(svc UnisonServiceHandler, opts ...connect.HandlerOp
 			unisonServiceRenameDeviceHandler.ServeHTTP(w, r)
 		case UnisonServiceRevokeDeviceProcedure:
 			unisonServiceRevokeDeviceHandler.ServeHTTP(w, r)
+		case UnisonServiceRestoreDeviceProcedure:
+			unisonServiceRestoreDeviceHandler.ServeHTTP(w, r)
 		case UnisonServiceSetDeviceConfirmationProcedure:
 			unisonServiceSetDeviceConfirmationHandler.ServeHTTP(w, r)
 		case UnisonServiceSetDeviceRemoteSettingsProcedure:
 			unisonServiceSetDeviceRemoteSettingsHandler.ServeHTTP(w, r)
+		case UnisonServiceSetDeviceAutomaticClipboardUpdateProcedure:
+			unisonServiceSetDeviceAutomaticClipboardUpdateHandler.ServeHTTP(w, r)
 		case UnisonServiceSetPeerAddressProcedure:
 			unisonServiceSetPeerAddressHandler.ServeHTTP(w, r)
 		case UnisonServiceRetryDeviceProcedure:
@@ -1450,12 +1511,20 @@ func (UnimplementedUnisonServiceHandler) RevokeDevice(context.Context, *connect.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.RevokeDevice is not implemented"))
 }
 
+func (UnimplementedUnisonServiceHandler) RestoreDevice(context.Context, *connect.Request[v1.RestoreDeviceRequest]) (*connect.Response[v1.RestoreDeviceResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.RestoreDevice is not implemented"))
+}
+
 func (UnimplementedUnisonServiceHandler) SetDeviceConfirmation(context.Context, *connect.Request[v1.SetDeviceConfirmationRequest]) (*connect.Response[v1.SetDeviceConfirmationResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.SetDeviceConfirmation is not implemented"))
 }
 
 func (UnimplementedUnisonServiceHandler) SetDeviceRemoteSettings(context.Context, *connect.Request[v1.SetDeviceRemoteSettingsRequest]) (*connect.Response[v1.SetDeviceRemoteSettingsResponse], error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.SetDeviceRemoteSettings is not implemented"))
+}
+
+func (UnimplementedUnisonServiceHandler) SetDeviceAutomaticClipboardUpdate(context.Context, *connect.Request[v1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[v1.SetDeviceAutomaticClipboardUpdateResponse], error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("unison.local.v1.UnisonService.SetDeviceAutomaticClipboardUpdate is not implemented"))
 }
 
 func (UnimplementedUnisonServiceHandler) SetPeerAddress(context.Context, *connect.Request[v1.SetPeerAddressRequest]) (*connect.Response[v1.SetPeerAddressResponse], error) {

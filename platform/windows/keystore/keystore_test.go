@@ -93,6 +93,10 @@ func TestValidateName(t *testing.T) {
 		"a/b/c",
 		"name with space",
 		"under_score-1.2",
+		"com0",
+		"lpt10",
+		"clock",
+		strings.Repeat("a", maxElemLen-len(fileExt)),
 	}
 	for _, name := range valid {
 		if err := validateName(name); err != nil {
@@ -126,9 +130,17 @@ func TestValidateName(t *testing.T) {
 		"nul\x00byte",
 		"con",
 		"CON.bin",
+		"aux.tar.gz",
+		"nul.",
+		"clock$",
 		"com1",
 		"lpt9.ext",
-		strings.Repeat("a", maxElemLen),
+		"COM¹",
+		"LPT².ext",
+		"a\x7fdel",
+		"a\x1funit",
+		"com1 ",
+		strings.Repeat("a", maxElemLen-len(fileExt)+1),
 	}
 	for _, name := range invalid {
 		err := validateName(name)
@@ -211,5 +223,23 @@ func TestWriteFileReportsError(t *testing.T) {
 	}
 	if err := writeFile(filepath.Join(blocker, "store.dek.bin"), []byte("secret")); err == nil {
 		t.Fatal("writeFile below a regular file returned no error")
+	}
+}
+
+func TestWriteFileRemovesTempWhenRenameFails(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "store.dek.bin")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatalf("Mkdir: %v", err)
+	}
+	if err := writeFile(target, []byte("secret")); err == nil {
+		t.Fatal("writeFile over a directory returned no error")
+	}
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("ReadDir: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name() != filepath.Base(target) {
+		t.Fatalf("directory holds %v, want only the target directory", entries)
 	}
 }

@@ -118,9 +118,15 @@ func isDeviceName(elem string) bool {
 	case "con", "prn", "aux", "nul", "clock$":
 		return true
 	}
-	if len(base) == 4 && base[3] >= '1' && base[3] <= '9' {
-		prefix := base[:3]
-		return prefix == "com" || prefix == "lpt"
+	for _, prefix := range []string{"com", "lpt"} {
+		rest, ok := strings.CutPrefix(base, prefix)
+		if !ok {
+			continue
+		}
+		switch rest {
+		case "1", "2", "3", "4", "5", "6", "7", "8", "9", "¹", "²", "³":
+			return true
+		}
 	}
 	return false
 }

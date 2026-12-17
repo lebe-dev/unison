@@ -1,12 +1,10 @@
 # Keyboard bridge
 
-The Android app serves an interface for keyboard apps. A keyboard that is signed with the same key
-can hand the clipboard over without leaving the keyboard, and it can show the items that arrive from
-the other devices as a chip in its suggestion strip.
+A trusted keyboard can hand the clipboard over without leaving the keyboard, and it can show the
+items that arrive from other devices as a chip in its suggestion strip.
 
-The interface is a bound service in the package `app.unison`, protected by the signature permission
-`app.unison.permission.BRIDGE`. The keyboard is a separate application: Unison works without it, and
-the bridge stays inactive while no such keyboard is installed.
+The interface is a bound service in the package `app.unison`. Every AIDL call is authorized by the
+calling UID and its packages' signing certificates. Unison works without the keyboard.
 
 ## What it enables
 
@@ -21,8 +19,9 @@ the bridge stays inactive while no such keyboard is installed.
 
 ## What it needs
 
-- Both applications signed with the same certificate, because the permission is signature level. A
-  keyboard with another key cannot bind.
+- A keyboard signed with Unison's certificate, or an allowlisted package and SHA-256 signing
+  certificate pair. Release V-Board (`ru.tinyops.android.vboard`) is allowlisted and keeps its own key.
+  V-Board also verifies Unison's certificate before binding.
 - At least one paired Personal device. Without one, an item stays in the history until a device
   connects.
 - No file leaves the phone through the bridge: text and images are published, a file can only be

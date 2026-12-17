@@ -15,8 +15,17 @@ object NetworkIssues {
     /** Whether a paired device speaks a newer protocol than this client. */
     fun isNewerProtocol(device: Local.Device): Boolean = device.protocolNewer
 
+    /** Whether a paired device speaks an older protocol than this client. */
+    fun isOlderProtocol(device: Local.Device): Boolean = device.protocolOlder
+
+    /** Whether a paired device speaks another protocol than this client. */
+    fun hasProtocolMismatch(device: Local.Device): Boolean = device.protocolNewer || device.protocolOlder
+
     /** Whether the relay, when configured, speaks a newer protocol than this client. */
     fun isNewerProtocol(relay: Local.Relay?): Boolean = relay?.protocolNewer == true
+
+    /** Whether the relay, when configured, speaks an older protocol than this client. */
+    fun isOlderProtocol(relay: Local.Relay?): Boolean = relay?.protocolOlder == true
 
     /**
      * Technical details of a device that does not answer: when it stopped

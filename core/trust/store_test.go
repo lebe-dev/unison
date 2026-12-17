@@ -115,6 +115,8 @@ func TestAddAndGet(t *testing.T) {
 	peer.IntroducedBy = introducer.Public.DeviceID
 	peer.AddedAt = time.UnixMilli(1_700_000_000_000)
 	peer.LastSeenAt = time.UnixMilli(1_700_000_100_000)
+	peer.LastContactAt = time.UnixMilli(1_700_000_050_000)
+	peer.Restricted = true
 	peer.LastAddrs = []string{"192.168.1.10:5353"}
 
 	if err := ts.Add(ctx, peer); err != nil {
@@ -291,6 +293,25 @@ func TestRevocationIsPermanent(t *testing.T) {
 	}
 	if err := ts.MarkRevoked(ctx, model.DeviceID{}); !errors.Is(err, ErrInvalidPeer) {
 		t.Fatalf("revoke a zero id: got %v, want ErrInvalidPeer", err)
+	}
+
+	restored := testPeer(t, 6, model.RoleFriends)
+	restored.Name = "repaired"
+	if err := ts.Restore(ctx, restored); err != nil {
+		t.Fatalf("restore revoked peer: %v", err)
+	}
+	got, err = ts.Get(ctx, id)
+	if err != nil {
+		t.Fatalf("get restored peer: %v", err)
+	}
+	if got.Revoked || got.Role != model.RoleFriends || got.Name != "repaired" {
+		t.Fatalf("restored peer = %+v", got)
+	}
+	if err := ts.Restore(ctx, restored); !errors.Is(err, ErrPeerExists) {
+		t.Fatalf("restore active peer: got %v, want ErrPeerExists", err)
+	}
+	if err := ts.Restore(ctx, revokeUnknown); !errors.Is(err, ErrPeerNotFound) {
+		t.Fatalf("restore unknown peer: got %v, want ErrPeerNotFound", err)
 	}
 }
 
@@ -744,6 +765,12 @@ func assertPeerEqual(t *testing.T, got, want Peer) {
 	}
 	if got.LastSeenAt.UnixMilli() != want.LastSeenAt.UnixMilli() {
 		t.Errorf("last seen %v, want %v", got.LastSeenAt, want.LastSeenAt)
+	}
+	if got.LastContactAt.UnixMilli() != want.LastContactAt.UnixMilli() {
+		t.Errorf("last contact %v, want %v", got.LastContactAt, want.LastContactAt)
+	}
+	if got.Restricted != want.Restricted {
+		t.Errorf("restricted %t, want %t", got.Restricted, want.Restricted)
 	}
 	if !slices.Equal(got.LastAddrs, want.LastAddrs) {
 		t.Errorf("addresses %q, want %q", got.LastAddrs, want.LastAddrs)

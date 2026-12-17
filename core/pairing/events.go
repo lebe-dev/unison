@@ -77,6 +77,8 @@ type Event struct {
 	Method Method
 	// Addr is the candidate address, set on EventCandidate.
 	Addr string
+	// Bearer is the transport of the candidate, set on EventCandidate.
+	Bearer Bearer
 	// TXT is the candidate service metadata, set on EventCandidate.
 	TXT map[string]string
 	// DeviceID identifies the peer of a request or of a result.
@@ -89,6 +91,15 @@ type Event struct {
 	Role model.Role
 	// SAS is the short authentication string to show, set on EventRequest.
 	SAS SAS
+	// ProtocolVersion is the protocol version of the peer, set on EventFailed
+	// when Err is ErrIncompatibleVersion.
+	ProtocolVersion uint32
+	// ProtocolNewer reports that the peer speaks a newer protocol version, so
+	// this device needs an update.
+	ProtocolNewer bool
+	// ProtocolOlder reports that the peer speaks an older protocol version, so
+	// that device needs an update.
+	ProtocolOlder bool
 	// Err reports why an exchange failed, set on EventFailed.
 	Err error
 }

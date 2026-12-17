@@ -317,32 +317,36 @@ func (c *testClient) deliver(data []byte) bool {
 
 // send sends one datagram to a mailbox.
 func (c *testClient) send(id mailboxID, payload []byte) error {
-	frame := &relayv1.Frame{Body: &relayv1.Frame_Datagram{Datagram: &relayv1.Datagram{
+	return c.sendRawFrame(&relayv1.Frame{Body: &relayv1.Frame_Datagram{Datagram: &relayv1.Datagram{
 		MailboxId: id[:],
 		Payload:   payload,
-	}}}
-	data, err := proto.Marshal(frame)
-	if err != nil {
-		return err
-	}
-	if c.conn != nil {
-		return c.conn.SendDatagram(data)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), testTimeout)
-	defer cancel()
-	return c.sock.Write(ctx, websocket.MessageBinary, data)
+	}}})
 }
 
 // update sends a replacement of the mailbox set.
 func (c *testClient) update(seq uint64, boxes ...mailboxID) error {
-	frame := &relayv1.Frame{Body: &relayv1.Frame_Update{Update: &relayv1.Update{
+	return c.updateIDs(seq, wireMailboxes(boxes))
+}
+
+// updateIDs sends a replacement with raw mailbox ids.
+func (c *testClient) updateIDs(seq uint64, boxes [][]byte) error {
+	return c.sendRawFrame(&relayv1.Frame{Body: &relayv1.Frame_Update{Update: &relayv1.Update{
 		Seq:        seq,
-		MailboxIds: wireMailboxes(boxes),
-	}}}
+		MailboxIds: boxes,
+	}}})
+}
+
+// sendRawFrame encodes a frame and sends it like a datagram.
+func (c *testClient) sendRawFrame(frame *relayv1.Frame) error {
 	data, err := proto.Marshal(frame)
 	if err != nil {
 		return err
 	}
+	return c.sendRaw(data)
+}
+
+// sendRaw sends frame bytes like a datagram.
+func (c *testClient) sendRaw(data []byte) error {
 	if c.conn != nil {
 		return c.conn.SendDatagram(data)
 	}

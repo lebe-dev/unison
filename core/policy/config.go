@@ -16,10 +16,15 @@ const (
 	// DefaultRelayMaxSize is the eager limit over the relay or a metered
 	// network.
 	DefaultRelayMaxSize int64 = 1 << 20
+	// DefaultBluetoothMaxSize is the eager limit of text over Bluetooth.
+	DefaultBluetoothMaxSize int64 = 64 << 10
 )
 
 // RelayMaxSizeKey is the settings key of the eager limit over the relay.
 const RelayMaxSizeKey = "policy.relay.max_size"
+
+// BluetoothMaxSizeKey is the settings key of the text limit over Bluetooth.
+const BluetoothMaxSizeKey = "policy.bluetooth.max_size"
 
 // RelayFilesKey is the settings key of the rule for files over the relay.
 const RelayFilesKey = "policy.relay.files_on_request"
@@ -82,6 +87,9 @@ type Config struct {
 	Roaming Row
 	// DataSaver is the row of a network with the system data saver on.
 	DataSaver Row
+	// Bluetooth is the policy for text over the Bluetooth path. Images and
+	// files never use the path, so they have no cell.
+	Bluetooth Cell
 	// RelayMaxSize limits the item fetched eagerly over the relay.
 	RelayMaxSize int64
 	// RelayFilesOnRequest keeps files in the history when they would travel
@@ -91,7 +99,8 @@ type Config struct {
 
 // Default returns the default configuration of a device: text is applied on
 // every network, images up to the eager limit, files only on request, and the
-// relay is off where the network is restricted.
+// relay is off where the network is restricted. Text below the Bluetooth limit
+// is applied over Bluetooth.
 func Default() Config {
 	return Config{
 		Unmetered: Row{
@@ -120,6 +129,7 @@ func Default() Config {
 		},
 		RelayMaxSize:        DefaultRelayMaxSize,
 		RelayFilesOnRequest: true,
+		Bluetooth:           Cell{Action: ActionAutoApply, MaxSize: DefaultBluetoothMaxSize},
 	}
 }
 
@@ -175,7 +185,24 @@ func (c Config) Validate() error {
 	if c.RelayMaxSize <= 0 {
 		errs = append(errs, fmt.Errorf("policy: %s: size limit must be positive", RelayMaxSizeKey))
 	}
+	errs = append(errs, validateBluetooth(c.Bluetooth)...)
 	return errors.Join(errs...)
+}
+
+// validateBluetooth checks the Bluetooth cell. Text above its limit stays
+// metadata-only.
+func validateBluetooth(cell Cell) []error {
+	var errs []error
+	if cell.Action > ActionAutoApply {
+		errs = append(errs, fmt.Errorf("policy: %s: unknown action %d", BluetoothMaxSizeKey, cell.Action))
+	}
+	if cell.MaxSize < 0 {
+		errs = append(errs, fmt.Errorf("policy: %s: negative size limit", BluetoothMaxSizeKey))
+	}
+	if cell.Action == ActionAutoApply && cell.MaxSize == 0 {
+		errs = append(errs, fmt.Errorf("policy: %s: automatic apply without a size limit", BluetoothMaxSizeKey))
+	}
+	return errs
 }
 
 // ModeKey returns the settings key of the action of kind under condition.
@@ -258,6 +285,16 @@ func LoadConfig(ctx context.Context, s Settings) (Config, error) {
 	}
 	cfg.RelayFilesOnRequest = filesOnRequest
 
+	bluetoothMax, err := s.GetInt(ctx, BluetoothMaxSizeKey, cfg.Bluetooth.MaxSize)
+	if err != nil {
+		return Config{}, err
+	}
+	if bluetoothMax <= 0 {
+		errs = append(errs, fmt.Errorf("policy: %s: size limit must be positive, got %d", BluetoothMaxSizeKey, bluetoothMax))
+	} else {
+		cfg.Bluetooth.MaxSize = bluetoothMax
+	}
+
 	if err := cfg.Validate(); err != nil {
 		errs = append(errs, err)
 	}
@@ -276,7 +313,7 @@ func Keys() []string {
 			keys = append(keys, ModeKey(condition, kind), MaxSizeKey(condition, kind))
 		}
 	}
-	keys = append(keys, RelayMaxSizeKey, RelayFilesKey)
+	keys = append(keys, RelayMaxSizeKey, RelayFilesKey, BluetoothMaxSizeKey)
 	slices.Sort(keys)
 	return keys
 }

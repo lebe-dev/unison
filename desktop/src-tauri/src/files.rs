@@ -80,9 +80,10 @@ async fn reveal(paths: &[String]) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 async fn reveal(paths: &[String]) -> Result<(), String> {
+    let explorer = explorer_path();
     for path in paths {
         let select = format!("/select,{path}");
-        run("explorer.exe", &[select.as_str()])?;
+        run(&explorer, &[select.as_str()])?;
     }
     Ok(())
 }
@@ -112,10 +113,18 @@ async fn open(paths: &[String]) -> Result<(), String> {
 
 #[cfg(target_os = "windows")]
 async fn open(paths: &[String]) -> Result<(), String> {
+    let explorer = explorer_path();
     for path in paths {
-        run("explorer.exe", &[path.as_str()])?;
+        run(&explorer, &[path.as_str()])?;
     }
     Ok(())
+}
+
+/// explorer_path returns the absolute path of Explorer in the Windows
+/// directory.
+#[cfg(target_os = "windows")]
+fn explorer_path() -> std::path::PathBuf {
+    crate::winutil::windows_binary(std::env::var_os("SystemRoot"), "explorer.exe")
 }
 
 /// open hands the paths to the desktop, which starts the app of each type. The
@@ -158,12 +167,12 @@ fn run(program: &str, args: &[&str]) -> Result<(), String> {
 /// The Explorer of Windows reports a failure even when it works, so the call
 /// only checks that the shell could be started.
 #[cfg(target_os = "windows")]
-fn run(program: &str, args: &[&str]) -> Result<(), String> {
+fn run(program: &Path, args: &[&str]) -> Result<(), String> {
     Command::new(program)
         .args(args)
         .spawn()
         .map(|_| ())
-        .map_err(|err| unexpected(format!("cannot run {program}: {err}")))
+        .map_err(|err| unexpected(format!("cannot run {}: {err}", program.display())))
 }
 
 /// file_manager is the interface the desktop file managers implement.

@@ -16,8 +16,7 @@ import kotlinx.coroutines.cancel
 /**
  * Bound service that serves the keyboard bridge.
  *
- * The signature permission keeps foreign apps from binding; every call is also
- * checked against the signature of its caller.
+ * Binding does not authorize a client. UnisonBridge verifies the caller on each AIDL call.
  */
 class BridgeService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

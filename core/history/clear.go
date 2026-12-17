@@ -15,10 +15,11 @@ import (
 
 // clearEntry is the part of a live entry that a tombstone copies.
 type clearEntry struct {
-	id        model.ClipID
-	expiresAt time.Time
-	kind      model.Kind
-	source    model.Source
+	id         model.ClipID
+	expiresAt  time.Time
+	kind       model.Kind
+	source     model.Source
+	screenshot bool
 }
 
 // Clear records a tombstone for every live entry and returns their number. The
@@ -46,8 +47,10 @@ func (s *Store) Clear(ctx context.Context) (int, error) {
 		}
 
 		const query = `
-			INSERT INTO history_items (origin, seq, id, created_at, expires_at, kind, source, deleted, payload)
-			VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)`
+			INSERT INTO history_items (
+				origin, seq, id, created_at, expires_at, kind, source, screenshot, deleted, payload
+			)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)`
 		for i, entry := range entries {
 			seq := first + uint64(i)
 			sealed, err := s.db.Sealer().Seal(itemsTable, rowKey(s.origin, seq), data)
@@ -62,6 +65,7 @@ func (s *Store) Clear(ctx context.Context) (int, error) {
 				entry.expiresAt.UnixMilli(),
 				int64(entry.kind),
 				int64(entry.source),
+				boolInt(entry.screenshot),
 				sealed,
 			); err != nil {
 				return fmt.Errorf("history: write tombstone: %w", err)
@@ -83,7 +87,7 @@ func (s *Store) Clear(ctx context.Context) (int, error) {
 // liveEntries returns the entries a clear hides, oldest first.
 func liveEntries(ctx context.Context, tx *sql.Tx, now int64) ([]clearEntry, error) {
 	const query = `
-		SELECT i.id, i.expires_at, i.kind, i.source
+		SELECT i.id, i.expires_at, i.kind, i.source, i.screenshot
 		FROM history_items AS i` + liveCondition + `
 		ORDER BY i.created_at, i.seq`
 
@@ -96,13 +100,14 @@ func liveEntries(ctx context.Context, tx *sql.Tx, now int64) ([]clearEntry, erro
 	var entries []clearEntry
 	for rows.Next() {
 		var (
-			entry   clearEntry
-			id      []byte
-			expires int64
-			kind    int64
-			source  int64
+			entry      clearEntry
+			id         []byte
+			expires    int64
+			kind       int64
+			source     int64
+			screenshot int
 		)
-		if err := rows.Scan(&id, &expires, &kind, &source); err != nil {
+		if err := rows.Scan(&id, &expires, &kind, &source, &screenshot); err != nil {
 			return nil, fmt.Errorf("history: read live entry: %w", err)
 		}
 		if len(id) != len(entry.id) {
@@ -112,6 +117,7 @@ func liveEntries(ctx context.Context, tx *sql.Tx, now int64) ([]clearEntry, erro
 		entry.expiresAt = timeFromUnixMilli(expires)
 		entry.kind = model.Kind(kind)
 		entry.source = model.Source(source)
+		entry.screenshot = screenshot == 1
 		entries = append(entries, entry)
 	}
 	if err := rows.Err(); err != nil {

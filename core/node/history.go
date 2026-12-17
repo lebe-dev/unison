@@ -33,14 +33,15 @@ func (p payloads) Open(ctx context.Context, hash [32]byte) (history.Payload, err
 // openHistory creates the history of the node.
 func (n *Node) openHistory(db *store.Store, origin model.DeviceID) (*history.Store, error) {
 	hist, err := history.New(history.Options{
-		Store:     db,
-		Origin:    origin,
-		Payloads:  payloads{blobs: n.blobs},
-		Clipboard: n.cfg.Clipboard,
-		Fetch:     n.fetchPayload,
-		Clock:     n.clock,
-		Logger:    n.log,
-		OnChange:  n.historyChanged,
+		Store:      db,
+		Origin:     origin,
+		Payloads:   payloads{blobs: n.blobs},
+		Clipboard:  n.cfg.Clipboard,
+		Fetch:      n.fetchPayload,
+		Restricted: n.peerRestricted,
+		Clock:      n.clock,
+		Logger:     n.log,
+		OnChange:   n.historyChanged,
 	})
 	if err != nil {
 		return nil, err
@@ -95,6 +96,14 @@ func (n *Node) installHistory(_ context.Context, sess *session.Session) error {
 // the history. The answer is handled by the session handlers.
 func (n *Node) startHistorySync(sess *session.Session) {
 	if n.history == nil {
+		return
+	}
+	restricted, err := n.peerRestricted(n.ctx, sess.DeviceID())
+	if err != nil {
+		n.log.Warn("reading the inactivity restriction failed", "peer", sess.DeviceID(), "error", err)
+		return
+	}
+	if restricted {
 		return
 	}
 

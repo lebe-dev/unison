@@ -254,6 +254,10 @@ public final class Local {
      * <code>PATH_RELAY = 2;</code>
      */
     PATH_RELAY(2),
+    /**
+     * <code>PATH_BLUETOOTH = 3;</code>
+     */
+    PATH_BLUETOOTH(3),
     UNRECOGNIZED(-1),
     ;
 
@@ -269,6 +273,10 @@ public final class Local {
      * <code>PATH_RELAY = 2;</code>
      */
     public static final int PATH_RELAY_VALUE = 2;
+    /**
+     * <code>PATH_BLUETOOTH = 3;</code>
+     */
+    public static final int PATH_BLUETOOTH_VALUE = 3;
 
 
     @java.lang.Override
@@ -294,6 +302,7 @@ public final class Local {
         case 0: return PATH_UNSPECIFIED;
         case 1: return PATH_LAN;
         case 2: return PATH_RELAY;
+        case 3: return PATH_BLUETOOTH;
         default: return null;
       }
     }
@@ -333,6 +342,226 @@ public final class Local {
     }
 
     // @@protoc_insertion_point(enum_scope:unison.local.v1.Path)
+  }
+
+  /**
+   * <pre>
+   * Permission of the operating system for Bluetooth.
+   * </pre>
+   *
+   * Protobuf enum {@code unison.local.v1.BluetoothPermission}
+   */
+  public enum BluetoothPermission
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <pre>
+     * The backend did not report the permission yet.
+     * </pre>
+     *
+     * <code>BLUETOOTH_PERMISSION_UNSPECIFIED = 0;</code>
+     */
+    BLUETOOTH_PERMISSION_UNSPECIFIED(0),
+    /**
+     * <code>BLUETOOTH_PERMISSION_GRANTED = 1;</code>
+     */
+    BLUETOOTH_PERMISSION_GRANTED(1),
+    /**
+     * <code>BLUETOOTH_PERMISSION_DENIED = 2;</code>
+     */
+    BLUETOOTH_PERMISSION_DENIED(2),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <pre>
+     * The backend did not report the permission yet.
+     * </pre>
+     *
+     * <code>BLUETOOTH_PERMISSION_UNSPECIFIED = 0;</code>
+     */
+    public static final int BLUETOOTH_PERMISSION_UNSPECIFIED_VALUE = 0;
+    /**
+     * <code>BLUETOOTH_PERMISSION_GRANTED = 1;</code>
+     */
+    public static final int BLUETOOTH_PERMISSION_GRANTED_VALUE = 1;
+    /**
+     * <code>BLUETOOTH_PERMISSION_DENIED = 2;</code>
+     */
+    public static final int BLUETOOTH_PERMISSION_DENIED_VALUE = 2;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        return com.google.protobuf.Internal.throwCannotGetNumberOfUnrecognized();
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static BluetoothPermission valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static BluetoothPermission forNumber(int value) {
+      switch (value) {
+        case 0: return BLUETOOTH_PERMISSION_UNSPECIFIED;
+        case 1: return BLUETOOTH_PERMISSION_GRANTED;
+        case 2: return BLUETOOTH_PERMISSION_DENIED;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<BluetoothPermission>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        BluetoothPermission> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<BluetoothPermission>() {
+            @java.lang.Override
+            public BluetoothPermission findValueByNumber(int number) {
+              return BluetoothPermission.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier 
+        internalGetVerifier() {
+      return BluetoothPermissionVerifier.INSTANCE;
+    }
+
+    private static final class BluetoothPermissionVerifier implements 
+         com.google.protobuf.Internal.EnumVerifier { 
+            static final com.google.protobuf.Internal.EnumVerifier
+                INSTANCE = new BluetoothPermissionVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return BluetoothPermission.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private BluetoothPermission(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:unison.local.v1.BluetoothPermission)
+  }
+
+  /**
+   * <pre>
+   * State of the local Bluetooth adapter.
+   * </pre>
+   *
+   * Protobuf enum {@code unison.local.v1.BluetoothAdapter}
+   */
+  public enum BluetoothAdapter
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <pre>
+     * The backend did not report the adapter yet.
+     * </pre>
+     *
+     * <code>BLUETOOTH_ADAPTER_UNSPECIFIED = 0;</code>
+     */
+    BLUETOOTH_ADAPTER_UNSPECIFIED(0),
+    /**
+     * <code>BLUETOOTH_ADAPTER_OFF = 1;</code>
+     */
+    BLUETOOTH_ADAPTER_OFF(1),
+    /**
+     * <code>BLUETOOTH_ADAPTER_ON = 2;</code>
+     */
+    BLUETOOTH_ADAPTER_ON(2),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <pre>
+     * The backend did not report the adapter yet.
+     * </pre>
+     *
+     * <code>BLUETOOTH_ADAPTER_UNSPECIFIED = 0;</code>
+     */
+    public static final int BLUETOOTH_ADAPTER_UNSPECIFIED_VALUE = 0;
+    /**
+     * <code>BLUETOOTH_ADAPTER_OFF = 1;</code>
+     */
+    public static final int BLUETOOTH_ADAPTER_OFF_VALUE = 1;
+    /**
+     * <code>BLUETOOTH_ADAPTER_ON = 2;</code>
+     */
+    public static final int BLUETOOTH_ADAPTER_ON_VALUE = 2;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        return com.google.protobuf.Internal.throwCannotGetNumberOfUnrecognized();
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static BluetoothAdapter valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static BluetoothAdapter forNumber(int value) {
+      switch (value) {
+        case 0: return BLUETOOTH_ADAPTER_UNSPECIFIED;
+        case 1: return BLUETOOTH_ADAPTER_OFF;
+        case 2: return BLUETOOTH_ADAPTER_ON;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<BluetoothAdapter>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        BluetoothAdapter> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<BluetoothAdapter>() {
+            @java.lang.Override
+            public BluetoothAdapter findValueByNumber(int number) {
+              return BluetoothAdapter.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier 
+        internalGetVerifier() {
+      return BluetoothAdapterVerifier.INSTANCE;
+    }
+
+    private static final class BluetoothAdapterVerifier implements 
+         com.google.protobuf.Internal.EnumVerifier { 
+            static final com.google.protobuf.Internal.EnumVerifier
+                INSTANCE = new BluetoothAdapterVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return BluetoothAdapter.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private BluetoothAdapter(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:unison.local.v1.BluetoothAdapter)
   }
 
   /**
@@ -559,6 +788,132 @@ public final class Local {
 
   /**
    * <pre>
+   * Screenshot selection for image history queries.
+   * </pre>
+   *
+   * Protobuf enum {@code unison.local.v1.ScreenshotFilter}
+   */
+  public enum ScreenshotFilter
+      implements com.google.protobuf.Internal.EnumLite {
+    /**
+     * <pre>
+     * Do not filter images by the screenshot flag.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_UNSPECIFIED = 0;</code>
+     */
+    SCREENSHOT_FILTER_UNSPECIFIED(0),
+    /**
+     * <pre>
+     * Return screenshots only.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_ONLY = 1;</code>
+     */
+    SCREENSHOT_FILTER_ONLY(1),
+    /**
+     * <pre>
+     * Return images that are not screenshots.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_EXCLUDE = 2;</code>
+     */
+    SCREENSHOT_FILTER_EXCLUDE(2),
+    UNRECOGNIZED(-1),
+    ;
+
+    /**
+     * <pre>
+     * Do not filter images by the screenshot flag.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_UNSPECIFIED = 0;</code>
+     */
+    public static final int SCREENSHOT_FILTER_UNSPECIFIED_VALUE = 0;
+    /**
+     * <pre>
+     * Return screenshots only.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_ONLY = 1;</code>
+     */
+    public static final int SCREENSHOT_FILTER_ONLY_VALUE = 1;
+    /**
+     * <pre>
+     * Return images that are not screenshots.
+     * </pre>
+     *
+     * <code>SCREENSHOT_FILTER_EXCLUDE = 2;</code>
+     */
+    public static final int SCREENSHOT_FILTER_EXCLUDE_VALUE = 2;
+
+
+    @java.lang.Override
+    public final int getNumber() {
+      if (this == UNRECOGNIZED) {
+        return com.google.protobuf.Internal.throwCannotGetNumberOfUnrecognized();
+      }
+      return value;
+    }
+
+    /**
+     * @param value The number of the enum to look for.
+     * @return The enum associated with the given number.
+     * @deprecated Use {@link #forNumber(int)} instead.
+     */
+    @java.lang.Deprecated
+    public static ScreenshotFilter valueOf(int value) {
+      return forNumber(value);
+    }
+
+    public static ScreenshotFilter forNumber(int value) {
+      switch (value) {
+        case 0: return SCREENSHOT_FILTER_UNSPECIFIED;
+        case 1: return SCREENSHOT_FILTER_ONLY;
+        case 2: return SCREENSHOT_FILTER_EXCLUDE;
+        default: return null;
+      }
+    }
+
+    public static com.google.protobuf.Internal.EnumLiteMap<ScreenshotFilter>
+        internalGetValueMap() {
+      return internalValueMap;
+    }
+    private static final com.google.protobuf.Internal.EnumLiteMap<
+        ScreenshotFilter> internalValueMap =
+          new com.google.protobuf.Internal.EnumLiteMap<ScreenshotFilter>() {
+            @java.lang.Override
+            public ScreenshotFilter findValueByNumber(int number) {
+              return ScreenshotFilter.forNumber(number);
+            }
+          };
+
+    public static com.google.protobuf.Internal.EnumVerifier 
+        internalGetVerifier() {
+      return ScreenshotFilterVerifier.INSTANCE;
+    }
+
+    private static final class ScreenshotFilterVerifier implements 
+         com.google.protobuf.Internal.EnumVerifier { 
+            static final com.google.protobuf.Internal.EnumVerifier
+                INSTANCE = new ScreenshotFilterVerifier();
+            @java.lang.Override
+            public boolean isInRange(int number) {
+              return ScreenshotFilter.forNumber(number) != null;
+            }
+          };
+
+    private final int value;
+
+    private ScreenshotFilter(int value) {
+      this.value = value;
+    }
+
+    // @@protoc_insertion_point(enum_scope:unison.local.v1.ScreenshotFilter)
+  }
+
+  /**
+   * <pre>
    * Kind of a daemon event.
    * </pre>
    *
@@ -676,8 +1031,8 @@ public final class Local {
     EVENT_KIND_HISTORY(13),
     /**
      * <pre>
-     * The confirmation flags of a paired device changed, on this device or on
-     * that one.
+     * The confirmation flags or restriction state of a paired device changed, on
+     * this device or on that one.
      * </pre>
      *
      * <code>EVENT_KIND_DEVICE_UPDATED = 14;</code>
@@ -724,6 +1079,14 @@ public final class Local {
      * <code>EVENT_KIND_MEDIATED_PAIR_CANCELED = 19;</code>
      */
     EVENT_KIND_MEDIATED_PAIR_CANCELED(19),
+    /**
+     * <pre>
+     * The Bluetooth path changed its state.
+     * </pre>
+     *
+     * <code>EVENT_KIND_BLUETOOTH = 20;</code>
+     */
+    EVENT_KIND_BLUETOOTH(20),
     UNRECOGNIZED(-1),
     ;
 
@@ -837,8 +1200,8 @@ public final class Local {
     public static final int EVENT_KIND_HISTORY_VALUE = 13;
     /**
      * <pre>
-     * The confirmation flags of a paired device changed, on this device or on
-     * that one.
+     * The confirmation flags or restriction state of a paired device changed, on
+     * this device or on that one.
      * </pre>
      *
      * <code>EVENT_KIND_DEVICE_UPDATED = 14;</code>
@@ -885,6 +1248,14 @@ public final class Local {
      * <code>EVENT_KIND_MEDIATED_PAIR_CANCELED = 19;</code>
      */
     public static final int EVENT_KIND_MEDIATED_PAIR_CANCELED_VALUE = 19;
+    /**
+     * <pre>
+     * The Bluetooth path changed its state.
+     * </pre>
+     *
+     * <code>EVENT_KIND_BLUETOOTH = 20;</code>
+     */
+    public static final int EVENT_KIND_BLUETOOTH_VALUE = 20;
 
 
     @java.lang.Override
@@ -927,6 +1298,7 @@ public final class Local {
         case 17: return EVENT_KIND_MEDIATED_PAIR_UPDATED;
         case 18: return EVENT_KIND_MEDIATED_PAIR_COMPLETED;
         case 19: return EVENT_KIND_MEDIATED_PAIR_CANCELED;
+        case 20: return EVENT_KIND_BLUETOOTH;
         default: return null;
       }
     }
@@ -991,6 +1363,14 @@ public final class Local {
      * <code>FAILURE_REASON_UNREACHABLE = 1;</code>
      */
     FAILURE_REASON_UNREACHABLE(1),
+    /**
+     * <pre>
+     * The other device speaks another protocol version.
+     * </pre>
+     *
+     * <code>FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;</code>
+     */
+    FAILURE_REASON_INCOMPATIBLE_PROTOCOL(2),
     UNRECOGNIZED(-1),
     ;
 
@@ -1007,6 +1387,14 @@ public final class Local {
      * <code>FAILURE_REASON_UNREACHABLE = 1;</code>
      */
     public static final int FAILURE_REASON_UNREACHABLE_VALUE = 1;
+    /**
+     * <pre>
+     * The other device speaks another protocol version.
+     * </pre>
+     *
+     * <code>FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;</code>
+     */
+    public static final int FAILURE_REASON_INCOMPATIBLE_PROTOCOL_VALUE = 2;
 
 
     @java.lang.Override
@@ -1031,6 +1419,7 @@ public final class Local {
       switch (value) {
         case 0: return FAILURE_REASON_UNSPECIFIED;
         case 1: return FAILURE_REASON_UNREACHABLE;
+        case 2: return FAILURE_REASON_INCOMPATIBLE_PROTOCOL;
         default: return null;
       }
     }
@@ -3449,6 +3838,856 @@ public final class Local {
     }
   }
 
+  public interface BluetoothStateOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.local.v1.BluetoothState)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * The platform provides a Bluetooth backend.
+     * </pre>
+     *
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @return The supported.
+     */
+    boolean getSupported();
+
+    /**
+     * <pre>
+     * The user turned the path on. The path may stay down while the adapter is
+     * off or the permission is missing.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @return The enabled.
+     */
+    boolean getEnabled();
+
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+     * @return The preferText.
+     */
+    boolean getPreferText();
+
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @return The enum numeric value on the wire for permission.
+     */
+    int getPermissionValue();
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @return The permission.
+     */
+    unison.local.v1.Local.BluetoothPermission getPermission();
+
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @return The enum numeric value on the wire for adapter.
+     */
+    int getAdapterValue();
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @return The adapter.
+     */
+    unison.local.v1.Local.BluetoothAdapter getAdapter();
+
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    java.lang.String getDetail();
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    com.google.protobuf.ByteString
+        getDetailBytes();
+  }
+  /**
+   * <pre>
+   * State of the Bluetooth path of this device. Bluetooth carries clipboard text
+   * only, so images and files keep using the local network or the relay.
+   * </pre>
+   *
+   * Protobuf type {@code unison.local.v1.BluetoothState}
+   */
+  public  static final class BluetoothState extends
+      com.google.protobuf.GeneratedMessageLite<
+          BluetoothState, BluetoothState.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.local.v1.BluetoothState)
+      BluetoothStateOrBuilder {
+    private BluetoothState() {
+      detail_ = "";
+    }
+    public static final int SUPPORTED_FIELD_NUMBER = 1;
+    private boolean supported_;
+    /**
+     * <pre>
+     * The platform provides a Bluetooth backend.
+     * </pre>
+     *
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @return The supported.
+     */
+    @java.lang.Override
+    public boolean getSupported() {
+      return supported_;
+    }
+    /**
+     * <pre>
+     * The platform provides a Bluetooth backend.
+     * </pre>
+     *
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     * @param value The supported to set.
+     */
+    private void setSupported(boolean value) {
+      
+      supported_ = value;
+    }
+    /**
+     * <pre>
+     * The platform provides a Bluetooth backend.
+     * </pre>
+     *
+     * <code>bool supported = 1 [json_name = "supported"];</code>
+     */
+    private void clearSupported() {
+
+      supported_ = false;
+    }
+
+    public static final int ENABLED_FIELD_NUMBER = 2;
+    private boolean enabled_;
+    /**
+     * <pre>
+     * The user turned the path on. The path may stay down while the adapter is
+     * off or the permission is missing.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @return The enabled.
+     */
+    @java.lang.Override
+    public boolean getEnabled() {
+      return enabled_;
+    }
+    /**
+     * <pre>
+     * The user turned the path on. The path may stay down while the adapter is
+     * off or the permission is missing.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @param value The enabled to set.
+     */
+    private void setEnabled(boolean value) {
+      
+      enabled_ = value;
+    }
+    /**
+     * <pre>
+     * The user turned the path on. The path may stay down while the adapter is
+     * off or the permission is missing.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     */
+    private void clearEnabled() {
+
+      enabled_ = false;
+    }
+
+    public static final int PREFER_TEXT_FIELD_NUMBER = 3;
+    private boolean preferText_;
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+     * @return The preferText.
+     */
+    @java.lang.Override
+    public boolean getPreferText() {
+      return preferText_;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+     * @param value The preferText to set.
+     */
+    private void setPreferText(boolean value) {
+      
+      preferText_ = value;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+     */
+    private void clearPreferText() {
+
+      preferText_ = false;
+    }
+
+    public static final int PERMISSION_FIELD_NUMBER = 4;
+    private int permission_;
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @return The enum numeric value on the wire for permission.
+     */
+    @java.lang.Override
+    public int getPermissionValue() {
+      return permission_;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @return The permission.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothPermission getPermission() {
+      unison.local.v1.Local.BluetoothPermission result = unison.local.v1.Local.BluetoothPermission.forNumber(permission_);
+      return result == null ? unison.local.v1.Local.BluetoothPermission.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @param value The enum numeric value on the wire for permission to set.
+     */
+    private void setPermissionValue(int value) {
+        permission_ = value;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     * @param value The permission to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setPermission(unison.local.v1.Local.BluetoothPermission value) {
+      permission_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+     */
+    private void clearPermission() {
+
+      permission_ = 0;
+    }
+
+    public static final int ADAPTER_FIELD_NUMBER = 5;
+    private int adapter_;
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @return The enum numeric value on the wire for adapter.
+     */
+    @java.lang.Override
+    public int getAdapterValue() {
+      return adapter_;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @return The adapter.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothAdapter getAdapter() {
+      unison.local.v1.Local.BluetoothAdapter result = unison.local.v1.Local.BluetoothAdapter.forNumber(adapter_);
+      return result == null ? unison.local.v1.Local.BluetoothAdapter.UNRECOGNIZED : result;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @param value The enum numeric value on the wire for adapter to set.
+     */
+    private void setAdapterValue(int value) {
+        adapter_ = value;
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     * @param value The adapter to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setAdapter(unison.local.v1.Local.BluetoothAdapter value) {
+      adapter_ = value.getNumber();
+
+    }
+    /**
+     * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+     */
+    private void clearAdapter() {
+
+      adapter_ = 0;
+    }
+
+    public static final int DETAIL_FIELD_NUMBER = 6;
+    private java.lang.String detail_;
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @return The detail.
+     */
+    @java.lang.Override
+    public java.lang.String getDetail() {
+      return detail_;
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @return The bytes for detail.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDetailBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(detail_);
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @param value The detail to set.
+     */
+    private void setDetail(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      detail_ = value;
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     */
+    private void clearDetail() {
+
+      detail_ = getDefaultInstance().getDetail();
+    }
+    /**
+     * <pre>
+     * Short explanation of an unavailable state, in English. Empty when the path
+     * can run.
+     * </pre>
+     *
+     * <code>string detail = 6 [json_name = "detail"];</code>
+     * @param value The bytes for detail to set.
+     */
+    private void setDetailBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      detail_ = value.toStringUtf8();
+
+    }
+
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.local.v1.Local.BluetoothState parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.local.v1.Local.BluetoothState parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.BluetoothState parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.local.v1.Local.BluetoothState prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * <pre>
+     * State of the Bluetooth path of this device. Bluetooth carries clipboard text
+     * only, so images and files keep using the local network or the relay.
+     * </pre>
+     *
+     * Protobuf type {@code unison.local.v1.BluetoothState}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.local.v1.Local.BluetoothState, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.local.v1.BluetoothState)
+        unison.local.v1.Local.BluetoothStateOrBuilder {
+      // Construct using unison.local.v1.Local.BluetoothState.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * The platform provides a Bluetooth backend.
+       * </pre>
+       *
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @return The supported.
+       */
+      @java.lang.Override
+      public boolean getSupported() {
+        return instance.getSupported();
+      }
+      /**
+       * <pre>
+       * The platform provides a Bluetooth backend.
+       * </pre>
+       *
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @param value The supported to set.
+       * @return This builder for chaining.
+       */
+      public Builder setSupported(boolean value) {
+        copyOnWrite();
+        instance.setSupported(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The platform provides a Bluetooth backend.
+       * </pre>
+       *
+       * <code>bool supported = 1 [json_name = "supported"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearSupported() {
+        copyOnWrite();
+        instance.clearSupported();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * The user turned the path on. The path may stay down while the adapter is
+       * off or the permission is missing.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @return The enabled.
+       */
+      @java.lang.Override
+      public boolean getEnabled() {
+        return instance.getEnabled();
+      }
+      /**
+       * <pre>
+       * The user turned the path on. The path may stay down while the adapter is
+       * off or the permission is missing.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @param value The enabled to set.
+       * @return This builder for chaining.
+       */
+      public Builder setEnabled(boolean value) {
+        copyOnWrite();
+        instance.setEnabled(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The user turned the path on. The path may stay down while the adapter is
+       * off or the permission is missing.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearEnabled() {
+        copyOnWrite();
+        instance.clearEnabled();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+       * @return The preferText.
+       */
+      @java.lang.Override
+      public boolean getPreferText() {
+        return instance.getPreferText();
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+       * @param value The preferText to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPreferText(boolean value) {
+        copyOnWrite();
+        instance.setPreferText(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool prefer_text = 3 [json_name = "preferText"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPreferText() {
+        copyOnWrite();
+        instance.clearPreferText();
+        return this;
+      }
+
+      /**
+       * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+       * @return The enum numeric value on the wire for permission.
+       */
+      @java.lang.Override
+      public int getPermissionValue() {
+        return instance.getPermissionValue();
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+       * @param value The permission to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setPermissionValue(int value) {
+        copyOnWrite();
+        instance.setPermissionValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+       * @return The permission.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothPermission getPermission() {
+        return instance.getPermission();
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+       * @param value The enum numeric value on the wire for permission to set.
+       * @return This builder for chaining.
+       */
+      public Builder setPermission(unison.local.v1.Local.BluetoothPermission value) {
+        copyOnWrite();
+        instance.setPermission(value);
+        return this;
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothPermission permission = 4 [json_name = "permission"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearPermission() {
+        copyOnWrite();
+        instance.clearPermission();
+        return this;
+      }
+
+      /**
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+       * @return The enum numeric value on the wire for adapter.
+       */
+      @java.lang.Override
+      public int getAdapterValue() {
+        return instance.getAdapterValue();
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+       * @param value The adapter to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setAdapterValue(int value) {
+        copyOnWrite();
+        instance.setAdapterValue(value);
+        return this;
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+       * @return The adapter.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothAdapter getAdapter() {
+        return instance.getAdapter();
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+       * @param value The enum numeric value on the wire for adapter to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAdapter(unison.local.v1.Local.BluetoothAdapter value) {
+        copyOnWrite();
+        instance.setAdapter(value);
+        return this;
+      }
+      /**
+       * <code>.unison.local.v1.BluetoothAdapter adapter = 5 [json_name = "adapter"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAdapter() {
+        copyOnWrite();
+        instance.clearAdapter();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Short explanation of an unavailable state, in English. Empty when the path
+       * can run.
+       * </pre>
+       *
+       * <code>string detail = 6 [json_name = "detail"];</code>
+       * @return The detail.
+       */
+      @java.lang.Override
+      public java.lang.String getDetail() {
+        return instance.getDetail();
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state, in English. Empty when the path
+       * can run.
+       * </pre>
+       *
+       * <code>string detail = 6 [json_name = "detail"];</code>
+       * @return The bytes for detail.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDetailBytes() {
+        return instance.getDetailBytes();
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state, in English. Empty when the path
+       * can run.
+       * </pre>
+       *
+       * <code>string detail = 6 [json_name = "detail"];</code>
+       * @param value The detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetail(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDetail(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state, in English. Empty when the path
+       * can run.
+       * </pre>
+       *
+       * <code>string detail = 6 [json_name = "detail"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDetail() {
+        copyOnWrite();
+        instance.clearDetail();
+        return this;
+      }
+      /**
+       * <pre>
+       * Short explanation of an unavailable state, in English. Empty when the path
+       * can run.
+       * </pre>
+       *
+       * <code>string detail = 6 [json_name = "detail"];</code>
+       * @param value The bytes for detail to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDetailBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDetailBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.local.v1.BluetoothState)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.local.v1.Local.BluetoothState();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "supported_",
+              "enabled_",
+              "preferText_",
+              "permission_",
+              "adapter_",
+              "detail_",
+            };
+            java.lang.String info =
+                "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0007\u0002\u0007" +
+                "\u0003\u0007\u0004\f\u0005\f\u0006\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.local.v1.Local.BluetoothState> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.local.v1.Local.BluetoothState.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.local.v1.Local.BluetoothState>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.local.v1.BluetoothState)
+    private static final unison.local.v1.Local.BluetoothState DEFAULT_INSTANCE;
+    static {
+      BluetoothState defaultInstance = new BluetoothState();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        BluetoothState.class, defaultInstance);
+    }
+
+    public static unison.local.v1.Local.BluetoothState getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<BluetoothState> PARSER;
+
+    public static com.google.protobuf.Parser<BluetoothState> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
   public interface DeviceOrBuilder extends
       // @@protoc_insertion_point(interface_extends:unison.local.v1.Device)
       com.google.protobuf.MessageLiteOrBuilder {
@@ -3700,6 +4939,39 @@ public final class Local {
      * @return The supportsMediatedPair.
      */
     boolean getSupportsMediatedPair();
+
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
+
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items. Enabled by default.
+     * </pre>
+     *
+     * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+     * @return The automaticClipboardUpdateEnabled.
+     */
+    boolean getAutomaticClipboardUpdateEnabled();
+
+    /**
+     * <pre>
+     * Automatic exchange with the device is restricted after prolonged
+     * inactivity until the local user restores trust.
+     * </pre>
+     *
+     * <code>bool restricted = 25 [json_name = "restricted"];</code>
+     * @return The restricted.
+     */
+    boolean getRestricted();
   }
   /**
    * <pre>
@@ -4633,6 +5905,129 @@ public final class Local {
     private void clearSupportsMediatedPair() {
 
       supportsMediatedPair_ = false;
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 23;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The device speaks an older protocol version than this device, so that
+     * device has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
+    }
+
+    public static final int AUTOMATIC_CLIPBOARD_UPDATE_ENABLED_FIELD_NUMBER = 24;
+    private boolean automaticClipboardUpdateEnabled_;
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items. Enabled by default.
+     * </pre>
+     *
+     * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+     * @return The automaticClipboardUpdateEnabled.
+     */
+    @java.lang.Override
+    public boolean getAutomaticClipboardUpdateEnabled() {
+      return automaticClipboardUpdateEnabled_;
+    }
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items. Enabled by default.
+     * </pre>
+     *
+     * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+     * @param value The automaticClipboardUpdateEnabled to set.
+     */
+    private void setAutomaticClipboardUpdateEnabled(boolean value) {
+      
+      automaticClipboardUpdateEnabled_ = value;
+    }
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items. Enabled by default.
+     * </pre>
+     *
+     * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+     */
+    private void clearAutomaticClipboardUpdateEnabled() {
+
+      automaticClipboardUpdateEnabled_ = false;
+    }
+
+    public static final int RESTRICTED_FIELD_NUMBER = 25;
+    private boolean restricted_;
+    /**
+     * <pre>
+     * Automatic exchange with the device is restricted after prolonged
+     * inactivity until the local user restores trust.
+     * </pre>
+     *
+     * <code>bool restricted = 25 [json_name = "restricted"];</code>
+     * @return The restricted.
+     */
+    @java.lang.Override
+    public boolean getRestricted() {
+      return restricted_;
+    }
+    /**
+     * <pre>
+     * Automatic exchange with the device is restricted after prolonged
+     * inactivity until the local user restores trust.
+     * </pre>
+     *
+     * <code>bool restricted = 25 [json_name = "restricted"];</code>
+     * @param value The restricted to set.
+     */
+    private void setRestricted(boolean value) {
+      
+      restricted_ = value;
+    }
+    /**
+     * <pre>
+     * Automatic exchange with the device is restricted after prolonged
+     * inactivity until the local user restores trust.
+     * </pre>
+     *
+     * <code>bool restricted = 25 [json_name = "restricted"];</code>
+     */
+    private void clearRestricted() {
+
+      restricted_ = false;
     }
 
     public static unison.local.v1.Local.Device parseFrom(
@@ -5700,6 +7095,135 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The device speaks an older protocol version than this device, so that
+       * device has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 23 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items. Enabled by default.
+       * </pre>
+       *
+       * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+       * @return The automaticClipboardUpdateEnabled.
+       */
+      @java.lang.Override
+      public boolean getAutomaticClipboardUpdateEnabled() {
+        return instance.getAutomaticClipboardUpdateEnabled();
+      }
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items. Enabled by default.
+       * </pre>
+       *
+       * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+       * @param value The automaticClipboardUpdateEnabled to set.
+       * @return This builder for chaining.
+       */
+      public Builder setAutomaticClipboardUpdateEnabled(boolean value) {
+        copyOnWrite();
+        instance.setAutomaticClipboardUpdateEnabled(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items. Enabled by default.
+       * </pre>
+       *
+       * <code>bool automatic_clipboard_update_enabled = 24 [json_name = "automaticClipboardUpdateEnabled"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearAutomaticClipboardUpdateEnabled() {
+        copyOnWrite();
+        instance.clearAutomaticClipboardUpdateEnabled();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Automatic exchange with the device is restricted after prolonged
+       * inactivity until the local user restores trust.
+       * </pre>
+       *
+       * <code>bool restricted = 25 [json_name = "restricted"];</code>
+       * @return The restricted.
+       */
+      @java.lang.Override
+      public boolean getRestricted() {
+        return instance.getRestricted();
+      }
+      /**
+       * <pre>
+       * Automatic exchange with the device is restricted after prolonged
+       * inactivity until the local user restores trust.
+       * </pre>
+       *
+       * <code>bool restricted = 25 [json_name = "restricted"];</code>
+       * @param value The restricted to set.
+       * @return This builder for chaining.
+       */
+      public Builder setRestricted(boolean value) {
+        copyOnWrite();
+        instance.setRestricted(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Automatic exchange with the device is restricted after prolonged
+       * inactivity until the local user restores trust.
+       * </pre>
+       *
+       * <code>bool restricted = 25 [json_name = "restricted"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearRestricted() {
+        copyOnWrite();
+        instance.clearRestricted();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Device)
     }
     @java.lang.Override
@@ -5737,12 +7261,15 @@ public final class Local {
               "protocolVersion_",
               "protocolNewer_",
               "supportsMediatedPair_",
+              "protocolOlder_",
+              "automaticClipboardUpdateEnabled_",
+              "restricted_",
             };
             java.lang.String info =
-                "\u0000\u0015\u0000\u0000\u0001\u0016\u0015\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
+                "\u0000\u0018\u0000\u0000\u0001\u0019\u0018\u0000\u0000\u0000\u0001\u0208\u0002\u0208" +
                 "\u0003\f\u0004\f\u0005\u0007\u0006\f\u0007\u0007\b\u0007\t\u0002\n\u0002\u000b\u0007" +
                 "\r\u0208\u000e\u0007\u000f\u0007\u0010\u0007\u0011\u0002\u0012\u0208\u0013\u0007" +
-                "\u0014\u000b\u0015\u0007\u0016\u0007";
+                "\u0014\u000b\u0015\u0007\u0016\u0007\u0017\u0007\u0018\u0007\u0019\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -7601,6 +9128,16 @@ public final class Local {
      * @return The deleted.
      */
     boolean getDeleted();
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -8083,6 +9620,44 @@ public final class Local {
     private void clearDeleted() {
 
       deleted_ = false;
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 10;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+      
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by its origin device.
+     * </pre>
+     *
+     * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.ClipItem parseFrom(
@@ -8680,6 +10255,46 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by its origin device.
+       * </pre>
+       *
+       * <code>bool screenshot = 10 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.ClipItem)
     }
     @java.lang.Override
@@ -8706,10 +10321,11 @@ public final class Local {
               unison.local.v1.Local.Representation.class,
               "source_",
               "deleted_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0003" +
-                "\u0004\u0002\u0005\u0002\u0006\f\u0007\u001b\b\f\t\u0007";
+                "\u0000\n\u0000\u0000\u0001\n\n\u0000\u0001\u0000\u0001\u0208\u0002\u0208\u0003\u0003" +
+                "\u0004\u0002\u0005\u0002\u0006\f\u0007\u001b\b\f\t\u0007\n\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -9666,7 +11282,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -9692,6 +11309,37 @@ public final class Local {
      * @return The mediatedPair.
      */
     unison.local.v1.Local.MediatedPair getMediatedPair();
+
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
+
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     * @return Whether the bluetooth field is set.
+     */
+    boolean hasBluetooth();
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     * @return The bluetooth.
+     */
+    unison.local.v1.Local.BluetoothState getBluetooth();
   }
   /**
    * <pre>
@@ -10586,7 +12234,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10599,7 +12248,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10612,7 +12262,8 @@ public final class Local {
     /**
      * <pre>
      * The peer speaks a newer protocol version than this device, so this client
-     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
      * </pre>
      *
      * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -10687,6 +12338,117 @@ public final class Local {
     private void clearMediatedPair() {
       mediatedPair_ = null;
       bitField0_ = (bitField0_ & ~0x00000008);
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 19;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The peer speaks an older protocol version than this device, so that device
+     * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+     * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+     * </pre>
+     *
+     * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
+    }
+
+    public static final int BLUETOOTH_FIELD_NUMBER = 20;
+    private unison.local.v1.Local.BluetoothState bluetooth_;
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.Override
+    public boolean hasBluetooth() {
+      return ((bitField0_ & 0x00000010) != 0);
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothState getBluetooth() {
+      return bluetooth_ == null ? unison.local.v1.Local.BluetoothState.getDefaultInstance() : bluetooth_;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     */
+    private void setBluetooth(unison.local.v1.Local.BluetoothState value) {
+      java.util.Objects.requireNonNull(value);
+      bluetooth_ = value;
+      bitField0_ |= 0x00000010;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.SuppressWarnings("ReferenceEquality")
+    private void mergeBluetooth(unison.local.v1.Local.BluetoothState value) {
+      java.util.Objects.requireNonNull(value);
+      if (bluetooth_ != null &&
+          bluetooth_ != unison.local.v1.Local.BluetoothState.getDefaultInstance()) {
+        bluetooth_ =
+          unison.local.v1.Local.BluetoothState.newBuilder(bluetooth_).mergeFrom(value).buildPartial();
+      } else {
+        bluetooth_ = value;
+      }
+      bitField0_ |= 0x00000010;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+     */
+    private void clearBluetooth() {
+      bluetooth_ = null;
+      bitField0_ = (bitField0_ & ~0x00000010);
     }
 
     public static unison.local.v1.Local.Event parseFrom(
@@ -11712,7 +13474,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -11725,7 +13488,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -11740,7 +13504,8 @@ public final class Local {
       /**
        * <pre>
        * The peer speaks a newer protocol version than this device, so this client
-       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
        * </pre>
        *
        * <code>bool protocol_newer = 17 [json_name = "protocolNewer"];</code>
@@ -11823,6 +13588,123 @@ public final class Local {
         return this;
       }
 
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The peer speaks an older protocol version than this device, so that device
+       * has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+       * EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+       * </pre>
+       *
+       * <code>bool protocol_older = 19 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      @java.lang.Override
+      public boolean hasBluetooth() {
+        return instance.hasBluetooth();
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothState getBluetooth() {
+        return instance.getBluetooth();
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      public Builder setBluetooth(unison.local.v1.Local.BluetoothState value) {
+        copyOnWrite();
+        instance.setBluetooth(value);
+        return this;
+        }
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      public Builder setBluetooth(
+          unison.local.v1.Local.BluetoothState.Builder builderForValue) {
+        copyOnWrite();
+        instance.setBluetooth(builderForValue.build());
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      public Builder mergeBluetooth(unison.local.v1.Local.BluetoothState value) {
+        copyOnWrite();
+        instance.mergeBluetooth(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 20 [json_name = "bluetooth"];</code>
+       */
+      public Builder clearBluetooth() {  copyOnWrite();
+        instance.clearBluetooth();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Event)
     }
     @java.lang.Override
@@ -11858,12 +13740,14 @@ public final class Local {
               "failureReason_",
               "protocolNewer_",
               "mediatedPair_",
+              "protocolOlder_",
+              "bluetooth_",
             };
             java.lang.String info =
-                "\u0000\u0012\u0000\u0001\u0001\u0012\u0012\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0000\u0014\u0000\u0001\u0001\u0014\u0014\u0000\u0000\u0000\u0001\f\u0002\u0208" +
                 "\u0003\u0208\u0004\f\u0005\f\u0006\f\u0007\u0007\b\u1009\u0000\t\u0208\n\u1009\u0001" +
                 "\u000b\u000b\f\u0208\r\u0002\u000e\u1009\u0002\u000f\f\u0010\f\u0011\u0007\u0012" +
-                "\u1009\u0003";
+                "\u1009\u0003\u0013\u0007\u0014\u1009\u0004";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -14971,6 +16855,47 @@ java.lang.String defaultValue) {
      * @return The allowRemoteSettings.
      */
     boolean getAllowRemoteSettings();
+
+    /**
+     * <pre>
+     * The Bluetooth path may be used. It is off by default.
+     * </pre>
+     *
+     * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+     * @return The bluetoothEnabled.
+     */
+    boolean getBluetoothEnabled();
+
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+     * @return The bluetoothPreferText.
+     */
+    boolean getBluetoothPreferText();
+
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return The bluetoothMaxSizeBytes.
+     */
+    long getBluetoothMaxSizeBytes();
+
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+     * @return The inactivityThresholdDays.
+     */
+    long getInactivityThresholdDays();
   }
   /**
    * <pre>
@@ -15816,6 +17741,161 @@ java.lang.String defaultValue) {
     private void clearAllowRemoteSettings() {
 
       allowRemoteSettings_ = false;
+    }
+
+    public static final int BLUETOOTH_ENABLED_FIELD_NUMBER = 18;
+    private boolean bluetoothEnabled_;
+    /**
+     * <pre>
+     * The Bluetooth path may be used. It is off by default.
+     * </pre>
+     *
+     * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+     * @return The bluetoothEnabled.
+     */
+    @java.lang.Override
+    public boolean getBluetoothEnabled() {
+      return bluetoothEnabled_;
+    }
+    /**
+     * <pre>
+     * The Bluetooth path may be used. It is off by default.
+     * </pre>
+     *
+     * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+     * @param value The bluetoothEnabled to set.
+     */
+    private void setBluetoothEnabled(boolean value) {
+      
+      bluetoothEnabled_ = value;
+    }
+    /**
+     * <pre>
+     * The Bluetooth path may be used. It is off by default.
+     * </pre>
+     *
+     * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+     */
+    private void clearBluetoothEnabled() {
+
+      bluetoothEnabled_ = false;
+    }
+
+    public static final int BLUETOOTH_PREFER_TEXT_FIELD_NUMBER = 19;
+    private boolean bluetoothPreferText_;
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+     * @return The bluetoothPreferText.
+     */
+    @java.lang.Override
+    public boolean getBluetoothPreferText() {
+      return bluetoothPreferText_;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+     * @param value The bluetoothPreferText to set.
+     */
+    private void setBluetoothPreferText(boolean value) {
+      
+      bluetoothPreferText_ = value;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+     */
+    private void clearBluetoothPreferText() {
+
+      bluetoothPreferText_ = false;
+    }
+
+    public static final int BLUETOOTH_MAX_SIZE_BYTES_FIELD_NUMBER = 20;
+    private long bluetoothMaxSizeBytes_;
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return The bluetoothMaxSizeBytes.
+     */
+    @java.lang.Override
+    public long getBluetoothMaxSizeBytes() {
+      return bluetoothMaxSizeBytes_;
+    }
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @param value The bluetoothMaxSizeBytes to set.
+     */
+    private void setBluetoothMaxSizeBytes(long value) {
+      
+      bluetoothMaxSizeBytes_ = value;
+    }
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+     */
+    private void clearBluetoothMaxSizeBytes() {
+
+      bluetoothMaxSizeBytes_ = 0L;
+    }
+
+    public static final int INACTIVITY_THRESHOLD_DAYS_FIELD_NUMBER = 21;
+    private long inactivityThresholdDays_;
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+     * @return The inactivityThresholdDays.
+     */
+    @java.lang.Override
+    public long getInactivityThresholdDays() {
+      return inactivityThresholdDays_;
+    }
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+     * @param value The inactivityThresholdDays to set.
+     */
+    private void setInactivityThresholdDays(long value) {
+      
+      inactivityThresholdDays_ = value;
+    }
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+     */
+    private void clearInactivityThresholdDays() {
+
+      inactivityThresholdDays_ = 0L;
     }
 
     public static unison.local.v1.Local.Settings parseFrom(
@@ -16790,6 +18870,169 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The Bluetooth path may be used. It is off by default.
+       * </pre>
+       *
+       * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+       * @return The bluetoothEnabled.
+       */
+      @java.lang.Override
+      public boolean getBluetoothEnabled() {
+        return instance.getBluetoothEnabled();
+      }
+      /**
+       * <pre>
+       * The Bluetooth path may be used. It is off by default.
+       * </pre>
+       *
+       * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+       * @param value The bluetoothEnabled to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothEnabled(boolean value) {
+        copyOnWrite();
+        instance.setBluetoothEnabled(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The Bluetooth path may be used. It is off by default.
+       * </pre>
+       *
+       * <code>bool bluetooth_enabled = 18 [json_name = "bluetoothEnabled"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothEnabled() {
+        copyOnWrite();
+        instance.clearBluetoothEnabled();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+       * @return The bluetoothPreferText.
+       */
+      @java.lang.Override
+      public boolean getBluetoothPreferText() {
+        return instance.getBluetoothPreferText();
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+       * @param value The bluetoothPreferText to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothPreferText(boolean value) {
+        copyOnWrite();
+        instance.setBluetoothPreferText(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>bool bluetooth_prefer_text = 19 [json_name = "bluetoothPreferText"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothPreferText() {
+        copyOnWrite();
+        instance.clearBluetoothPreferText();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @return The bluetoothMaxSizeBytes.
+       */
+      @java.lang.Override
+      public long getBluetoothMaxSizeBytes() {
+        return instance.getBluetoothMaxSizeBytes();
+      }
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @param value The bluetoothMaxSizeBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothMaxSizeBytes(long value) {
+        copyOnWrite();
+        instance.setBluetoothMaxSizeBytes(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>int64 bluetooth_max_size_bytes = 20 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothMaxSizeBytes() {
+        copyOnWrite();
+        instance.clearBluetoothMaxSizeBytes();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+       * @return The inactivityThresholdDays.
+       */
+      @java.lang.Override
+      public long getInactivityThresholdDays() {
+        return instance.getInactivityThresholdDays();
+      }
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+       * @param value The inactivityThresholdDays to set.
+       * @return This builder for chaining.
+       */
+      public Builder setInactivityThresholdDays(long value) {
+        copyOnWrite();
+        instance.setInactivityThresholdDays(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>int64 inactivity_threshold_days = 21 [json_name = "inactivityThresholdDays"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearInactivityThresholdDays() {
+        copyOnWrite();
+        instance.clearInactivityThresholdDays();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Settings)
     }
     @java.lang.Override
@@ -16824,12 +19067,16 @@ java.lang.String defaultValue) {
               "stripTracking_",
               "journalEnabled_",
               "allowRemoteSettings_",
+              "bluetoothEnabled_",
+              "bluetoothPreferText_",
+              "bluetoothMaxSizeBytes_",
+              "inactivityThresholdDays_",
             };
             java.lang.String info =
-                "\u0000\u0011\u0000\u0001\u0001\u0011\u0011\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+                "\u0000\u0015\u0000\u0001\u0001\u0015\u0015\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
                 "\u0003\u0002\u0004\u0208\u0005\u1009\u0000\u0006\u1009\u0001\u0007\u1009\u0002\b" +
                 "\u1009\u0003\t\u0002\n\u0002\u000b\u0002\f\u0002\r\u0007\u000e\u0007\u000f\u0007" +
-                "\u0010\u0007\u0011\u0007";
+                "\u0010\u0007\u0011\u0007\u0012\u0007\u0013\u0007\u0014\u0002\u0015\u0002";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -17308,6 +19555,25 @@ java.lang.String defaultValue) {
      * @return The protocolVersion.
      */
     int getProtocolVersion();
+
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     * @return Whether the bluetooth field is set.
+     */
+    boolean hasBluetooth();
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     * @return The bluetooth.
+     */
+    unison.local.v1.Local.BluetoothState getBluetooth();
   }
   /**
    * Protobuf type {@code unison.local.v1.GetStatusResponse}
@@ -18219,6 +20485,73 @@ java.lang.String defaultValue) {
     private void clearProtocolVersion() {
 
       protocolVersion_ = 0;
+    }
+
+    public static final int BLUETOOTH_FIELD_NUMBER = 15;
+    private unison.local.v1.Local.BluetoothState bluetooth_;
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.Override
+    public boolean hasBluetooth() {
+      return ((bitField0_ & 0x00000008) != 0);
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.BluetoothState getBluetooth() {
+      return bluetooth_ == null ? unison.local.v1.Local.BluetoothState.getDefaultInstance() : bluetooth_;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     */
+    private void setBluetooth(unison.local.v1.Local.BluetoothState value) {
+      java.util.Objects.requireNonNull(value);
+      bluetooth_ = value;
+      bitField0_ |= 0x00000008;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     */
+    @java.lang.SuppressWarnings("ReferenceEquality")
+    private void mergeBluetooth(unison.local.v1.Local.BluetoothState value) {
+      java.util.Objects.requireNonNull(value);
+      if (bluetooth_ != null &&
+          bluetooth_ != unison.local.v1.Local.BluetoothState.getDefaultInstance()) {
+        bluetooth_ =
+          unison.local.v1.Local.BluetoothState.newBuilder(bluetooth_).mergeFrom(value).buildPartial();
+      } else {
+        bluetooth_ = value;
+      }
+      bitField0_ |= 0x00000008;
+    }
+    /**
+     * <pre>
+     * State of the Bluetooth path.
+     * </pre>
+     *
+     * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+     */
+    private void clearBluetooth() {
+      bluetooth_ = null;
+      bitField0_ = (bitField0_ & ~0x00000008);
     }
 
     public static unison.local.v1.Local.GetStatusResponse parseFrom(
@@ -19240,6 +21573,77 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      @java.lang.Override
+      public boolean hasBluetooth() {
+        return instance.hasBluetooth();
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.BluetoothState getBluetooth() {
+        return instance.getBluetooth();
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      public Builder setBluetooth(unison.local.v1.Local.BluetoothState value) {
+        copyOnWrite();
+        instance.setBluetooth(value);
+        return this;
+        }
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      public Builder setBluetooth(
+          unison.local.v1.Local.BluetoothState.Builder builderForValue) {
+        copyOnWrite();
+        instance.setBluetooth(builderForValue.build());
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      public Builder mergeBluetooth(unison.local.v1.Local.BluetoothState value) {
+        copyOnWrite();
+        instance.mergeBluetooth(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * State of the Bluetooth path.
+       * </pre>
+       *
+       * <code>.unison.local.v1.BluetoothState bluetooth = 15 [json_name = "bluetooth"];</code>
+       */
+      public Builder clearBluetooth() {  copyOnWrite();
+        instance.clearBluetooth();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.GetStatusResponse)
     }
     @java.lang.Override
@@ -19272,11 +21676,13 @@ java.lang.String defaultValue) {
               "clipboardNote_",
               "keystoreBackend_",
               "protocolVersion_",
+              "bluetooth_",
             };
             java.lang.String info =
-                "\u0000\u000e\u0000\u0001\u0001\u000e\u000e\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
+                "\u0000\u000f\u0000\u0001\u0001\u000f\u000f\u0000\u0002\u0000\u0001\u0208\u0002\u0208" +
                 "\u0003\u0208\u0004\u0007\u0005\u1009\u0000\u0006\u001b\u0007\u1009\u0001\b\u1009" +
-                "\u0002\t\u021a\n\u0007\u000b\u0208\f\u0208\r\u0208\u000e\u000b";
+                "\u0002\t\u021a\n\u0007\u000b\u0208\f\u0208\r\u0208\u000e\u000b\u000f\u1009\u0003" +
+                "";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -21770,6 +24176,692 @@ java.lang.String defaultValue) {
     }
   }
 
+  public interface RestoreDeviceRequestOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.local.v1.RestoreDeviceRequest)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The deviceId.
+     */
+    java.lang.String getDeviceId();
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The bytes for deviceId.
+     */
+    com.google.protobuf.ByteString
+        getDeviceIdBytes();
+  }
+  /**
+   * Protobuf type {@code unison.local.v1.RestoreDeviceRequest}
+   */
+  public  static final class RestoreDeviceRequest extends
+      com.google.protobuf.GeneratedMessageLite<
+          RestoreDeviceRequest, RestoreDeviceRequest.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.local.v1.RestoreDeviceRequest)
+      RestoreDeviceRequestOrBuilder {
+    private RestoreDeviceRequest() {
+      deviceId_ = "";
+    }
+    public static final int DEVICE_ID_FIELD_NUMBER = 1;
+    private java.lang.String deviceId_;
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The deviceId.
+     */
+    @java.lang.Override
+    public java.lang.String getDeviceId() {
+      return deviceId_;
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The bytes for deviceId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDeviceIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(deviceId_);
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @param value The deviceId to set.
+     */
+    private void setDeviceId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      deviceId_ = value;
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     */
+    private void clearDeviceId() {
+
+      deviceId_ = getDefaultInstance().getDeviceId();
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @param value The bytes for deviceId to set.
+     */
+    private void setDeviceIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      deviceId_ = value.toStringUtf8();
+
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceRequest parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceRequest parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.RestoreDeviceRequest parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.local.v1.Local.RestoreDeviceRequest prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code unison.local.v1.RestoreDeviceRequest}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.local.v1.Local.RestoreDeviceRequest, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.local.v1.RestoreDeviceRequest)
+        unison.local.v1.Local.RestoreDeviceRequestOrBuilder {
+      // Construct using unison.local.v1.Local.RestoreDeviceRequest.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return The deviceId.
+       */
+      @java.lang.Override
+      public java.lang.String getDeviceId() {
+        return instance.getDeviceId();
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return The bytes for deviceId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDeviceIdBytes() {
+        return instance.getDeviceIdBytes();
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @param value The deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDeviceId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeviceId() {
+        copyOnWrite();
+        instance.clearDeviceId();
+        return this;
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @param value The bytes for deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDeviceIdBytes(value);
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.local.v1.RestoreDeviceRequest)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.local.v1.Local.RestoreDeviceRequest();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "deviceId_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0000\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u0208";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.local.v1.Local.RestoreDeviceRequest> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.local.v1.Local.RestoreDeviceRequest.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.local.v1.Local.RestoreDeviceRequest>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.local.v1.RestoreDeviceRequest)
+    private static final unison.local.v1.Local.RestoreDeviceRequest DEFAULT_INSTANCE;
+    static {
+      RestoreDeviceRequest defaultInstance = new RestoreDeviceRequest();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        RestoreDeviceRequest.class, defaultInstance);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceRequest getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<RestoreDeviceRequest> PARSER;
+
+    public static com.google.protobuf.Parser<RestoreDeviceRequest> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface RestoreDeviceResponseOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.local.v1.RestoreDeviceResponse)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     * @return Whether the device field is set.
+     */
+    boolean hasDevice();
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     * @return The device.
+     */
+    unison.local.v1.Local.Device getDevice();
+  }
+  /**
+   * Protobuf type {@code unison.local.v1.RestoreDeviceResponse}
+   */
+  public  static final class RestoreDeviceResponse extends
+      com.google.protobuf.GeneratedMessageLite<
+          RestoreDeviceResponse, RestoreDeviceResponse.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.local.v1.RestoreDeviceResponse)
+      RestoreDeviceResponseOrBuilder {
+    private RestoreDeviceResponse() {
+    }
+    private int bitField0_;
+    public static final int DEVICE_FIELD_NUMBER = 1;
+    private unison.local.v1.Local.Device device_;
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     */
+    @java.lang.Override
+    public boolean hasDevice() {
+      return ((bitField0_ & 0x00000001) != 0);
+    }
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.Device getDevice() {
+      return device_ == null ? unison.local.v1.Local.Device.getDefaultInstance() : device_;
+    }
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     */
+    private void setDevice(unison.local.v1.Local.Device value) {
+      java.util.Objects.requireNonNull(value);
+      device_ = value;
+      bitField0_ |= 0x00000001;
+    }
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     */
+    @java.lang.SuppressWarnings("ReferenceEquality")
+    private void mergeDevice(unison.local.v1.Local.Device value) {
+      java.util.Objects.requireNonNull(value);
+      if (device_ != null &&
+          device_ != unison.local.v1.Local.Device.getDefaultInstance()) {
+        device_ =
+          unison.local.v1.Local.Device.newBuilder(device_).mergeFrom(value).buildPartial();
+      } else {
+        device_ = value;
+      }
+      bitField0_ |= 0x00000001;
+    }
+    /**
+     * <pre>
+     * The device after the restriction was cleared.
+     * </pre>
+     *
+     * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+     */
+    private void clearDevice() {
+      device_ = null;
+      bitField0_ = (bitField0_ & ~0x00000001);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceResponse parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceResponse parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.RestoreDeviceResponse parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.local.v1.Local.RestoreDeviceResponse prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code unison.local.v1.RestoreDeviceResponse}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.local.v1.Local.RestoreDeviceResponse, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.local.v1.RestoreDeviceResponse)
+        unison.local.v1.Local.RestoreDeviceResponseOrBuilder {
+      // Construct using unison.local.v1.Local.RestoreDeviceResponse.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      @java.lang.Override
+      public boolean hasDevice() {
+        return instance.hasDevice();
+      }
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.Device getDevice() {
+        return instance.getDevice();
+      }
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      public Builder setDevice(unison.local.v1.Local.Device value) {
+        copyOnWrite();
+        instance.setDevice(value);
+        return this;
+        }
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      public Builder setDevice(
+          unison.local.v1.Local.Device.Builder builderForValue) {
+        copyOnWrite();
+        instance.setDevice(builderForValue.build());
+        return this;
+      }
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      public Builder mergeDevice(unison.local.v1.Local.Device value) {
+        copyOnWrite();
+        instance.mergeDevice(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The device after the restriction was cleared.
+       * </pre>
+       *
+       * <code>.unison.local.v1.Device device = 1 [json_name = "device"];</code>
+       */
+      public Builder clearDevice() {  copyOnWrite();
+        instance.clearDevice();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.local.v1.RestoreDeviceResponse)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.local.v1.Local.RestoreDeviceResponse();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "bitField0_",
+              "device_",
+            };
+            java.lang.String info =
+                "\u0000\u0001\u0000\u0001\u0001\u0001\u0001\u0000\u0000\u0000\u0001\u1009\u0000";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.local.v1.Local.RestoreDeviceResponse> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.local.v1.Local.RestoreDeviceResponse.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.local.v1.Local.RestoreDeviceResponse>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.local.v1.RestoreDeviceResponse)
+    private static final unison.local.v1.Local.RestoreDeviceResponse DEFAULT_INSTANCE;
+    static {
+      RestoreDeviceResponse defaultInstance = new RestoreDeviceResponse();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        RestoreDeviceResponse.class, defaultInstance);
+    }
+
+    public static unison.local.v1.Local.RestoreDeviceResponse getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<RestoreDeviceResponse> PARSER;
+
+    public static com.google.protobuf.Parser<RestoreDeviceResponse> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
   public interface SetDeviceConfirmationRequestOrBuilder extends
       // @@protoc_insertion_point(interface_extends:unison.local.v1.SetDeviceConfirmationRequest)
       com.google.protobuf.MessageLiteOrBuilder {
@@ -23376,6 +26468,628 @@ java.lang.String defaultValue) {
     private static volatile com.google.protobuf.Parser<SetDeviceRemoteSettingsResponse> PARSER;
 
     public static com.google.protobuf.Parser<SetDeviceRemoteSettingsResponse> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface SetDeviceAutomaticClipboardUpdateRequestOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest)
+      com.google.protobuf.MessageLiteOrBuilder {
+
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The deviceId.
+     */
+    java.lang.String getDeviceId();
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The bytes for deviceId.
+     */
+    com.google.protobuf.ByteString
+        getDeviceIdBytes();
+
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @return The enabled.
+     */
+    boolean getEnabled();
+  }
+  /**
+   * Protobuf type {@code unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest}
+   */
+  public  static final class SetDeviceAutomaticClipboardUpdateRequest extends
+      com.google.protobuf.GeneratedMessageLite<
+          SetDeviceAutomaticClipboardUpdateRequest, SetDeviceAutomaticClipboardUpdateRequest.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest)
+      SetDeviceAutomaticClipboardUpdateRequestOrBuilder {
+    private SetDeviceAutomaticClipboardUpdateRequest() {
+      deviceId_ = "";
+    }
+    public static final int DEVICE_ID_FIELD_NUMBER = 1;
+    private java.lang.String deviceId_;
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The deviceId.
+     */
+    @java.lang.Override
+    public java.lang.String getDeviceId() {
+      return deviceId_;
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @return The bytes for deviceId.
+     */
+    @java.lang.Override
+    public com.google.protobuf.ByteString
+        getDeviceIdBytes() {
+      return com.google.protobuf.ByteString.copyFromUtf8(deviceId_);
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @param value The deviceId to set.
+     */
+    private void setDeviceId(
+        java.lang.String value) {
+      java.util.Objects.requireNonNull(value);
+
+      deviceId_ = value;
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     */
+    private void clearDeviceId() {
+
+      deviceId_ = getDefaultInstance().getDeviceId();
+    }
+    /**
+     * <pre>
+     * Device ID in lowercase hex.
+     * </pre>
+     *
+     * <code>string device_id = 1 [json_name = "deviceId"];</code>
+     * @param value The bytes for deviceId to set.
+     */
+    private void setDeviceIdBytes(
+        com.google.protobuf.ByteString value) {
+      checkByteStringIsUtf8(value);
+      deviceId_ = value.toStringUtf8();
+
+    }
+
+    public static final int ENABLED_FIELD_NUMBER = 2;
+    private boolean enabled_;
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @return The enabled.
+     */
+    @java.lang.Override
+    public boolean getEnabled() {
+      return enabled_;
+    }
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     * @param value The enabled to set.
+     */
+    private void setEnabled(boolean value) {
+      
+      enabled_ = value;
+    }
+    /**
+     * <pre>
+     * This device updates the clipboard of the device automatically with
+     * captured items.
+     * </pre>
+     *
+     * <code>bool enabled = 2 [json_name = "enabled"];</code>
+     */
+    private void clearEnabled() {
+
+      enabled_ = false;
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest)
+        unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequestOrBuilder {
+      // Construct using unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return The deviceId.
+       */
+      @java.lang.Override
+      public java.lang.String getDeviceId() {
+        return instance.getDeviceId();
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return The bytes for deviceId.
+       */
+      @java.lang.Override
+      public com.google.protobuf.ByteString
+          getDeviceIdBytes() {
+        return instance.getDeviceIdBytes();
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @param value The deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceId(
+          java.lang.String value) {
+        copyOnWrite();
+        instance.setDeviceId(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearDeviceId() {
+        copyOnWrite();
+        instance.clearDeviceId();
+        return this;
+      }
+      /**
+       * <pre>
+       * Device ID in lowercase hex.
+       * </pre>
+       *
+       * <code>string device_id = 1 [json_name = "deviceId"];</code>
+       * @param value The bytes for deviceId to set.
+       * @return This builder for chaining.
+       */
+      public Builder setDeviceIdBytes(
+          com.google.protobuf.ByteString value) {
+        copyOnWrite();
+        instance.setDeviceIdBytes(value);
+        return this;
+      }
+
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @return The enabled.
+       */
+      @java.lang.Override
+      public boolean getEnabled() {
+        return instance.getEnabled();
+      }
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @param value The enabled to set.
+       * @return This builder for chaining.
+       */
+      public Builder setEnabled(boolean value) {
+        copyOnWrite();
+        instance.setEnabled(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * This device updates the clipboard of the device automatically with
+       * captured items.
+       * </pre>
+       *
+       * <code>bool enabled = 2 [json_name = "enabled"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearEnabled() {
+        copyOnWrite();
+        instance.clearEnabled();
+        return this;
+      }
+
+      // @@protoc_insertion_point(builder_scope:unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = new java.lang.Object[] {
+              "deviceId_",
+              "enabled_",
+            };
+            java.lang.String info =
+                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0000\u0000\u0001\u0208\u0002\u0007" +
+                "";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.local.v1.SetDeviceAutomaticClipboardUpdateRequest)
+    private static final unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest DEFAULT_INSTANCE;
+    static {
+      SetDeviceAutomaticClipboardUpdateRequest defaultInstance = new SetDeviceAutomaticClipboardUpdateRequest();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        SetDeviceAutomaticClipboardUpdateRequest.class, defaultInstance);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateRequest getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<SetDeviceAutomaticClipboardUpdateRequest> PARSER;
+
+    public static com.google.protobuf.Parser<SetDeviceAutomaticClipboardUpdateRequest> parser() {
+      return DEFAULT_INSTANCE.getParserForType();
+    }
+  }
+
+  public interface SetDeviceAutomaticClipboardUpdateResponseOrBuilder extends
+      // @@protoc_insertion_point(interface_extends:unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse)
+      com.google.protobuf.MessageLiteOrBuilder {
+  }
+  /**
+   * Protobuf type {@code unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse}
+   */
+  public  static final class SetDeviceAutomaticClipboardUpdateResponse extends
+      com.google.protobuf.GeneratedMessageLite<
+          SetDeviceAutomaticClipboardUpdateResponse, SetDeviceAutomaticClipboardUpdateResponse.Builder> implements
+      // @@protoc_insertion_point(message_implements:unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse)
+      SetDeviceAutomaticClipboardUpdateResponseOrBuilder {
+    private SetDeviceAutomaticClipboardUpdateResponse() {
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        java.nio.ByteBuffer data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        java.nio.ByteBuffer data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        com.google.protobuf.ByteString data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        com.google.protobuf.ByteString data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(byte[] data)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        byte[] data,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws com.google.protobuf.InvalidProtocolBufferException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, data, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseDelimitedFrom(java.io.InputStream input)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseDelimitedFrom(
+        java.io.InputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return parseDelimitedFrom(DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        com.google.protobuf.CodedInputStream input)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input);
+    }
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse parseFrom(
+        com.google.protobuf.CodedInputStream input,
+        com.google.protobuf.ExtensionRegistryLite extensionRegistry)
+        throws java.io.IOException {
+      return com.google.protobuf.GeneratedMessageLite.parseFrom(
+          DEFAULT_INSTANCE, input, extensionRegistry);
+    }
+
+    public static Builder newBuilder() {
+      return (Builder) DEFAULT_INSTANCE.createBuilder();
+    }
+    public static Builder newBuilder(unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse prototype) {
+      return DEFAULT_INSTANCE.createBuilder(prototype);
+    }
+
+    /**
+     * Protobuf type {@code unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse}
+     */
+    public static final class Builder extends
+        com.google.protobuf.GeneratedMessageLite.Builder<
+          unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse, Builder> implements
+        // @@protoc_insertion_point(builder_implements:unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse)
+        unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponseOrBuilder {
+      // Construct using unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse.newBuilder()
+      private Builder() {
+        super(DEFAULT_INSTANCE);
+      }
+
+
+      // @@protoc_insertion_point(builder_scope:unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse)
+    }
+    @java.lang.Override
+    @java.lang.SuppressWarnings({"ThrowNull"})
+    protected final java.lang.Object dynamicMethod(
+        com.google.protobuf.GeneratedMessageLite.MethodToInvoke method,
+        java.lang.Object arg0, java.lang.Object arg1) {
+      switch (method) {
+        case NEW_MUTABLE_INSTANCE: {
+          return new unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse();
+        }
+        case NEW_BUILDER: {
+          return new Builder();
+        }
+        case BUILD_MESSAGE_INFO: {
+            java.lang.Object[] objects = null;
+            java.lang.String info =
+                "\u0000\u0000";
+            return newMessageInfo(DEFAULT_INSTANCE, info, objects);
+        }
+        case GET_DEFAULT_INSTANCE: {
+          return DEFAULT_INSTANCE;
+        }
+        case GET_PARSER: {
+          com.google.protobuf.Parser<unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse> parser = PARSER;
+          if (parser == null) {
+            synchronized (unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse.class) {
+              parser = PARSER;
+              if (parser == null) {
+                parser =
+                    new DefaultInstanceBasedParser<unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse>(
+                        DEFAULT_INSTANCE);
+                PARSER = parser;
+              }
+            }
+          }
+          return parser;
+        }
+        case GET_MEMOIZED_IS_INITIALIZED: {
+          return (byte) 1;
+        }
+        // SET_MEMOIZED_IS_INITIALIZED is never called for this message.
+        // So it can do anything. Combine with default case for smaller codegen.
+        case SET_MEMOIZED_IS_INITIALIZED:
+      }
+      // Should never happen. Generates tight code to throw an exception.
+      throw null;
+    }
+
+
+    // @@protoc_insertion_point(class_scope:unison.local.v1.SetDeviceAutomaticClipboardUpdateResponse)
+    private static final unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse DEFAULT_INSTANCE;
+    static {
+      SetDeviceAutomaticClipboardUpdateResponse defaultInstance = new SetDeviceAutomaticClipboardUpdateResponse();
+      // New instances are implicitly immutable so no need to make
+      // immutable.
+      DEFAULT_INSTANCE = defaultInstance;
+      com.google.protobuf.GeneratedMessageLite.registerDefaultInstance(
+        SetDeviceAutomaticClipboardUpdateResponse.class, defaultInstance);
+    }
+
+    public static unison.local.v1.Local.SetDeviceAutomaticClipboardUpdateResponse getDefaultInstance() {
+      return DEFAULT_INSTANCE;
+    }
+
+    private static volatile com.google.protobuf.Parser<SetDeviceAutomaticClipboardUpdateResponse> PARSER;
+
+    public static com.google.protobuf.Parser<SetDeviceAutomaticClipboardUpdateResponse> parser() {
       return DEFAULT_INSTANCE.getParserForType();
     }
   }
@@ -31400,6 +35114,25 @@ java.lang.String defaultValue) {
      * @return The limit.
      */
     int getLimit();
+
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The enum numeric value on the wire for screenshotFilter.
+     */
+    int getScreenshotFilterValue();
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The screenshotFilter.
+     */
+    unison.local.v1.Local.ScreenshotFilter getScreenshotFilter();
   }
   /**
    * Protobuf type {@code unison.local.v1.ListHistoryRequest}
@@ -31583,6 +35316,69 @@ java.lang.String defaultValue) {
     private void clearLimit() {
 
       limit_ = 0;
+    }
+
+    public static final int SCREENSHOT_FILTER_FIELD_NUMBER = 4;
+    private int screenshotFilter_;
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The enum numeric value on the wire for screenshotFilter.
+     */
+    @java.lang.Override
+    public int getScreenshotFilterValue() {
+      return screenshotFilter_;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @return The screenshotFilter.
+     */
+    @java.lang.Override
+    public unison.local.v1.Local.ScreenshotFilter getScreenshotFilter() {
+      unison.local.v1.Local.ScreenshotFilter result = unison.local.v1.Local.ScreenshotFilter.forNumber(screenshotFilter_);
+      return result == null ? unison.local.v1.Local.ScreenshotFilter.UNRECOGNIZED : result;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @param value The enum numeric value on the wire for screenshotFilter to set.
+     */
+    private void setScreenshotFilterValue(int value) {
+        screenshotFilter_ = value;
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     * @param value The screenshotFilter to set.
+     * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+     */
+    private void setScreenshotFilter(unison.local.v1.Local.ScreenshotFilter value) {
+      screenshotFilter_ = value.getNumber();
+
+    }
+    /**
+     * <pre>
+     * Screenshot selection for image entries.
+     * </pre>
+     *
+     * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+     */
+    private void clearScreenshotFilter() {
+
+      screenshotFilter_ = 0;
     }
 
     public static unison.local.v1.Local.ListHistoryRequest parseFrom(
@@ -31863,6 +35659,73 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return The enum numeric value on the wire for screenshotFilter.
+       */
+      @java.lang.Override
+      public int getScreenshotFilterValue() {
+        return instance.getScreenshotFilterValue();
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @param value The screenshotFilter to set.
+       * @throws IllegalArgumentException if UNRECOGNIZED is provided.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshotFilterValue(int value) {
+        copyOnWrite();
+        instance.setScreenshotFilterValue(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return The screenshotFilter.
+       */
+      @java.lang.Override
+      public unison.local.v1.Local.ScreenshotFilter getScreenshotFilter() {
+        return instance.getScreenshotFilter();
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @param value The enum numeric value on the wire for screenshotFilter to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshotFilter(unison.local.v1.Local.ScreenshotFilter value) {
+        copyOnWrite();
+        instance.setScreenshotFilter(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Screenshot selection for image entries.
+       * </pre>
+       *
+       * <code>.unison.local.v1.ScreenshotFilter screenshot_filter = 4 [json_name = "screenshotFilter"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshotFilter() {
+        copyOnWrite();
+        instance.clearScreenshotFilter();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.ListHistoryRequest)
     }
     @java.lang.Override
@@ -31882,10 +35745,11 @@ java.lang.String defaultValue) {
               "kind_",
               "deviceId_",
               "limit_",
+              "screenshotFilter_",
             };
             java.lang.String info =
-                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0000\u0000\u0001\f\u0002\u0208" +
-                "\u0003\u000b";
+                "\u0000\u0004\u0000\u0000\u0001\u0004\u0004\u0000\u0000\u0000\u0001\f\u0002\u0208" +
+                "\u0003\u000b\u0004\f";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -37000,6 +40864,16 @@ java.lang.String defaultValue) {
      */
     com.google.protobuf.ByteString
         getMimeTypeBytes();
+
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * <pre>
@@ -37253,6 +41127,44 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       mimeType_ = value.toStringUtf8();
 
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 6;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+      
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * The image was identified as a screenshot by the sender.
+     * </pre>
+     *
+     * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.TransferFile parseFrom(
@@ -37603,6 +41515,46 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The image was identified as a screenshot by the sender.
+       * </pre>
+       *
+       * <code>bool screenshot = 6 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.TransferFile)
     }
     @java.lang.Override
@@ -37624,10 +41576,11 @@ java.lang.String defaultValue) {
               "blake3_",
               "mtimeUnixMs_",
               "mimeType_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0005\u0000\u0000\u0001\u0005\u0005\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
-                "\u0003\u0208\u0004\u0002\u0005\u0208";
+                "\u0000\u0006\u0000\u0000\u0001\u0006\u0006\u0000\u0000\u0000\u0001\u0208\u0002\u0003" +
+                "\u0003\u0208\u0004\u0002\u0005\u0208\u0006\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -39481,6 +43434,16 @@ java.lang.String defaultValue) {
      */
     com.google.protobuf.ByteString
         getDeviceIdsBytes(int index);
+
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    boolean getScreenshot();
   }
   /**
    * Protobuf type {@code unison.local.v1.SendFilesRequest}
@@ -39750,6 +43713,44 @@ java.lang.String defaultValue) {
       checkByteStringIsUtf8(value);
       ensureDeviceIdsIsMutable();
       deviceIds_.add(value.toStringUtf8());
+    }
+
+    public static final int SCREENSHOT_FIELD_NUMBER = 3;
+    private boolean screenshot_;
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @return The screenshot.
+     */
+    @java.lang.Override
+    public boolean getScreenshot() {
+      return screenshot_;
+    }
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     * @param value The screenshot to set.
+     */
+    private void setScreenshot(boolean value) {
+      
+      screenshot_ = value;
+    }
+    /**
+     * <pre>
+     * Mark the single image in this request as a screenshot.
+     * </pre>
+     *
+     * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+     */
+    private void clearScreenshot() {
+
+      screenshot_ = false;
     }
 
     public static unison.local.v1.Local.SendFilesRequest parseFrom(
@@ -40105,6 +44106,46 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @return The screenshot.
+       */
+      @java.lang.Override
+      public boolean getScreenshot() {
+        return instance.getScreenshot();
+      }
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @param value The screenshot to set.
+       * @return This builder for chaining.
+       */
+      public Builder setScreenshot(boolean value) {
+        copyOnWrite();
+        instance.setScreenshot(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Mark the single image in this request as a screenshot.
+       * </pre>
+       *
+       * <code>bool screenshot = 3 [json_name = "screenshot"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearScreenshot() {
+        copyOnWrite();
+        instance.clearScreenshot();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.SendFilesRequest)
     }
     @java.lang.Override
@@ -40123,10 +44164,11 @@ java.lang.String defaultValue) {
             java.lang.Object[] objects = new java.lang.Object[] {
               "paths_",
               "deviceIds_",
+              "screenshot_",
             };
             java.lang.String info =
-                "\u0000\u0002\u0000\u0000\u0001\u0002\u0002\u0000\u0002\u0000\u0001\u021a\u0002\u021a" +
-                "";
+                "\u0000\u0003\u0000\u0000\u0001\u0003\u0003\u0000\u0002\u0000\u0001\u021a\u0002\u021a" +
+                "\u0003\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -47100,6 +51142,84 @@ java.lang.String defaultValue) {
      * @return The allowRemoteSettings.
      */
     boolean getAllowRemoteSettings();
+
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     * @return Whether the bluetoothEnabled field is set.
+     */
+    boolean hasBluetoothEnabled();
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     * @return The bluetoothEnabled.
+     */
+    boolean getBluetoothEnabled();
+
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     * @return Whether the bluetoothPreferText field is set.
+     */
+    boolean hasBluetoothPreferText();
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     * @return The bluetoothPreferText.
+     */
+    boolean getBluetoothPreferText();
+
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return Whether the bluetoothMaxSizeBytes field is set.
+     */
+    boolean hasBluetoothMaxSizeBytes();
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return The bluetoothMaxSizeBytes.
+     */
+    long getBluetoothMaxSizeBytes();
+
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     * @return Whether the inactivityThresholdDays field is set.
+     */
+    boolean hasInactivityThresholdDays();
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     * @return The inactivityThresholdDays.
+     */
+    long getInactivityThresholdDays();
   }
   /**
    * Protobuf type {@code unison.local.v1.UpdateSettingsRequest}
@@ -48007,6 +52127,210 @@ java.lang.String defaultValue) {
     private void clearAllowRemoteSettings() {
       bitField0_ = (bitField0_ & ~0x00010000);
       allowRemoteSettings_ = false;
+    }
+
+    public static final int BLUETOOTH_ENABLED_FIELD_NUMBER = 20;
+    private boolean bluetoothEnabled_;
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     * @return Whether the bluetoothEnabled field is set.
+     */
+    @java.lang.Override
+    public boolean hasBluetoothEnabled() {
+      return ((bitField0_ & 0x00020000) != 0);
+    }
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     * @return The bluetoothEnabled.
+     */
+    @java.lang.Override
+    public boolean getBluetoothEnabled() {
+      return bluetoothEnabled_;
+    }
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     * @param value The bluetoothEnabled to set.
+     */
+    private void setBluetoothEnabled(boolean value) {
+      bitField0_ |= 0x00020000;
+      bluetoothEnabled_ = value;
+    }
+    /**
+     * <pre>
+     * The Bluetooth path may be used.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+     */
+    private void clearBluetoothEnabled() {
+      bitField0_ = (bitField0_ & ~0x00020000);
+      bluetoothEnabled_ = false;
+    }
+
+    public static final int BLUETOOTH_PREFER_TEXT_FIELD_NUMBER = 21;
+    private boolean bluetoothPreferText_;
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     * @return Whether the bluetoothPreferText field is set.
+     */
+    @java.lang.Override
+    public boolean hasBluetoothPreferText() {
+      return ((bitField0_ & 0x00040000) != 0);
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     * @return The bluetoothPreferText.
+     */
+    @java.lang.Override
+    public boolean getBluetoothPreferText() {
+      return bluetoothPreferText_;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     * @param value The bluetoothPreferText to set.
+     */
+    private void setBluetoothPreferText(boolean value) {
+      bitField0_ |= 0x00040000;
+      bluetoothPreferText_ = value;
+    }
+    /**
+     * <pre>
+     * Text uses Bluetooth instead of the relay when no local network is
+     * available.
+     * </pre>
+     *
+     * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+     */
+    private void clearBluetoothPreferText() {
+      bitField0_ = (bitField0_ & ~0x00040000);
+      bluetoothPreferText_ = false;
+    }
+
+    public static final int BLUETOOTH_MAX_SIZE_BYTES_FIELD_NUMBER = 22;
+    private long bluetoothMaxSizeBytes_;
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return Whether the bluetoothMaxSizeBytes field is set.
+     */
+    @java.lang.Override
+    public boolean hasBluetoothMaxSizeBytes() {
+      return ((bitField0_ & 0x00080000) != 0);
+    }
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @return The bluetoothMaxSizeBytes.
+     */
+    @java.lang.Override
+    public long getBluetoothMaxSizeBytes() {
+      return bluetoothMaxSizeBytes_;
+    }
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     * @param value The bluetoothMaxSizeBytes to set.
+     */
+    private void setBluetoothMaxSizeBytes(long value) {
+      bitField0_ |= 0x00080000;
+      bluetoothMaxSizeBytes_ = value;
+    }
+    /**
+     * <pre>
+     * Largest text item transferred over Bluetooth, in bytes.
+     * </pre>
+     *
+     * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+     */
+    private void clearBluetoothMaxSizeBytes() {
+      bitField0_ = (bitField0_ & ~0x00080000);
+      bluetoothMaxSizeBytes_ = 0L;
+    }
+
+    public static final int INACTIVITY_THRESHOLD_DAYS_FIELD_NUMBER = 23;
+    private long inactivityThresholdDays_;
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     * @return Whether the inactivityThresholdDays field is set.
+     */
+    @java.lang.Override
+    public boolean hasInactivityThresholdDays() {
+      return ((bitField0_ & 0x00100000) != 0);
+    }
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     * @return The inactivityThresholdDays.
+     */
+    @java.lang.Override
+    public long getInactivityThresholdDays() {
+      return inactivityThresholdDays_;
+    }
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     * @param value The inactivityThresholdDays to set.
+     */
+    private void setInactivityThresholdDays(long value) {
+      bitField0_ |= 0x00100000;
+      inactivityThresholdDays_ = value;
+    }
+    /**
+     * <pre>
+     * Inactivity threshold of Personal devices in positive whole days.
+     * </pre>
+     *
+     * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+     */
+    private void clearInactivityThresholdDays() {
+      bitField0_ = (bitField0_ & ~0x00100000);
+      inactivityThresholdDays_ = 0L;
     }
 
     public static unison.local.v1.Local.UpdateSettingsRequest parseFrom(
@@ -49036,6 +53360,218 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The Bluetooth path may be used.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+       * @return Whether the bluetoothEnabled field is set.
+       */
+      @java.lang.Override
+      public boolean hasBluetoothEnabled() {
+        return instance.hasBluetoothEnabled();
+      }
+      /**
+       * <pre>
+       * The Bluetooth path may be used.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+       * @return The bluetoothEnabled.
+       */
+      @java.lang.Override
+      public boolean getBluetoothEnabled() {
+        return instance.getBluetoothEnabled();
+      }
+      /**
+       * <pre>
+       * The Bluetooth path may be used.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+       * @param value The bluetoothEnabled to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothEnabled(boolean value) {
+        copyOnWrite();
+        instance.setBluetoothEnabled(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The Bluetooth path may be used.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_enabled = 20 [json_name = "bluetoothEnabled"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothEnabled() {
+        copyOnWrite();
+        instance.clearBluetoothEnabled();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+       * @return Whether the bluetoothPreferText field is set.
+       */
+      @java.lang.Override
+      public boolean hasBluetoothPreferText() {
+        return instance.hasBluetoothPreferText();
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+       * @return The bluetoothPreferText.
+       */
+      @java.lang.Override
+      public boolean getBluetoothPreferText() {
+        return instance.getBluetoothPreferText();
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+       * @param value The bluetoothPreferText to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothPreferText(boolean value) {
+        copyOnWrite();
+        instance.setBluetoothPreferText(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Text uses Bluetooth instead of the relay when no local network is
+       * available.
+       * </pre>
+       *
+       * <code>optional bool bluetooth_prefer_text = 21 [json_name = "bluetoothPreferText"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothPreferText() {
+        copyOnWrite();
+        instance.clearBluetoothPreferText();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @return Whether the bluetoothMaxSizeBytes field is set.
+       */
+      @java.lang.Override
+      public boolean hasBluetoothMaxSizeBytes() {
+        return instance.hasBluetoothMaxSizeBytes();
+      }
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @return The bluetoothMaxSizeBytes.
+       */
+      @java.lang.Override
+      public long getBluetoothMaxSizeBytes() {
+        return instance.getBluetoothMaxSizeBytes();
+      }
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @param value The bluetoothMaxSizeBytes to set.
+       * @return This builder for chaining.
+       */
+      public Builder setBluetoothMaxSizeBytes(long value) {
+        copyOnWrite();
+        instance.setBluetoothMaxSizeBytes(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Largest text item transferred over Bluetooth, in bytes.
+       * </pre>
+       *
+       * <code>optional int64 bluetooth_max_size_bytes = 22 [json_name = "bluetoothMaxSizeBytes"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearBluetoothMaxSizeBytes() {
+        copyOnWrite();
+        instance.clearBluetoothMaxSizeBytes();
+        return this;
+      }
+
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+       * @return Whether the inactivityThresholdDays field is set.
+       */
+      @java.lang.Override
+      public boolean hasInactivityThresholdDays() {
+        return instance.hasInactivityThresholdDays();
+      }
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+       * @return The inactivityThresholdDays.
+       */
+      @java.lang.Override
+      public long getInactivityThresholdDays() {
+        return instance.getInactivityThresholdDays();
+      }
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+       * @param value The inactivityThresholdDays to set.
+       * @return This builder for chaining.
+       */
+      public Builder setInactivityThresholdDays(long value) {
+        copyOnWrite();
+        instance.setInactivityThresholdDays(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * Inactivity threshold of Personal devices in positive whole days.
+       * </pre>
+       *
+       * <code>optional int64 inactivity_threshold_days = 23 [json_name = "inactivityThresholdDays"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearInactivityThresholdDays() {
+        copyOnWrite();
+        instance.clearInactivityThresholdDays();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.UpdateSettingsRequest)
     }
     @java.lang.Override
@@ -49072,13 +53608,18 @@ java.lang.String defaultValue) {
               "stripTracking_",
               "journalEnabled_",
               "allowRemoteSettings_",
+              "bluetoothEnabled_",
+              "bluetoothPreferText_",
+              "bluetoothMaxSizeBytes_",
+              "inactivityThresholdDays_",
             };
             java.lang.String info =
-                "\u0000\u0013\u0000\u0001\u0001\u0013\u0013\u0000\u0000\u0000\u0001\u1208\u0000\u0002" +
+                "\u0000\u0017\u0000\u0001\u0001\u0017\u0017\u0000\u0000\u0000\u0001\u1208\u0000\u0002" +
                 "\u1007\u0001\u0003\u1002\u0002\u0004\u1208\u0003\u0005\u1009\u0004\u0006\u1009\u0005" +
                 "\u0007\u1009\u0006\b\u1009\u0007\t\u1002\b\n\u0007\u000b\u1002\t\f\u1002\n\r\u1002" +
                 "\u000b\u000e\u0007\u000f\u1007\f\u0010\u1007\r\u0011\u1007\u000e\u0012\u1007\u000f" +
-                "\u0013\u1007\u0010";
+                "\u0013\u1007\u0010\u0014\u1007\u0011\u0015\u1007\u0012\u0016\u1002\u0013\u0017\u1002" +
+                "\u0014";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {
@@ -51366,6 +55907,17 @@ java.lang.String defaultValue) {
      * @return The protocolNewer.
      */
     boolean getProtocolNewer();
+
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    boolean getProtocolOlder();
   }
   /**
    * <pre>
@@ -51729,6 +56281,47 @@ java.lang.String defaultValue) {
     private void clearProtocolNewer() {
 
       protocolNewer_ = false;
+    }
+
+    public static final int PROTOCOL_OLDER_FIELD_NUMBER = 9;
+    private boolean protocolOlder_;
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @return The protocolOlder.
+     */
+    @java.lang.Override
+    public boolean getProtocolOlder() {
+      return protocolOlder_;
+    }
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     * @param value The protocolOlder to set.
+     */
+    private void setProtocolOlder(boolean value) {
+      
+      protocolOlder_ = value;
+    }
+    /**
+     * <pre>
+     * The relay speaks an older protocol version than this device, so the relay
+     * has to be updated.
+     * </pre>
+     *
+     * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+     */
+    private void clearProtocolOlder() {
+
+      protocolOlder_ = false;
     }
 
     public static unison.local.v1.Local.Relay parseFrom(
@@ -52199,6 +56792,49 @@ java.lang.String defaultValue) {
         return this;
       }
 
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @return The protocolOlder.
+       */
+      @java.lang.Override
+      public boolean getProtocolOlder() {
+        return instance.getProtocolOlder();
+      }
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @param value The protocolOlder to set.
+       * @return This builder for chaining.
+       */
+      public Builder setProtocolOlder(boolean value) {
+        copyOnWrite();
+        instance.setProtocolOlder(value);
+        return this;
+      }
+      /**
+       * <pre>
+       * The relay speaks an older protocol version than this device, so the relay
+       * has to be updated.
+       * </pre>
+       *
+       * <code>bool protocol_older = 9 [json_name = "protocolOlder"];</code>
+       * @return This builder for chaining.
+       */
+      public Builder clearProtocolOlder() {
+        copyOnWrite();
+        instance.clearProtocolOlder();
+        return this;
+      }
+
       // @@protoc_insertion_point(builder_scope:unison.local.v1.Relay)
     }
     @java.lang.Override
@@ -52223,10 +56859,11 @@ java.lang.String defaultValue) {
               "filesOnRequest_",
               "protocolVersion_",
               "protocolNewer_",
+              "protocolOlder_",
             };
             java.lang.String info =
-                "\u0000\b\u0000\u0000\u0001\b\b\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
-                "\u0004\f\u0005\u0002\u0006\u0007\u0007\u000b\b\u0007";
+                "\u0000\t\u0000\u0000\u0001\t\t\u0000\u0000\u0000\u0001\u0208\u0002\u0007\u0003\u0007" +
+                "\u0004\f\u0005\u0002\u0006\u0007\u0007\u000b\b\u0007\t\u0007";
             return newMessageInfo(DEFAULT_INSTANCE, info, objects);
         }
         case GET_DEFAULT_INSTANCE: {

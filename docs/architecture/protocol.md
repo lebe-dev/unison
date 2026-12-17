@@ -9,7 +9,7 @@ and the session. Everything above them is a protobuf message defined in `proto/u
 clip, history, blob, share        domain handlers
 session                            control stream, request and transfer streams
 transport                          QUIC, TLS 1.3, certificates, auth proof
-QUIC / UDP (+ relay datagrams)
+QUIC / UDP (+ relay datagrams, + BLE fragments)
 ```
 
 ## Protocol version
@@ -21,14 +21,15 @@ Every client checks the version it receives:
 
 | Client | Check |
 |--------|-------|
-| daemon and mobile core | `Hello` of a peer |
+| daemon and mobile core | `Hello` of a peer, `PairRequest` and `PairResponse` during pairing |
 | relay client | `RegisterResult` of the relay |
 | relay server | `Register` of a client |
 
-A peer with the same version continues. A peer with another version is reported: when the peer is
-newer, this client needs an update; when it is older, the peer needs an update. The daemon reports
-the direction through the local API, so the command line, the desktop app and the Android app show
-it; the relay logs it.
+A peer with the same version continues. A peer with another version is reported on both sides: when
+the peer is newer, this client needs an update; when it is older, the peer needs an update. Both
+sides log a warning and the daemon reports both directions through the local API, so the command
+line, the desktop app and the Android app show it; the relay server and client log a warning in both
+directions as well.
 
 ## Transport
 
@@ -64,6 +65,41 @@ does not verify closes the connection with `CodeAuthFailed` (`0x01`).
 The pairing listener is a separate listener with the pairing ALPN. It accepts unknown certificates
 and leaves the decision to a `PairingPolicy`: `AcceptPairingPeer` for the short code flow, or
 `PinCertificate(fingerprint)` for the QR flow. The listener exists only while a window is open.
+
+## Bluetooth bearer
+
+Bluetooth is a third packet bearer below the same QUIC stack. `core/bluetooth` turns its datagrams
+into fragments and back and exposes each logical channel as a `net.PacketConn`; the platform backend
+carries the fragments over BLE GATT. One physical link carries two channels, `main` for the trusted
+session and `pairing` for a pairing listener, so the pairing ALPN and verifier stay separate. The
+bearer is optional: a missing radio, a denied permission or a failed backend leaves the local
+network and the relay unchanged.
+
+The bearer is text only. It is available on Android and macOS; Windows and Linux have no backend in
+this release and report the path as unsupported. Text prefers the local network, then Bluetooth, then
+the relay, and Bluetooth never replaces a live local network session. Images, history blobs and files
+never use it: their order is the local network, then the relay.
+
+The service UUID `7a1c9e00-2b4f-4a6d-9e51-8c3d2f6b0a01` is the only content of the advertisement.
+The metadata characteristic is readable and indicated and carries version 1 of a bounded record:
+main and friend discovery tags of 8 bytes and an optional 8-byte pairing locator, at most 256 bytes
+in total. The uplink characteristic is written without a response, the downlink notifies and the
+control characteristic is written and indicated. A fragment has an 11-byte header with the format
+version, the channel, the datagram ID, the datagram length in the first fragment, the fragment number
+and the flags; a datagram is at most 1452 bytes and an ATT payload is 20 to 512 bytes. The central
+reports the negotiated payload with the control message `0x04`, because the peripheral does not
+receive the ATT MTU notification. Two fragments may be in flight per link, and a full window blocks
+the writer instead of growing a queue.
+
+Reassembly accepts 8 incomplete datagrams, 64 KiB of payload and 10 s per datagram, and a duplicate
+fragment is ignored. A missing fragment loses only its datagram, which QUIC retransmits; an
+inconsistent length or order closes the link. Details of the formats, the limits and the platform
+backends are in [Bluetooth](bluetooth.md).
+
+Bluetooth discovery is event driven. A text item without a local network path starts one 5 s scan
+burst while the radio runs, and the candidates live in memory only. There is no continuous scan, no
+persisted Bluetooth address and no hardware identifier in a log or in the local API.
+
 
 ## Session
 
@@ -142,6 +178,10 @@ The capability matrix lives in `core/trust`. A role decides each action:
 A message that the matrix denies is dropped and counted as a violation. Three violations end the
 session. Clip announcements are also rate limited to 5 per second with a burst of 10.
 
+Image `ClipItem` announcements and image `FileMeta` offers carry a `screenshot` flag. It is metadata
+only: the sender does not alter the image bytes. A receiver preserves the flag in history and in
+later transfers, and rejects the flag on non-image clipboard items and file offers.
+
 ### Streams
 
 Request streams are bidirectional and carry one request with its answer; transfer streams are
@@ -167,6 +207,13 @@ session drops the read side of a request once its handler is done.
 A node keeps exactly one connection per paired device. A simultaneous dial is settled by comparing
 device IDs: both sides keep the connection that the device with the lower ID initiated, and that
 device dials again when it is online on a connection the other side initiated.
+
+The connection has one of three paths: the local network, Bluetooth or the relay. The path is chosen
+per content kind, so the same peer can move between paths when the item changes. Text prefers the
+local network, then Bluetooth, then the relay; images, history blobs and files prefer the local
+network, then the relay. Bluetooth never takes over a live local network connection, and a relay
+connection replaces Bluetooth when a non-text item needs a bearer. A Bluetooth failure never marks
+the peer unreachable; it only backs off the Bluetooth attempts.
 
 Addresses come from four places, in this order of preference:
 
@@ -237,24 +284,37 @@ loopback still works, which is what macOS does without the local network permiss
 | Pending exchanges | 8 |
 | Connections per window | 4 per 10 seconds |
 
+A window listens on the local network and on Bluetooth at the same time. Every incoming Bluetooth
+link offers its pairing channel to the open window, and the short code flow, the attempt limit and
+the pending limit are shared by every bearer, so a Bluetooth pairing is as strong as a local network
+pairing. A window whose UDP listener fails still opens on Bluetooth alone.
+
 The short authentication string is computed from the TLS exporter (`unison/1 sas`, 32 bytes) and
 the identities of both certificates: six decimal digits and four emoji from a fixed table of 64.
 A device between the two gets different codes on the two screens, and a pairing message that names
 another identity than the certificate of its connection is refused before a code is shown.
 
 The QR code carries the device ID, the certificate fingerprint, a random one time token, the
-addresses of the pairing listener and the role to propose. The scanning device pins the fingerprint,
-so it refuses any other certificate, and sends the token with a request signed by its identity keys.
-The token belongs to one window, is accepted once and is replaced after a completed pairing.
+addresses of the pairing listener, an optional Bluetooth pairing locator and the role to propose. The
+scanning device pins the fingerprint, so it refuses any other certificate, and sends the token with a
+request signed by its identity keys. The token belongs to one window, is accepted once and is
+replaced after a completed pairing.
 
 A pairing message is a uvarint length and a protobuf payload of at most 64 KiB. The exchange is
 `PairRequest`, `PairResponse`, `PairDecision` and `PairAccept`; the last one carries the rendezvous
-key of the pair and, for a Personal peer, the discovery key and up to 64 introductions. No group
-data is sent before both sides accept.
+key of the pair and, for a Personal peer, the discovery key and up to 64 introductions. `PairRequest`
+and `PairResponse` carry the protocol version (unset reads as `1`); a mismatch is rejected after
+`PairResponse` so both sides log a warning and report which device needs an update. No group data is
+sent before both sides accept.
 
-The URI of a code is `unison://pair` with the parameters `v`, `id`, `fp`, `t`, `a` and `role`. It is
-at most 512 bytes and carries at most four addresses, each an IP address with a port, so the
-scanning device connects to the address instead of searching the network.
+The URI of a code is `unison://pair` with the parameters `v`, `id`, `fp`, `t`, `a`, `bt` and `role`.
+It is at most 512 bytes and carries at most four addresses, each an IP address with a port, so the
+scanning device connects to the address instead of searching the network. Version 2 adds the optional
+`bt` parameter, an 8-byte pairing locator that the showing device publishes in its Bluetooth
+metadata: the code then carries a locator, addresses or both, and the scanning device races the
+addresses against a Bluetooth search for the locator. The Bluetooth search lasts 5 s, tries at most
+4 matching devices and skips a device whose certificate does not match the pin. Version 1 stays
+valid, and a code with a locator always uses version 2, so every code has one encoding.
 
 The result of both flows is a trust record: public keys, name, platform, role and the time the
 device was last reachable. A pairing window is also the only time the pairing listener exists.
@@ -266,13 +326,29 @@ device was last reachable. A pairing window is also the only time the pairing li
 `clip-announce` carries the item metadata and its representations when the payload is small enough
 to travel inline. An item above 64 KiB carries hashes only and the receiver fetches the payload from
 the blob protocol. An announcement from a device that Unison wrote itself is ignored on the origin.
+A node announces `clip-history-only/1` in Hello. A sender sets `history_only` on `clip-announce`
+only for a peer that announced that capability: an allowed item is recorded in the history without
+writing the clipboard, downloading its payload or prompting the user. Pause, validation and policy
+still apply. For an automatic capture the sender withholds the live announcement to a peer without
+the capability.
+
+While a Personal peer is restricted by inactivity, automatic announcements, including history-only
+ones, are withheld from it and its incoming history-only announcements are deferred to catch-up.
+Incoming clipboard items wait for the local decision, while explicit submissions keep their normal
+path.
 
 ### History
 
 When a session with a Personal peer opens, both sides send `history-sync` with the version vector of
 their history. `history-batch` answers with the entries the peer misses, oldest first, up to 64
 entries or 512 KiB per batch and 4096 entries and 16 MiB per exchange, so a large gap is filled over
-several exchanges. Payloads are not part of the exchange: they are fetched as blobs.
+several exchanges. A vector names the highest sequence accounted for without gaps: an entry recorded
+from a live announcement does not move it past missing lower sequences. Payloads are not part of the
+exchange: they are fetched as blobs.
+
+A restricted Personal peer pauses the history exchange in both directions: no version vector is
+sent or answered and no batch is recorded. Stored entries and the version vector stay intact;
+restoring trust resumes the exchange on the connected session.
 
 ### Blobs
 
@@ -289,6 +365,10 @@ A fetch uses at most 16 sources and 2 concurrent requests per peer, and drops a 
 corrupt, out of order or unexpected frame. The same mechanism serves an accepted share with the
 `share.request` payload type and the transfer ID of the offer.
 
+A restricted peer is left out of the sources of a history fetch and its availability answers are
+ignored. For a restricted requester `have-blob` reports no blob and `blob.request` streams without a
+transfer ID are denied; `share.request` streams stay under the transfer ID and share authorizer.
+
 ### Share
 
 The sender offers files with `share-offer`. The trust matrix decides the answer: a Personal peer
@@ -300,6 +380,11 @@ user, and a `reject` cell declines it. The files are fetched with the sizes of t
 bound. `share-decision` carries the answer,
 `share-cancel` stops a transfer from either side and `share-result` reports the outcome back to the
 sender.
+
+A restricted Personal peer waits for the local decision on every offer, with policy denials and blob
+size limits still applied. An explicit send or acceptance still completes under the same transfer
+and size checks, and the sender serves `share.request` for the authorized transfer while restricted.
+Approving an offer leaves the restriction in force.
 
 ### Trust
 

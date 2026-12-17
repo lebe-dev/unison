@@ -106,7 +106,10 @@ func (s *Store) content(ctx context.Context, item model.ClipItem) (ports.Content
 		if err != nil {
 			return ports.Content{}, err
 		}
-		return ports.Content{Representations: []ports.Representation{{MIME: rep.MIME, Data: data}}}, nil
+		return ports.Content{
+			Representations: []ports.Representation{{MIME: rep.MIME, Data: data}},
+			Screenshot:      item.Screenshot,
+		}, nil
 	default:
 		return ports.Content{}, fmt.Errorf("%w: kind %s", ErrUnsupported, item.Kind)
 	}

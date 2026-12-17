@@ -199,6 +199,22 @@ class CoreClient(
         return response.settings
     }
 
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setInactivityThresholdDays(days)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
     /** The settings of the core as a JSON document the user can keep. */
     suspend fun exportSettings(appSettings: String): Local.ExportSettingsResponse =
         call(
@@ -261,6 +277,38 @@ class CoreClient(
             Local.UpdateSettingsRequest
                 .newBuilder()
                 .setStripTracking(enabled)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
+    /** Turns the Bluetooth path on or off. */
+    override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setBluetoothEnabled(enabled)
+                .build()
+        val response =
+            call(
+                method = "UpdateSettings",
+                request = request,
+                parse = { Local.UpdateSettingsResponse.parseFrom(it) },
+            )
+        return response.settings
+    }
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+        val request =
+            Local.UpdateSettingsRequest
+                .newBuilder()
+                .setBluetoothPreferText(preferText)
                 .build()
         val response =
             call(
@@ -421,6 +469,22 @@ class CoreClient(
         )
     }
 
+    /** Clears the inactivity restriction of a Personal device and resumes exchange. */
+    override suspend fun restoreDevice(deviceId: String): Local.Device {
+        val request =
+            Local.RestoreDeviceRequest
+                .newBuilder()
+                .setDeviceId(deviceId)
+                .build()
+        val response =
+            call(
+                method = "RestoreDevice",
+                request = request,
+                parse = { Local.RestoreDeviceResponse.parseFrom(it) },
+            )
+        return response.device
+    }
+
     /** Changes the local name of a device, or the name this device announces. */
     override suspend fun renameDevice(
         deviceId: String,
@@ -466,6 +530,7 @@ class CoreClient(
         kind: Local.Kind,
         deviceId: String,
         limit: Int,
+        screenshotFilter: Local.ScreenshotFilter,
     ): Local.ListHistoryResponse {
         val request =
             Local.ListHistoryRequest
@@ -473,6 +538,7 @@ class CoreClient(
                 .setKind(kind)
                 .setDeviceId(deviceId)
                 .setLimit(limit)
+                .setScreenshotFilter(screenshotFilter)
                 .build()
         return call(
             method = "ListHistory",
@@ -571,12 +637,14 @@ class CoreClient(
     override suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean,
     ): Local.SendFilesResponse {
         val request =
             Local.SendFilesRequest
                 .newBuilder()
                 .addAllPaths(paths)
                 .addAllDeviceIds(deviceIds)
+                .setScreenshot(screenshot)
                 .build()
         return call(
             method = "SendFiles",

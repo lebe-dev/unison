@@ -92,6 +92,7 @@ func (a *app) writeStatus(status *localv1.GetStatusResponse) {
 	}
 	a.field("network", networkText(status.GetNetwork()))
 	a.field("pause", pauseStateText(status.GetPause()))
+	a.field("bluetooth", bluetoothStateText(status.GetBluetooth()))
 	if search := status.GetFriendsDiscovery(); search.GetOn() {
 		a.field("friends", fmt.Sprintf("searching until %s", time.UnixMilli(search.GetUntilUnixMs()).Format("15:04")))
 	}
@@ -105,4 +106,13 @@ func (a *app) writeStatus(status *localv1.GetStatusResponse) {
 		offline++
 	}
 	a.field("peers", fmt.Sprintf("%d online, %d offline", online, offline))
+	for _, device := range status.GetDevices() {
+		if device.GetOnline() {
+			state := deviceState(device)
+			if device.GetRestricted() {
+				state += " restricted"
+			}
+			a.field("peer", fmt.Sprintf("%s %s", device.GetName(), state))
+		}
+	}
 }

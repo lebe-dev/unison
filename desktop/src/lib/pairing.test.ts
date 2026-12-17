@@ -7,6 +7,7 @@ import {
   ListPairingCandidatesResponseSchema,
   OpenPairingWindowResponseSchema,
   PairingCandidateSchema,
+  FailureReason,
   GetPairingQrResponseSchema,
   PairingMethod,
   PairingQrSchema,
@@ -68,6 +69,7 @@ describe("PairingStore", () => {
     pairing.result = null;
     pairing.error = null;
     pairing.busy = false;
+    pairing.pairedCount = 0;
     pairing.role = Role.PERSONAL;
     vi.mocked(client.listPairingCandidates).mockResolvedValue(candidates("192.0.2.6:1234"));
     vi.mocked(client.getPairingQr).mockResolvedValue(
@@ -93,12 +95,12 @@ describe("PairingStore", () => {
     await pairing.open();
 
     expect(pairing.error).toBeNull();
-    expect(pairing.window).toEqual({
+    expect(pairing.window).toMatchObject({
       role: Role.PERSONAL,
       addr: "192.0.2.5:5555",
       expiresAt,
-      openedAt: expect.any(Number) as number,
     });
+    expect(typeof pairing.window?.openedAt).toBe("number");
     expect(pairing.candidates.map((candidate) => candidate.addr)).toEqual(["192.0.2.6:1234"]);
     expect(client.openPairingWindow).toHaveBeenCalledWith({ role: Role.PERSONAL });
     expect(client.getPairingQr).toHaveBeenCalledTimes(1);
@@ -118,7 +120,7 @@ describe("PairingStore", () => {
     expect(client.getPairingQr).toHaveBeenCalledTimes(2);
   });
 
-  it("hides the code once a device is paired", async () => {
+  it("closes the window once a device is paired", async () => {
     let emit: (event: DaemonEvent) => void = () => {};
     vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
       emit = handler;
@@ -133,15 +135,12 @@ describe("PairingStore", () => {
     emit(create(EventSchema, { kind: EventKind.PAIRING_PAIRED, name: "Pixel" }));
     await vi.advanceTimersByTimeAsync(0);
 
+    expect(client.closePairingWindow).toHaveBeenCalledTimes(1);
+    expect(pairing.window).toBeNull();
     expect(pairing.qr).toBeNull();
-    expect(client.getPairingQr).toHaveBeenCalledTimes(1);
-
-    await pairing.extend();
-    expect(pairing.qr).toBeNull();
-    expect(client.getPairingQr).toHaveBeenCalledTimes(1);
-
-    await pairing.open();
-    expect(pairing.qr).not.toBeNull();
+    expect(pairing.candidates).toEqual([]);
+    expect(pairing.result?.paired).toBe(true);
+    expect(pairing.pairedCount).toBe(1);
   });
 
   it("has no code without a window", async () => {
@@ -252,5 +251,90 @@ describe("PairingStore", () => {
     expect(client.startSas).toHaveBeenCalledWith({ addr: "relay:0123456789abcdef" });
     expect(pairing.dialing).toBe("relay:0123456789abcdef");
     expect(pairing.error).toBeNull();
+  });
+
+  it("takes a pairing request and keeps it when the confirmation fails", async () => {
+    let emit: (event: DaemonEvent) => void = () => {};
+    vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
+      emit = handler;
+      return () => {};
+    });
+    mocked.confirmSas.mockRejectedValue(new Error("permission denied"));
+    pairing.start();
+
+    emit(
+      create(EventSchema, {
+        kind: EventKind.PAIRING_REQUEST,
+        deviceId: "aa".repeat(32),
+        name: "MacBook",
+        platform: Platform.MACOS,
+        role: Role.FRIENDS,
+        pairingMethod: PairingMethod.SAS,
+      }),
+    );
+
+    expect(pairing.request).toMatchObject({
+      deviceID: "aa".repeat(32),
+      name: "MacBook",
+      role: Role.FRIENDS,
+      method: PairingMethod.SAS,
+      sas: null,
+    });
+
+    await pairing.confirm();
+
+    expect(pairing.request).not.toBeNull();
+    expect(pairing.confirmed).toBe(false);
+    expect(pairing.error).toBe("permission denied");
+    expect(pairing.busy).toBe(false);
+  });
+
+  it("reports an unreachable pairing attempt and drops the request", () => {
+    let emit: (event: DaemonEvent) => void = () => {};
+    vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
+      emit = handler;
+      return () => {};
+    });
+    pairing.start();
+    pairing.request = {
+      deviceID: "aa".repeat(32),
+      name: "MacBook",
+      platform: Platform.MACOS,
+      role: Role.PERSONAL,
+      method: PairingMethod.SAS,
+      sas: null,
+    };
+
+    emit(
+      create(EventSchema, {
+        kind: EventKind.PAIRING_FAILED,
+        failureReason: FailureReason.UNREACHABLE,
+        error: "pairing: device is not reachable over the network: 192.0.2.9:5555: timeout",
+      }),
+    );
+
+    expect(pairing.request).toBeNull();
+    expect(pairing.dialing).toBeNull();
+    expect(pairing.result?.paired).toBe(false);
+    expect(pairing.result?.message).toBe("Could not reach the other device.");
+    expect(pairing.result?.details).toContain("192.0.2.9:5555: timeout");
+  });
+
+  it("closes the window and its timers when the daemon ends the pairing", async () => {
+    let emit: (event: DaemonEvent) => void = () => {};
+    vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
+      emit = handler;
+      return () => {};
+    });
+    mocked.openPairingWindow.mockResolvedValue(window(Date.now() + 180_000));
+    pairing.start();
+    await pairing.open();
+
+    emit(create(EventSchema, { kind: EventKind.PAIRING_CLOSED }));
+
+    expect(pairing.window).toBeNull();
+    expect(pairing.qr).toBeNull();
+    expect(pairing.candidates).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

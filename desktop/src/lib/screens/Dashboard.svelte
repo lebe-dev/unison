@@ -1,10 +1,10 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import { Kind, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
+  import { Kind, type ClipItem, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
-  import { dashboard, type DashboardKind } from "../dashboard.svelte";
-  import { canDragOut, crossedDragThreshold, stageItem, startStagedDrag } from "../dragOut";
+  import { DASHBOARD_KINDS, dashboard, type DashboardKind } from "../dashboard.svelte";
+  import { canDragOut, dragOut } from "../dragOut";
   import { errorText } from "../errors";
   import FileBadge from "../FileBadge.svelte";
   import {
@@ -24,6 +24,9 @@
   import ImageCanvas from "../ImageCanvas.svelte";
   import Notice from "../Notice.svelte";
   import PreviewDialog from "../PreviewDialog.svelte";
+  import { privacy } from "../privacy.svelte";
+  import { maskSensitive } from "../sensitive";
+  import SensitiveText from "../SensitiveText.svelte";
   import Spinner from "../Spinner.svelte";
   import Tabs from "../Tabs.svelte";
   import UpdateBanner from "../UpdateBanner.svelte";
@@ -36,24 +39,18 @@
   const PREVIEW_SIDE = 1024;
 
   const tabs: readonly { kind: DashboardKind; labelKey: MessageKey; icon: IconName }[] = [
+    { kind: "screenshots", labelKey: "dashboard.tabScreenshots", icon: "image" },
     { kind: "images", labelKey: "dashboard.tabImages", icon: "image" },
     { kind: "files", labelKey: "dashboard.tabFiles", icon: "file" },
     { kind: "text", labelKey: "dashboard.tabText", icon: "clipboard" },
   ];
 
   const EMPTY_KEYS: Record<DashboardKind, MessageKey> = {
+    screenshots: "dashboard.emptyScreenshots",
     images: "dashboard.emptyImages",
     files: "dashboard.emptyFiles",
     text: "dashboard.emptyText",
   };
-
-  /** Press that may become a drag. */
-  interface PendingDrag {
-    start: { x: number; y: number };
-    item: HistoryItem;
-    started: boolean;
-    released: boolean;
-  }
 
   /** Context menu of one item, at the point of the right click. */
   interface ItemMenu {
@@ -62,11 +59,14 @@
     y: number;
   }
 
-  let active = $state<DashboardKind>("images");
+  let active = $state<DashboardKind>("screenshots");
   let previewId = $state<string | null>(null);
-  let pending: PendingDrag | null = null;
-  let suppressClick = false;
   let menu = $state<ItemMenu | null>(null);
+
+  /** dragError reports a failed staging in the notice of the screen. */
+  function dragError(error: unknown): void {
+    dashboard.notice = { kind: "error", text: errorText(error, t("dashboard.dragFailed")) };
+  }
 
   const tabItems = $derived(
     tabs.map((tab) => ({
@@ -77,11 +77,17 @@
     })),
   );
   const items = $derived(dashboard.items[active]);
+  /** Image entries of the active tab, in the order of the grid. */
+  const gallery = $derived(
+    active === "screenshots" || active === "images"
+      ? items.filter((entry) => entry.item?.kind === Kind.IMAGE)
+      : [],
+  );
   const preview = $derived.by(() => {
     if (!previewId) {
       return null;
     }
-    for (const kind of ["images", "files", "text"] as const) {
+    for (const kind of DASHBOARD_KINDS) {
       const found = dashboard.items[kind].find((entry) => entry.item?.id === previewId);
       if (found) {
         return found;
@@ -89,6 +95,12 @@
     }
     return null;
   });
+  const galleryIndex = $derived(gallery.findIndex((entry) => entry.item?.id === previewId));
+  const galleryPosition = $derived(
+    galleryIndex >= 0 && gallery.length > 1
+      ? { index: galleryIndex + 1, total: gallery.length }
+      : null,
+  );
 
   // The lists are loaded when the daemon answers and again after it comes back.
   // The download directory is read here as well, because the start of the app
@@ -108,82 +120,7 @@
     void dashboard.load(kind, true);
   }
 
-  /** isDraggable reports the kinds that leave the window as files. */
-  function isDraggable(kind: DashboardKind): boolean {
-    return kind !== "text";
-  }
-
-  /** handlePointerDown remembers the press. The copies are staged only when the
-   * press becomes a drag, so a click does not download the content. */
-  function handlePointerDown(event: PointerEvent, item: HistoryItem, kind: DashboardKind): void {
-    suppressClick = false;
-    pending = null;
-    if (!canDragOut() || !isDraggable(kind) || event.button !== 0 || !item.item) {
-      return;
-    }
-    const tile = event.currentTarget as HTMLElement;
-    if (typeof tile.setPointerCapture === "function") {
-      tile.setPointerCapture(event.pointerId);
-    }
-    pending = {
-      start: { x: event.clientX, y: event.clientY },
-      item,
-      started: false,
-      released: false,
-    };
-  }
-
-  /** handlePointerMove starts staging once the pointer left the press position,
-   * then hands the copies to the native drag. */
-  function handlePointerMove(event: PointerEvent): void {
-    const drag = pending;
-    if (!drag || drag.started || drag.released) {
-      return;
-    }
-    if (!crossedDragThreshold(drag.start, { x: event.clientX, y: event.clientY })) {
-      return;
-    }
-    drag.started = true;
-    suppressClick = true;
-    void stageItem(drag.item).then(
-      (paths) => {
-        // A release before the copies are ready cancels the drag.
-        if (drag.released || pending !== drag) {
-          return;
-        }
-        pending = null;
-        void startStagedDrag(paths).catch((error: unknown) => {
-          dashboard.notice = {
-            kind: "error",
-            text: errorText(error, t("dashboard.dragFailed")),
-          };
-        });
-      },
-      (error: unknown) => {
-        pending = null;
-        dashboard.notice = {
-          kind: "error",
-          text: errorText(error, t("dashboard.dragFailed")),
-        };
-      },
-    );
-  }
-
-  function handlePointerEnd(): void {
-    if (!pending) {
-      return;
-    }
-    pending.released = true;
-    pending = null;
-  }
-
-  function handleClick(event: MouseEvent, item: HistoryItem): void {
-    // A click with detail 0 comes from the keyboard, which never drags.
-    if (suppressClick && event.detail !== 0) {
-      suppressClick = false;
-      return;
-    }
-    suppressClick = false;
+  function handleClick(item: HistoryItem): void {
     openPreview(item);
   }
 
@@ -199,6 +136,14 @@
 
   function closePreview(): void {
     previewId = null;
+  }
+
+  /** showNeighbour moves the preview to the image before or after it. */
+  function showNeighbour(step: -1 | 1): void {
+    const target = gallery[galleryIndex + step];
+    if (target?.item) {
+      openPreview(target);
+    }
   }
 
   /** openMenu shows the actions of an item at the point of the right click. */
@@ -221,6 +166,15 @@
 
   function fileLabel(name: string): string {
     return name || t("common.item");
+  }
+
+  /** textCardSnippet returns the snippet of a text card with its secrets
+   * hidden. */
+  function textCardSnippet(item: ClipItem): string {
+    return (
+      textSnippet(item, 180, privacy.maskSensitive ? maskSensitive : undefined) ||
+      t("format.textItem")
+    );
   }
 
   function originName(origin: string): string {
@@ -258,7 +212,10 @@
     if (!item.item) {
       return;
     }
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    if (!(event.currentTarget instanceof HTMLElement)) {
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
     const area = document.documentElement;
     menu = {
       item,
@@ -301,7 +258,7 @@
         </div>
       {:else if items.length === 0}
         <p class="empty">{t(EMPTY_KEYS[active])}</p>
-      {:else if active === "images"}
+      {:else if active === "screenshots" || active === "images"}
         <div class="grid">
           {#each items as item, index (item.item?.id ?? index)}
             {@const info = item.item}
@@ -310,12 +267,9 @@
                 class="tile"
                 type="button"
                 aria-label={historyTitle(info)}
-                onclick={(event) => handleClick(event, item)}
+                onclick={() => handleClick(item)}
                 oncontextmenu={(event) => openMenu(event, item)}
-                onpointerdown={(event) => handlePointerDown(event, item, "images")}
-                onpointermove={handlePointerMove}
-                onpointerup={handlePointerEnd}
-                onpointercancel={handlePointerEnd}
+                use:dragOut={{ item, onError: dragError }}
               >
                 {#if item.complete}
                   {#snippet tileFallback()}
@@ -356,11 +310,8 @@
                 <button
                   class="file-main"
                   type="button"
-                  onclick={(event) => handleClick(event, item)}
-                  onpointerdown={(event) => handlePointerDown(event, item, "files")}
-                  onpointermove={handlePointerMove}
-                  onpointerup={handlePointerEnd}
-                  onpointercancel={handlePointerEnd}
+                  onclick={() => handleClick(item)}
+                  use:dragOut={{ item, onError: dragError }}
                 >
                   <FileBadge
                     fileName={firstRep?.fileName ?? ""}
@@ -406,6 +357,14 @@
                     {isDownloading ? t("dashboard.downloading") : t("common.download")}
                   </button>
                   <button
+                    class="button small"
+                    type="button"
+                    disabled={isDownloading}
+                    onclick={() => void dashboard.showInFolder(info.id)}
+                  >
+                    {t("dashboard.showInFolder")}
+                  </button>
+                  <button
                     class="icon-button file-more"
                     type="button"
                     aria-label={t("dashboard.menuAria")}
@@ -427,10 +386,10 @@
                 <button
                   class="card"
                   type="button"
-                  onclick={(event) => handleClick(event, item)}
+                  onclick={() => handleClick(item)}
                   oncontextmenu={(event) => openMenu(event, item)}
                 >
-                  <span class="snippet">{textSnippet(info, 180) || t("format.textItem")}</span>
+                  <span class="snippet">{textCardSnippet(info)}</span>
                   <span class="row meta">
                     <span>{formatDateTime(info.createdAtUnixMs)}</span>
                     <span>{formatBytes(itemSize(info))}</span>
@@ -475,15 +434,30 @@
         >
           {t("common.download")}
         </button>
+        <button
+          class="button small"
+          type="button"
+          disabled={dashboard.downloading.includes(info.id)}
+          onclick={() => void dashboard.showInFolder(info.id)}
+        >
+          {t("dashboard.showInFolder")}
+        </button>
       {/if}
     {/snippet}
 
     <PreviewDialog
       ariaLabel={t("dashboard.previewAria")}
       closeAriaLabel={t("dashboard.closePreviewAria")}
-      title={historyTitle(info)}
+      title={historyTitle(info, privacy.maskSensitive ? maskSensitive : undefined)}
       onClose={closePreview}
       actions={previewActions}
+      dragItem={preview}
+      onDragError={dragError}
+      position={galleryPosition}
+      onPrevious={galleryIndex > 0 ? () => showNeighbour(-1) : undefined}
+      onNext={galleryIndex >= 0 && galleryIndex < gallery.length - 1
+        ? () => showNeighbour(1)
+        : undefined}
     >
       {#if info.kind === Kind.IMAGE}
         {#snippet imageLoading()}
@@ -510,7 +484,10 @@
           <p class="muted">{t("history.notDownloaded")}</p>
         {/if}
       {:else if info.kind === Kind.TEXT}
-        <pre class="text">{textContent(info)}</pre>
+        <pre class="text"><SensitiveText
+            text={textContent(info)}
+            enabled={privacy.maskSensitive}
+          /></pre>
       {:else}
         {@const previewMeta = fileMetaParts(preview)}
         <div class="preview-files-wrap">

@@ -77,7 +77,11 @@ class BlobSink(
             Downloads.discard(context, uri)
             return
         }
-        Downloads.publish(context, uri)
+        if (!Downloads.publish(context, uri)) {
+            Downloads.discard(context, uri)
+            Log.w(TAG, "cannot publish the saved file")
+            return
+        }
         Log.i(TAG, "saved an incoming file of $written bytes")
     }
 

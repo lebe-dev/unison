@@ -32,12 +32,12 @@ internal object JournalFormat {
             append(' ')
             append(level.name)
             append(' ')
-            append(text(redactPaths(message)))
+            append(text(redactIdentifiers(redactPaths(message))))
             for ((key, value) in attrs) {
                 append(' ')
                 append(key)
                 append('=')
-                append(valueText(redactPaths(valueOf(value))))
+                append(valueText(redactIdentifiers(redactPaths(valueOf(value)))))
             }
             append('\n')
         }

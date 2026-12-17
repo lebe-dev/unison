@@ -6,10 +6,12 @@ import {
   ClipItemSchema,
   CopyHistoryItemResponseSchema,
   DeleteHistoryItemResponseSchema,
+  FetchHistoryItemResponseSchema,
   GetSettingsResponseSchema,
   HistoryItemSchema,
   Kind,
   ListHistoryResponseSchema,
+  ScreenshotFilter,
 } from "../api/gen/unison/local/v1/local_pb";
 
 const mocks = vi.hoisted(() => {
@@ -23,8 +25,7 @@ const mocks = vi.hoisted(() => {
     copyHistoryItem: vi.fn(),
     fetchHistoryItem: vi.fn(),
     deleteHistoryItem: vi.fn(),
-    stageItem: vi.fn(),
-    startStagedDrag: vi.fn(),
+    invoke: vi.fn(),
     transfersSend: vi.fn(),
     transfersNotice,
     daemon: {
@@ -62,13 +63,13 @@ vi.mock("../thumbnails", () => ({
   loadThumbnail: vi.fn().mockResolvedValue(null),
 }));
 
-vi.mock("../dragOut", () => ({
-  canDragOut: () => true,
-  crossedDragThreshold: (start: { x: number; y: number }, current: { x: number; y: number }) =>
-    Math.hypot(current.x - start.x, current.y - start.y) >= 4,
-  stageItem: mocks.stageItem,
-  startStagedDrag: mocks.startStagedDrag,
+vi.mock("../platform", () => ({
+  isMac: () => true,
+  isWindows: () => false,
+  isLinux: () => false,
 }));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
 
 import { dashboard, DEFAULT_DASHBOARD_LIMIT } from "../dashboard.svelte";
 import { updater } from "../updater.svelte";
@@ -84,7 +85,7 @@ beforeEach(() => {
   mocks.deleteHistoryItem.mockResolvedValue(create(DeleteHistoryItemResponseSchema, {}));
   dashboard.stop();
   dashboard.limit = DEFAULT_DASHBOARD_LIMIT;
-  dashboard.items = { images: [], files: [], text: [] };
+  dashboard.items = { screenshots: [], images: [], files: [], text: [] };
   dashboard.loading = [];
   dashboard.error = null;
   dashboard.notice = null;
@@ -93,20 +94,30 @@ beforeEach(() => {
   updater.dialogOpen = false;
   mocks.getSettings.mockResolvedValue(create(GetSettingsResponseSchema, {}));
   mocks.copyHistoryItem.mockResolvedValue(create(CopyHistoryItemResponseSchema, {}));
-  mocks.listHistory.mockImplementation((request: { kind: Kind }) => {
-    switch (request.kind) {
-      case Kind.IMAGE:
-        return Promise.resolve(
-          create(ListHistoryResponseSchema, { items: [imageHistory("image-1")] }),
-        );
-      case Kind.FILES:
-        return Promise.resolve(
-          create(ListHistoryResponseSchema, { items: [fileHistory("files-1")] }),
-        );
-      default:
-        return Promise.resolve(create(ListHistoryResponseSchema, {}));
-    }
-  });
+  mocks.invoke.mockImplementation((command: string) =>
+    Promise.resolve(command === "drag_staging_dir" ? "/staging/image-1" : undefined),
+  );
+  mocks.listHistory.mockImplementation(
+    (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+      switch (request.kind) {
+        case Kind.IMAGE:
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items:
+                request.screenshotFilter === ScreenshotFilter.ONLY
+                  ? [imageHistory("image-1", true)]
+                  : [],
+            }),
+          );
+        case Kind.FILES:
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, { items: [fileHistory("files-1")] }),
+          );
+        default:
+          return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      }
+    },
+  );
 });
 
 afterEach(() => {
@@ -114,11 +125,14 @@ afterEach(() => {
 });
 
 describe("dashboard tabs", () => {
-  it("starts on the images of the newest items", async () => {
+  it("starts on the screenshots of the newest items", async () => {
     render(Dashboard);
 
     expect(await screen.findByRole("button", { name: "Image - 128 B" })).toBeTruthy();
-    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Screenshots" }).getAttribute("aria-selected")).toBe(
+      "true",
+    );
+    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("false");
     expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("false");
   });
 
@@ -146,6 +160,12 @@ describe("dashboard tabs", () => {
 
     await fireEvent.click(screen.getByRole("button", { name: "Download" }));
     expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "files-1", path: "" });
+    await screen.findByText(/\/tmp\/report\.pdf/);
+
+    await fireEvent.click(screen.getByRole("button", { name: "Show in folder" }));
+    await vi.waitFor(() =>
+      expect(mocks.invoke).toHaveBeenCalledWith("show_in_folder", { paths: ["/tmp/report.pdf"] }),
+    );
 
     await fireEvent.click(screen.getByRole("button", { name: "Item actions" }));
     expect(screen.getByRole("menu")).toBeTruthy();
@@ -190,11 +210,11 @@ describe("dashboard tabs", () => {
 
   it("moves between the tabs with the arrow keys", async () => {
     render(Dashboard);
-    const images = await screen.findByRole("tab", { name: "Images" });
+    const screenshots = await screen.findByRole("tab", { name: "Screenshots" });
 
-    await fireEvent.keyDown(images, { key: "ArrowRight" });
+    await fireEvent.keyDown(screenshots, { key: "ArrowRight" });
 
-    expect(screen.getByRole("tab", { name: "Files" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getByRole("tab", { name: "Images" }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("keeps the tabs empty when the kind has no items", async () => {
@@ -237,6 +257,70 @@ describe("dashboard preview", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("closes the preview with Escape", async () => {
+    render(Dashboard);
+
+    await fireEvent.click(await screen.findByRole("button", { name: "Image - 128 B" }));
+    expect(screen.getByRole("dialog", { name: "Item preview" })).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "Escape" });
+
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("moves through the images of the tab with the arrow keys", async () => {
+    mocks.listHistory.mockImplementation(
+      (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+        if (request.kind === Kind.IMAGE && request.screenshotFilter === ScreenshotFilter.ONLY) {
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items: [imageHistory("image-1", true), imageHistory("image-2", true)],
+            }),
+          );
+        }
+        return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      },
+    );
+    render(Dashboard);
+    const tiles = await screen.findAllByRole("button", { name: "Image - 128 B" });
+
+    await fireEvent.click(tiles[0]);
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+
+    await fireEvent.keyDown(window, { key: "ArrowLeft" });
+    expect(screen.getByText("1 / 2")).toBeTruthy();
+  });
+
+  it("moves through the images with the gallery buttons", async () => {
+    mocks.listHistory.mockImplementation(
+      (request: { kind: Kind; screenshotFilter: ScreenshotFilter }) => {
+        if (request.kind === Kind.IMAGE && request.screenshotFilter === ScreenshotFilter.ONLY) {
+          return Promise.resolve(
+            create(ListHistoryResponseSchema, {
+              items: [imageHistory("image-1", true), imageHistory("image-2", true)],
+            }),
+          );
+        }
+        return Promise.resolve(create(ListHistoryResponseSchema, {}));
+      },
+    );
+    render(Dashboard);
+    const tiles = await screen.findAllByRole("button", { name: "Image - 128 B" });
+
+    await fireEvent.click(tiles[0]);
+    expect(screen.getByRole("button", { name: "Previous image" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+
+    await fireEvent.click(screen.getByRole("button", { name: "Next image" }));
+
+    expect(screen.getByText("2 / 2")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Next image" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("copies the text of an item from the preview", async () => {
     mocks.listHistory.mockImplementation(() =>
       Promise.resolve(
@@ -253,15 +337,18 @@ describe("dashboard preview", () => {
   });
 
   it("does not open the preview when the press became a drag", async () => {
-    mocks.stageItem.mockResolvedValue(["/staging/clip.png"]);
-    mocks.startStagedDrag.mockResolvedValue(undefined);
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/staging/clip.png"] }),
+    );
     render(Dashboard);
     const tile = await screen.findByRole("button", { name: "Image - 128 B" });
 
     await fireEvent.pointerDown(tile, { button: 0, clientX: 10, clientY: 10, pointerId: 1 });
     await fireEvent.pointerMove(tile, { clientX: 30, clientY: 10, pointerId: 1 });
     await vi.waitFor(() =>
-      expect(mocks.startStagedDrag).toHaveBeenCalledWith(["/staging/clip.png"]),
+      expect(mocks.invoke).toHaveBeenCalledWith("start_file_drag", {
+        paths: ["/staging/clip.png"],
+      }),
     );
     await fireEvent.pointerUp(tile, { pointerId: 1 });
     await fireEvent.click(tile, { detail: 1 });
@@ -276,7 +363,7 @@ describe("dashboard preview", () => {
     await fireEvent.click(await screen.findByRole("button", { name: "Image - 128 B" }));
 
     expect(screen.getByRole("dialog", { name: "Item preview" })).toBeTruthy();
-    expect(mocks.stageItem).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
   });
 });
 
@@ -305,7 +392,9 @@ describe("dashboard menu", () => {
 
   it("sends the item to the device the user picks", async () => {
     mocks.daemon.devices = [{ deviceId: "device-1", name: "Laptop", online: true, revoked: false }];
-    mocks.stageItem.mockResolvedValue(["/staging/clip.png"]);
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/staging/clip.png"] }),
+    );
     mocks.transfersSend.mockResolvedValue(true);
     render(Dashboard);
 
@@ -313,8 +402,8 @@ describe("dashboard menu", () => {
     await fireEvent.click(screen.getByRole("menuitem", { name: "Send" }));
     await fireEvent.click(await screen.findByRole("menuitem", { name: "Laptop" }));
 
-    expect(mocks.stageItem).toHaveBeenCalled();
-    expect(mocks.transfersSend).toHaveBeenCalledWith(["/staging/clip.png"], ["device-1"]);
+    expect(mocks.invoke).toHaveBeenCalledWith("drag_staging_dir", { itemId: "image-1" });
+    expect(mocks.transfersSend).toHaveBeenCalledWith(["/staging/clip.png"], ["device-1"], true);
     expect(await screen.findByText("Sent to Laptop.")).toBeTruthy();
     expect(screen.queryByRole("menu")).toBeNull();
   });
@@ -349,10 +438,27 @@ describe("dashboard menu", () => {
     await fireEvent.click(await screen.findByRole("tab", { name: "Text" }));
 
     await fireEvent.contextMenu(await screen.findByRole("button", { name: /hello world/ }));
+    expect(screen.queryByRole("menuitem", { name: "Show in folder" })).toBeNull();
     await fireEvent.click(screen.getByRole("menuitem", { name: "Copy" }));
 
     expect(mocks.copyHistoryItem).toHaveBeenCalledWith({ id: "text-1" });
-    expect(mocks.stageItem).not.toHaveBeenCalled();
+    expect(mocks.invoke).not.toHaveBeenCalledWith("drag_staging_dir", expect.anything());
+  });
+
+  it("shows an image in the folder from the context menu", async () => {
+    mocks.getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, { settings: { downloadsDir: "/downloads" } }),
+    );
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/shot.png"] }),
+    );
+    render(Dashboard);
+
+    await fireEvent.contextMenu(await screen.findByRole("button", { name: "Image - 128 B" }));
+    await fireEvent.click(screen.getByRole("menuitem", { name: "Show in folder" }));
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "image-1", path: "/downloads" });
+    expect(mocks.invoke).toHaveBeenCalledWith("show_in_folder", { paths: ["/downloads/shot.png"] });
   });
 
   it("asks before it deletes the item", async () => {
@@ -373,12 +479,13 @@ describe("dashboard menu", () => {
 });
 
 /** imageHistory returns a complete image item. */
-function imageHistory(id: string) {
+function imageHistory(id: string, screenshot = false) {
   return create(HistoryItemSchema, {
     complete: true,
     item: create(ClipItemSchema, {
       id,
       kind: Kind.IMAGE,
+      screenshot,
       createdAtUnixMs: 1n,
       representations: [{ mimeType: "image/png", size: 128n }],
     }),

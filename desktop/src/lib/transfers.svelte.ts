@@ -7,6 +7,12 @@ import {
 } from "./api/gen/unison/local/v1/local_pb";
 import { daemon } from "./daemon.svelte";
 import { errorText } from "./errors";
+import {
+  reconcileShareRecipients,
+  saveShareRecipients,
+  setShareRecipientDraftObserver,
+  type ShareRecipientDevice,
+} from "./fileShareRecipients";
 import { translate } from "./i18n";
 
 /** Message for the user after an action of the screen. */
@@ -48,6 +54,15 @@ class TransferStore {
 
   #started = false;
   #unsubscribe: (() => void) | null = null;
+  #draftToken = 0;
+  #draftReady = false;
+
+  constructor() {
+    setShareRecipientDraftObserver({
+      onStatus: (devices, saved) => this.#reconcileDraft(devices, saved),
+      onForget: (deviceId) => this.#forgetDraftTarget(deviceId),
+    });
+  }
 
   get active(): Transfer[] {
     return this.transfers.filter(isActiveTransfer);
@@ -55,6 +70,16 @@ class TransferStore {
 
   get finished(): Transfer[] {
     return this.transfers.filter((transfer) => !isActiveTransfer(transfer));
+  }
+
+  /** eligibleTargets lists the checked recipients that are online now. */
+  get eligibleTargets(): string[] {
+    const online = new Set(
+      daemon.devices
+        .filter((device) => device.online && !device.revoked)
+        .map((device) => device.deviceId),
+    );
+    return this.targets.filter((id) => online.has(id));
   }
 
   /** start follows the events of the daemon. */
@@ -89,17 +114,19 @@ class TransferStore {
   }
 
   /**
-   * offer starts a new offer of the files to every online device. The files
-   * come from the file dialog or from another app that shares them.
+   * offer starts a new offer of the files. The files come from the file dialog
+   * or from another app that shares them. The checkboxes are restored from the
+   * confirmed selection once a usable daemon status is available.
    */
   offer(paths: string[]): void {
     if (paths.length === 0) {
       return;
     }
     this.picked = paths;
-    this.targets = daemon.devices
-      .filter((device) => device.online && !device.revoked)
-      .map((device) => device.deviceId);
+    this.targets = [];
+    this.#draftReady = false;
+    const token = ++this.#draftToken;
+    this.#initializeFromCurrentStatus(token);
   }
 
   /** toggleTarget adds a device to the offer or takes it out. */
@@ -109,28 +136,117 @@ class TransferStore {
       : [...this.targets, id];
   }
 
-  /** clearDraft drops the offer the user prepares. */
+  /** clearDraft drops the offer the user prepares without touching the saved
+   * selection. */
   clearDraft(): void {
+    this.#draftToken++;
+    this.#draftReady = false;
     this.picked = [];
     this.targets = [];
   }
 
-  /** sendDraft sends the prepared offer and drops it once the daemon took it. */
+  /**
+   * sendDraft confirms the prepared selection and sends the files to the
+   * checked devices that are online. The confirmed selection is saved before
+   * the daemon call, so a failed transfer keeps it, and the draft is dropped
+   * only after the daemon took the offer from this draft.
+   */
   async sendDraft(): Promise<void> {
-    if (await this.send(this.picked, this.targets)) {
-      this.clearDraft();
+    if (this.picked.length === 0 || !daemon.connected) {
+      return;
+    }
+    const token = this.#draftToken;
+    const localDeviceId = daemon.deviceID;
+    const devices = daemon.devices;
+    const paired = new Set(
+      devices.filter((device) => !device.revoked).map((device) => device.deviceId),
+    );
+    const online = new Set(
+      devices.filter((device) => device.online && !device.revoked).map((device) => device.deviceId),
+    );
+    const checked = this.targets.filter((id) => paired.has(id));
+    const outgoing = checked.filter((id) => online.has(id));
+    if (outgoing.length === 0) {
+      return;
+    }
+    if (localDeviceId) {
+      saveShareRecipients(localDeviceId, checked);
+    }
+    const paths = [...this.picked];
+    if (await this.send(paths, outgoing)) {
+      if (this.#draftToken === token) {
+        this.clearDraft();
+      }
+    }
+  }
+
+  /** #initializeFromCurrentStatus restores the draft if the shell already has
+   * a usable status; otherwise the draft waits for the next status snapshot. */
+  #initializeFromCurrentStatus(token: number): void {
+    if (token !== this.#draftToken || this.#draftReady || this.picked.length === 0) {
+      return;
+    }
+    if (!daemon.connected || !daemon.deviceID) {
+      return;
+    }
+    const saved = reconcileShareRecipients(daemon.deviceID, daemon.devices);
+    this.#initializeSelection(daemon.devices, saved);
+  }
+
+  /** #initializeSelection checks the saved paired recipients including offline
+   * ones, or every online paired recipient for a first share. */
+  #initializeSelection(devices: readonly ShareRecipientDevice[], saved: string[] | null): void {
+    if (saved !== null) {
+      const paired = new Set(
+        devices.filter((device) => !device.revoked).map((device) => device.deviceId),
+      );
+      this.targets = saved.filter((id) => paired.has(id));
+    } else {
+      this.targets = devices
+        .filter((device) => device.online && !device.revoked)
+        .map((device) => device.deviceId);
+    }
+    this.#draftReady = true;
+  }
+
+  /** #reconcileDraft prunes removed recipients and initializes a pending draft
+   * once without resetting an initialized one. */
+  #reconcileDraft(devices: readonly ShareRecipientDevice[], saved: string[] | null): void {
+    if (this.picked.length === 0) {
+      return;
+    }
+    if (!this.#draftReady) {
+      this.#initializeSelection(devices, saved);
+      return;
+    }
+    const paired = new Set(
+      devices.filter((device) => !device.revoked).map((device) => device.deviceId),
+    );
+    const next = this.targets.filter((id) => paired.has(id));
+    if (
+      next.length !== this.targets.length ||
+      next.some((id, index) => id !== this.targets[index])
+    ) {
+      this.targets = next;
+    }
+  }
+
+  /** #forgetDraftTarget drops a revoked recipient from the open draft. */
+  #forgetDraftTarget(deviceId: string): void {
+    if (this.targets.includes(deviceId)) {
+      this.targets = this.targets.filter((id) => id !== deviceId);
     }
   }
 
   /** send offers files to the given devices and reports whether the daemon
    * took the offer. */
-  async send(paths: string[], deviceIds: string[]): Promise<boolean> {
+  async send(paths: string[], deviceIds: string[], screenshot = false): Promise<boolean> {
     if (paths.length === 0) {
       return false;
     }
     this.notice = null;
     try {
-      const response = await client.sendFiles({ paths, deviceIds });
+      const response = await client.sendFiles({ paths, deviceIds, screenshot });
       for (const transfer of response.transfers) {
         this.#upsert(transfer);
       }

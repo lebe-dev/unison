@@ -111,7 +111,7 @@ func filePaths(uris []string) []string {
 			continue
 		}
 		info, err := os.Stat(path)
-		if err != nil || info.IsDir() {
+		if err != nil || !info.Mode().IsRegular() {
 			continue
 		}
 		seen[path] = struct{}{}

@@ -15,11 +15,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -94,8 +91,10 @@ object UpdateManager {
         )
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
-    private val _pendingInstallIntent = MutableSharedFlow<Intent>(extraBufferCapacity = 1)
-    val pendingInstallIntent: SharedFlow<Intent> = _pendingInstallIntent.asSharedFlow()
+    private val _pendingInstallIntent = MutableStateFlow<Intent?>(null)
+
+    /** System confirmation that waits for an activity to show it. */
+    val pendingInstallIntent: StateFlow<Intent?> = _pendingInstallIntent.asStateFlow()
 
     private var checkJob: Job? = null
     private var installJob: Job? = null
@@ -279,7 +278,7 @@ object UpdateManager {
         when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 if (confirmation != null) {
-                    _pendingInstallIntent.tryEmit(confirmation)
+                    _pendingInstallIntent.value = confirmation
                 }
             }
             PackageInstaller.STATUS_SUCCESS -> {
@@ -297,6 +296,15 @@ object UpdateManager {
                 _state.update { it.copy(status = UpdateStatus.Failed(R.string.updates_error_install)) }
             }
         }
+    }
+
+    /** Returns the system confirmation once and clears it. */
+    fun takePendingInstallIntent(): Intent? {
+        val intent = _pendingInstallIntent.value
+        if (intent != null) {
+            _pendingInstallIntent.value = null
+        }
+        return intent
     }
 
     /** Deletes the staged APKs of old versions and of checks older than a day. */

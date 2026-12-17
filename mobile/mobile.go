@@ -16,7 +16,8 @@ import (
 )
 
 // Platform is implemented by the Android app. It receives callbacks from the
-// core on the core's own goroutines.
+// core on the core's own goroutines. A callback may run concurrently with
+// another one and must return without blocking.
 type Platform interface {
 	// OnEvent receives a serialized unison.mobile.v1.Event.
 	OnEvent(evt []byte)
@@ -32,6 +33,27 @@ type Platform interface {
 	// Announce publishes or withdraws a serialized unison.mobile.v1.Announcement
 	// through the platform discovery.
 	Announce(info []byte)
+	// BluetoothStart starts a radio session from a serialized
+	// unison.mobile.v1.BluetoothStart.
+	BluetoothStart(info []byte)
+	// BluetoothUpdateMetadata replaces the metadata of a serialized
+	// unison.mobile.v1.BluetoothMetadata.
+	BluetoothUpdateMetadata(info []byte)
+	// BluetoothScan starts or stops a discovery burst from a serialized
+	// unison.mobile.v1.BluetoothScan.
+	BluetoothScan(info []byte)
+	// BluetoothConnect opens an outgoing link from a serialized
+	// unison.mobile.v1.BluetoothConnect.
+	BluetoothConnect(info []byte)
+	// BluetoothSend sends one fragment from a serialized
+	// unison.mobile.v1.BluetoothSend and reports it with BluetoothSendResult.
+	BluetoothSend(info []byte)
+	// BluetoothClose closes a link from a serialized
+	// unison.mobile.v1.BluetoothClose.
+	BluetoothClose(info []byte)
+	// BluetoothStop ends a radio session from a serialized
+	// unison.mobile.v1.BluetoothStop.
+	BluetoothStop(info []byte)
 }
 
 // Errors of the facade.

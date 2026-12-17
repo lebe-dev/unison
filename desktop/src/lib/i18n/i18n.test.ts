@@ -116,6 +116,7 @@ const platformMessages = new Set<MessageKey>([
   "common.thisMac",
   "app.localNetworkHint",
   "settings.loginHint.requiresApproval",
+  "settings.bluetoothHint.permissionMac",
 ]);
 
 describe("platform names", () => {

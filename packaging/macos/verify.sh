@@ -24,6 +24,7 @@ fi
 
 plist="$app/Contents/Info.plist"
 agent="$app/Contents/Library/LaunchAgents/app.unison.unisond.plist"
+daemon="$app/Contents/MacOS/unisond"
 
 plist_value() { plutil -extract "$2" raw -o - "$1" 2>/dev/null; }
 
@@ -35,10 +36,12 @@ else
     fail "main executable of the bundle"
 fi
 
-if [[ -x "$app/Contents/MacOS/unisond" ]]; then
+# The daemon stays a file of the bundle: a link would keep the executable
+# outside the seal, and the system grants Bluetooth to the signed app identity.
+if [[ -f "$daemon" && ! -L "$daemon" && -x "$daemon" ]]; then
     pass "daemon Contents/MacOS/unisond"
 else
-    fail "daemon Contents/MacOS/unisond"
+    fail "daemon Contents/MacOS/unisond is missing, not executable or a link"
 fi
 
 if plutil -lint -s "$agent" >/dev/null 2>&1; then
@@ -97,6 +100,11 @@ description=$(plist_value "$plist" NSLocalNetworkUsageDescription)
 [[ -n "$description" ]] && pass "local network usage description" ||
     fail "local network usage description"
 
+# CoreBluetooth terminates a process that calls it without this key.
+bluetooth_description=$(plist_value "$plist" NSBluetoothAlwaysUsageDescription)
+[[ -n "${bluetooth_description//[[:space:]]/}" ]] && pass "bluetooth usage description" ||
+    fail "bluetooth usage description"
+
 services=$(plutil -extract NSBonjourServices json -o - "$plist" 2>/dev/null)
 for service in _unison._udp _unison-pair._udp _unison-friends._udp; do
     grep -q "\"$service\"" <<<"$services" && pass "bonjour service $service" ||
@@ -109,6 +117,16 @@ if codesign --verify --deep --strict "$app" >/dev/null 2>&1; then
 else
     fail "signature does not verify"
 fi
+
+# The daemon of the bundle is signed code of its own and sealed by the app.
+if codesign --verify --strict "$daemon" >/dev/null 2>&1; then
+    pass "daemon signature verifies"
+else
+    fail "daemon signature does not verify"
+fi
+daemon_identifier=$(codesign -dv --verbose=2 "$daemon" 2>&1 | sed -n 's/^Identifier=//p' | head -1)
+[[ "$daemon_identifier" == "app.unison.unisond" ]] && pass "daemon signing identifier $daemon_identifier" ||
+    fail "daemon signing identifier is $daemon_identifier"
 
 if [[ "$(codesign -dv --verbose=2 "$app" 2>&1 | sed -n 's/^Authority=//p' | head -1)" == \
     "Developer ID Application"* ]]; then
@@ -123,6 +141,23 @@ for key in com.apple.security.network.client com.apple.security.network.server; 
     grep -q "$key" <<<"$entitlements" && pass "entitlement $key" ||
         fail "entitlement $key"
 done
+
+# CoreBluetooth needs no entitlement outside the sandbox. A sandboxed target
+# needs com.apple.security.device.bluetooth; a missing one reports an
+# unauthorized radio instead of reaching the adapter.
+check_bluetooth_entitlement() {
+    local label=$1 target=$2 granted
+    granted=$(codesign -d --entitlements :- "$target" 2>/dev/null)
+    if grep -q com.apple.security.app-sandbox <<<"$granted"; then
+        grep -q com.apple.security.device.bluetooth <<<"$granted" &&
+            pass "$label has the Bluetooth entitlement of the sandbox" ||
+            fail "$label runs in the sandbox without com.apple.security.device.bluetooth"
+    else
+        note "$label is not sandboxed, so it needs no Bluetooth entitlement"
+    fi
+}
+check_bluetooth_entitlement app "$app"
+check_bluetooth_entitlement daemon "$daemon"
 
 if grep -q "flags=.*runtime" <<<"$(codesign -d --verbose=4 "$app" 2>&1)"; then
     pass "hardened runtime"
@@ -173,4 +208,5 @@ verify-macos: the bundle is ready to install, check these by hand on the target 
   3. log out and in again: the daemon runs without the app and the paired devices stay online
   4. copy text on one device and paste it on the other one
   5. share a file from Finder: Unison is in the Share menu and opens the offer of the file
+  6. turn Bluetooth on, allow the permission once, and copy text between two devices over Bluetooth
 EOF

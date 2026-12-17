@@ -120,7 +120,9 @@ func (p Peer) Allowed(action Action) bool {
 	return p.Decision(action) == Allow
 }
 
-// Decision returns the matrix outcome of the action for the peer.
+// Decision returns the matrix outcome of the action for the peer. A restricted
+// Personal peer needs confirmation for every scoped action it may otherwise
+// perform automatically; denials and unscoped actions stay unchanged.
 func (p Peer) Decision(action Action) Decision {
 	if p.Revoked {
 		return Deny
@@ -134,6 +136,9 @@ func (p Peer) Decision(action Action) Decision {
 	case model.RolePersonal:
 		if p.Confirm.Get(row.scope) {
 			return row.personalConfirmation
+		}
+		if p.Restricted && row.scope != ScopeNone && row.personal == Allow {
+			return Confirm
 		}
 		return row.personal
 	case model.RoleFriends:

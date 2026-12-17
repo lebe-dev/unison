@@ -12,21 +12,22 @@ import {
 } from "./api/gen/unison/local/v1/local_pb";
 import { getLocale, translate, type MessageKey } from "./i18n";
 
-const ROLE_LABELS: Record<number, MessageKey> = {
+const ROLE_LABELS: Partial<Record<number, MessageKey>> = {
   [Role.PERSONAL]: "format.role.personal",
   [Role.FRIENDS]: "format.role.friends",
 };
 
-const PLATFORM_LABELS: Record<number, string> = {
+const PLATFORM_LABELS: Partial<Record<number, string>> = {
   [Platform.MACOS]: "macOS",
   [Platform.WINDOWS]: "Windows",
   [Platform.ANDROID]: "Android",
   [Platform.LINUX]: "Linux",
 };
 
-const PATH_LABELS: Record<number, MessageKey> = {
+const PATH_LABELS: Partial<Record<number, MessageKey>> = {
   [Path.LAN]: "format.path.lan",
   [Path.RELAY]: "format.path.relay",
+  [Path.BLUETOOTH]: "format.path.bluetooth",
 };
 
 /** roleLabel returns the name of a device role. */
@@ -44,6 +45,16 @@ export function platformLabel(platform: Platform): string {
 export function pathLabel(path: Path): string {
   const key = PATH_LABELS[path];
   return key ? translate(key) : "";
+}
+
+/** peerPathLabel returns the current path to a paired device, or an empty
+ * string when the device is offline or not known. */
+export function peerPathLabel(
+  devices: readonly Pick<Device, "deviceId" | "online" | "path">[],
+  deviceId: string,
+): string {
+  const device = devices.find((candidate) => candidate.deviceId === deviceId && candidate.online);
+  return device ? pathLabel(device.path) : "";
 }
 
 /** shortDeviceID groups the first characters of a device ID for reading. */
@@ -98,13 +109,13 @@ export function formatDateTime(value: bigint | number): string {
   });
 }
 
-const KIND_LABELS: Record<number, MessageKey> = {
+const KIND_LABELS: Partial<Record<number, MessageKey>> = {
   [Kind.TEXT]: "format.kind.text",
   [Kind.IMAGE]: "format.kind.image",
   [Kind.FILES]: "format.kind.files",
 };
 
-const TRANSFER_STATE_LABELS: Record<number, MessageKey> = {
+const TRANSFER_STATE_LABELS: Partial<Record<number, MessageKey>> = {
   [TransferState.PENDING]: "format.transferState.pending",
   [TransferState.OFFERED]: "format.transferState.offered",
   [TransferState.TRANSFERRING]: "format.transferState.transferring",
@@ -114,7 +125,7 @@ const TRANSFER_STATE_LABELS: Record<number, MessageKey> = {
   [TransferState.FAILED]: "format.transferState.failed",
 };
 
-const TRANSFER_DIRECTION_LABELS: Record<number, MessageKey> = {
+const TRANSFER_DIRECTION_LABELS: Partial<Record<number, MessageKey>> = {
   [TransferDirection.OUTGOING]: "format.transferDirection.sent",
   [TransferDirection.INCOMING]: "format.transferDirection.received",
 };
@@ -184,9 +195,20 @@ function decodeText(rep: Representation | undefined): string {
   return new TextDecoder().decode(rep.inlineBytes);
 }
 
-/** textSnippet returns the inline text of an item on a single line. */
-export function textSnippet(item: ClipItem | undefined, limit = 80): string {
-  const line = textContent(item).replace(/\s+/g, " ").trim();
+/** textSnippet returns the inline text of an item on a single line, with an
+ * optional change applied before it is shortened. */
+export function textSnippet(
+  item: ClipItem | undefined,
+  limit = 80,
+  transform?: (text: string) => string,
+): string {
+  const text = textContent(item);
+  return snippetText(transform ? transform(text) : text, limit);
+}
+
+/** snippetText returns text on a single line, shortened to the limit. */
+export function snippetText(text: string, limit = 80): string {
+  const line = text.replace(/\s+/g, " ").trim();
   if (line.length <= limit) {
     return line;
   }
@@ -205,14 +227,18 @@ export function textContent(item: ClipItem | undefined): string {
 }
 
 /** historyTitle returns a short title of a history entry. It never contains
- * more than a few words of a text item. */
-export function historyTitle(item: ClipItem | undefined): string {
+ * more than a few words of a text item. An optional change is applied to the
+ * text before it is shortened. */
+export function historyTitle(
+  item: ClipItem | undefined,
+  transform?: (text: string) => string,
+): string {
   if (!item) {
     return "";
   }
   switch (item.kind) {
     case Kind.TEXT: {
-      const snippet = textSnippet(item, 60);
+      const snippet = textSnippet(item, 60, transform);
       return snippet || translate("format.textItem");
     }
     case Kind.IMAGE:

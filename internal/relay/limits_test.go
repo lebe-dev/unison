@@ -2,6 +2,7 @@ package relay
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
@@ -10,6 +11,96 @@ import (
 
 	relayv1 "github.com/lebe-dev/unison/proto/unison/relay/v1"
 )
+
+// TestTokenBucketRefillsAndCaps checks the datagram rate accounting of one
+// token.
+func TestTokenBucketRefillsAndCaps(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	bucket := newTokenBucket(2, 2, now)
+
+	for range 2 {
+		if !bucket.take(now) {
+			t.Fatal("a full bucket refused a datagram within its burst")
+		}
+	}
+	if bucket.take(now) {
+		t.Fatal("a bucket accepted a datagram above its burst")
+	}
+	half := now.Add(500 * time.Millisecond)
+	if !bucket.take(half) {
+		t.Fatal("a bucket did not refill after half a second")
+	}
+	if bucket.take(half) {
+		t.Fatal("a bucket accepted more than its refill")
+	}
+	long := now.Add(10 * time.Second)
+	for range 2 {
+		if !bucket.take(long) {
+			t.Fatal("a bucket did not refill to its burst")
+		}
+	}
+	if bucket.take(long) {
+		t.Fatal("a bucket refilled above its burst")
+	}
+}
+
+// TestTokenStateQuotaAndRate checks that rejected datagrams count neither as
+// traffic nor as quota, and that the quota opens again after its window.
+func TestTokenStateQuotaAndRate(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.QuotaBytes = 100
+	cfg.QuotaWindow = time.Hour
+	cfg.RatePerSecond = 10
+	cfg.RateBurst = 2
+	now := time.Unix(1_700_000_000, 0)
+	state := newTokenState("token", cfg, now)
+
+	if err := state.take(now, 40); err != nil {
+		t.Fatalf("first datagram: %v", err)
+	}
+	if err := state.take(now, 40); err != nil {
+		t.Fatalf("second datagram: %v", err)
+	}
+	if err := state.take(now, 10); !errors.Is(err, errRateLimited) {
+		t.Fatalf("rate limited datagram: got %v, want %v", err, errRateLimited)
+	}
+
+	later := now.Add(time.Second)
+	if err := state.take(later, 20); err != nil {
+		t.Fatalf("datagram after refill: %v", err)
+	}
+	if err := state.take(later, 1); !errors.Is(err, errQuotaExceeded) {
+		t.Fatalf("datagram over quota: got %v, want %v", err, errQuotaExceeded)
+	}
+	if err := state.take(later.Add(time.Hour), 60); err != nil {
+		t.Fatalf("datagram after the quota window: %v", err)
+	}
+}
+
+// TestTokenSetFindKeepsTokensApart checks that every configured token has its
+// own accounting and that an unknown token matches none.
+func TestTokenSetFindKeepsTokensApart(t *testing.T) {
+	cfg := DefaultConfig()
+	now := time.Unix(1_700_000_000, 0)
+	set := newTokenSet([]string{"first", "second"}, cfg, now)
+
+	first := set.find([]byte("first"))
+	second := set.find([]byte("second"))
+	if first == nil || second == nil {
+		t.Fatal("a configured token was not found")
+	}
+	if first == second || first.tenant == second.tenant {
+		t.Fatal("two tokens share their accounting")
+	}
+	if first.tenant != newTokenState("first", cfg, now).tenant {
+		t.Fatal("the tenant is not the hash of the token")
+	}
+	for _, unknown := range [][]byte{nil, []byte(""), []byte("third")} {
+		if got := set.find(unknown); got != nil {
+			t.Fatalf("unknown token %q matched a configured token", unknown)
+		}
+	}
+}
 
 // TestQuotaExceeded closes the connection of a token that used its quota.
 func TestQuotaExceeded(t *testing.T) {
@@ -88,6 +179,32 @@ func TestRateLimit(t *testing.T) {
 	if dropped := server.metrics.drops[dropRateLimit].Load(); dropped < 1 {
 		t.Fatalf("rate limited datagrams: got %d, want at least 1", dropped)
 	}
+}
+
+// TestMalformedDatagramDropped drops bytes that are not a datagram frame and a
+// datagram with an empty payload.
+func TestMalformedDatagramDropped(t *testing.T) {
+	server := startServer(t, testConfig(t))
+	box := newMailboxID("pair")
+
+	sender := dialQUIC(t, server, testToken, box)
+	receiver := dialWS(t, server, testToken, box)
+
+	if err := sender.sendRaw([]byte("not a frame")); err != nil {
+		t.Fatalf("send malformed frame: %v", err)
+	}
+	receiver.expectNothing()
+	waitFor(t, "the malformed frame is dropped", func() bool {
+		return server.metrics.drops[dropMalformed].Load() == 1
+	})
+
+	if err := sender.send(box, nil); err != nil {
+		t.Fatalf("send empty payload: %v", err)
+	}
+	receiver.expectNothing()
+	waitFor(t, "the empty datagram is dropped", func() bool {
+		return server.metrics.drops[dropMalformed].Load() == 2
+	})
 }
 
 // TestOversizedDatagram drops a payload above the limit.

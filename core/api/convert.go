@@ -8,6 +8,7 @@ import (
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/node"
 	"github.com/lebe-dev/unison/core/pairing"
+	"github.com/lebe-dev/unison/core/ports"
 	"github.com/lebe-dev/unison/core/protocol"
 	"github.com/lebe-dev/unison/core/trust"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
@@ -68,6 +69,8 @@ func pathToProto(p model.Path) localv1.Path {
 		return localv1.Path_PATH_LAN
 	case model.PathRelay:
 		return localv1.Path_PATH_RELAY
+	case model.PathBluetooth:
+		return localv1.Path_PATH_BLUETOOTH
 	default:
 		return localv1.Path_PATH_UNSPECIFIED
 	}
@@ -128,29 +131,71 @@ func networkToProto(state model.NetworkState) *localv1.NetworkState {
 	}
 }
 
+// bluetoothPermissionToProto converts a permission state to its local API form.
+func bluetoothPermissionToProto(permission ports.BluetoothPermission) localv1.BluetoothPermission {
+	switch permission {
+	case ports.PermissionGranted:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_GRANTED
+	case ports.PermissionDenied:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED
+	default:
+		return localv1.BluetoothPermission_BLUETOOTH_PERMISSION_UNSPECIFIED
+	}
+}
+
+// bluetoothAdapterToProto converts an adapter state to its local API form.
+func bluetoothAdapterToProto(adapter ports.BluetoothAdapter) localv1.BluetoothAdapter {
+	switch adapter {
+	case ports.AdapterOff:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF
+	case ports.AdapterOn:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_ON
+	default:
+		return localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_UNSPECIFIED
+	}
+}
+
+// bluetoothStateToProto converts the Bluetooth path state to its local API form.
+func bluetoothStateToProto(status *node.BluetoothStatus) *localv1.BluetoothState {
+	if status == nil {
+		return nil
+	}
+	return &localv1.BluetoothState{
+		Supported:  status.Supported,
+		Enabled:    status.Enabled,
+		PreferText: status.PreferText,
+		Permission: bluetoothPermissionToProto(status.Permission),
+		Adapter:    bluetoothAdapterToProto(status.Adapter),
+		Detail:     status.Detail,
+	}
+}
+
 // deviceToProto converts a stored peer and its live state.
 func deviceToProto(peer trust.Peer, state model.PeerState, supportsMediated ...bool) *localv1.Device {
 	device := &localv1.Device{
-		DeviceId:                    peer.DeviceID().String(),
-		Name:                        peer.Name,
-		Role:                        roleToProto(peer.Role),
-		Platform:                    platformToProto(peer.Platform),
-		Online:                      state.Online,
-		Path:                        pathToProto(state.Path),
-		RequireConfirmation:         peer.Confirm.Clipboard,
-		RequireFileConfirmation:     peer.Confirm.Files,
-		PeerRequireConfirmation:     peer.ConfirmRemote.Clipboard,
-		PeerRequireFileConfirmation: peer.ConfirmRemote.Files,
-		AllowRemoteSettings:         !peer.RemoteSettingsDenied,
-		Revoked:                     peer.Revoked,
-		AddedAtUnixMs:               unixMilli(peer.AddedAt),
-		LastSeenAtUnixMs:            unixMilli(peer.LastSeenAt),
-		Unreachable:                 state.Unreachable,
-		UnreachableSinceUnixMs:      unixMilli(state.UnreachableSince),
-		UnreachableDetail:           state.UnreachableDetail,
-		ProtocolVersion:             state.ProtocolVersion,
-		ProtocolNewer:               state.ProtocolKnown && protocol.Compare(state.ProtocolVersion) == protocol.PeerNewer,
-		SupportsMediatedPair:        len(supportsMediated) > 0 && supportsMediated[0],
+		DeviceId:                        peer.DeviceID().String(),
+		Name:                            peer.Name,
+		Role:                            roleToProto(peer.Role),
+		Platform:                        platformToProto(peer.Platform),
+		Online:                          state.Online,
+		Path:                            pathToProto(state.Path),
+		RequireConfirmation:             peer.Confirm.Clipboard,
+		RequireFileConfirmation:         peer.Confirm.Files,
+		PeerRequireConfirmation:         peer.ConfirmRemote.Clipboard,
+		PeerRequireFileConfirmation:     peer.ConfirmRemote.Files,
+		AllowRemoteSettings:             !peer.RemoteSettingsDenied,
+		AutomaticClipboardUpdateEnabled: !peer.ClipboardAutoApplyDisabled,
+		Restricted:                      peer.Restricted,
+		Revoked:                         peer.Revoked,
+		AddedAtUnixMs:                   unixMilli(peer.AddedAt),
+		LastSeenAtUnixMs:                unixMilli(peer.LastSeenAt),
+		Unreachable:                     state.Unreachable,
+		UnreachableSinceUnixMs:          unixMilli(state.UnreachableSince),
+		UnreachableDetail:               state.UnreachableDetail,
+		ProtocolVersion:                 state.ProtocolVersion,
+		ProtocolNewer:                   state.ProtocolKnown && protocol.Compare(state.ProtocolVersion) == protocol.PeerNewer,
+		ProtocolOlder:                   state.ProtocolKnown && protocol.Compare(state.ProtocolVersion) == protocol.PeerOlder,
+		SupportsMediatedPair:            len(supportsMediated) > 0 && supportsMediated[0],
 	}
 	if !peer.IntroducedBy.IsZero() {
 		device.IntroducedBy = peer.IntroducedBy.String()
@@ -184,6 +229,7 @@ func clipItemToProto(item model.ClipItem) *localv1.ClipItem {
 		Kind:            kindToProto(item.Kind),
 		Source:          sourceToProto(item.Source),
 		Deleted:         item.Deleted,
+		Screenshot:      item.Screenshot,
 	}
 	for _, r := range item.Representations {
 		out.Representations = append(out.Representations, representationToProto(r))
@@ -238,6 +284,8 @@ func eventKindToProto(kind node.EventKind) localv1.EventKind {
 		return localv1.EventKind_EVENT_KIND_MEDIATED_PAIR_COMPLETED
 	case node.EventMediatedPairCanceled:
 		return localv1.EventKind_EVENT_KIND_MEDIATED_PAIR_CANCELED
+	case node.EventBluetoothState:
+		return localv1.EventKind_EVENT_KIND_BLUETOOTH
 	default:
 		return localv1.EventKind_EVENT_KIND_UNSPECIFIED
 	}
@@ -270,7 +318,9 @@ func eventToProto(event node.Event) *localv1.Event {
 		PairingMethod:   pairingMethodToProto(event.Method),
 		ProtocolVersion: event.Version,
 		ProtocolNewer:   event.ProtocolNewer,
+		ProtocolOlder:   event.ProtocolOlder,
 		AtUnixMs:        unixMilli(event.At),
+		Bluetooth:       bluetoothStateToProto(event.Bluetooth),
 	}
 	switch event.Kind {
 	case node.EventClipboard, node.EventClipDownload, node.EventClipApply:
@@ -291,8 +341,12 @@ func eventToProto(event node.Event) *localv1.Event {
 // failureReasonOf classifies the failure of an event for the short message of
 // a client.
 func failureReasonOf(event node.Event) localv1.FailureReason {
-	if event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable) {
+	switch {
+	case event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable):
 		return localv1.FailureReason_FAILURE_REASON_UNREACHABLE
+	case event.Kind == node.EventPeerIncompatible || errors.Is(event.Err, pairing.ErrIncompatibleVersion):
+		return localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL
+	default:
+		return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 	}
-	return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 }

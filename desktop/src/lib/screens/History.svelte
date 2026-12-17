@@ -3,6 +3,8 @@
   import { Kind, type HistoryItem } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
+  import { canDragOut, dragOut } from "../dragOut";
+  import { errorText } from "../errors";
   import {
     fileNames,
     formatBytes,
@@ -18,6 +20,8 @@
   import ImageCanvas from "../ImageCanvas.svelte";
   import Notice from "../Notice.svelte";
   import PreviewDialog from "../PreviewDialog.svelte";
+  import { privacy } from "../privacy.svelte";
+  import { maskSensitive } from "../sensitive";
 
   /** Height of one row of the feed, in pixels. */
   const ROW_HEIGHT = 88;
@@ -44,9 +48,14 @@
   let deleting = $state<string | null>(null);
   let clearing = $state(false);
   let confirmingClear = $state(false);
-  let preview = $state<{ title: string; id: string } | null>(null);
+  let preview = $state<HistoryItem | null>(null);
   let startedAt = $state<Record<string, number>>({});
   let now = $state(Date.now());
+
+  /** dragError reports a failed staging in the notice of the screen. */
+  function dragError(error: unknown): void {
+    history.notice = { kind: "error", text: errorText(error, t("history.dragFailed")) };
+  }
 
   const origins = $derived([
     { value: "", label: t("history.allDevices") },
@@ -72,6 +81,16 @@
   const visible = $derived(history.items.slice(windowStart, windowEnd));
   const topPad = $derived(windowStart * ROW_HEIGHT);
   const bottomPad = $derived(Math.max(0, (history.items.length - windowEnd) * ROW_HEIGHT));
+  /** Images the preview can show, in the order of the feed. */
+  const gallery = $derived(history.items.filter(hasThumbnail));
+  const galleryIndex = $derived(
+    preview?.item ? gallery.findIndex((item) => item.item?.id === preview?.item?.id) : -1,
+  );
+  const galleryPosition = $derived(
+    galleryIndex >= 0 && gallery.length > 1
+      ? { index: galleryIndex + 1, total: gallery.length }
+      : null,
+  );
 
   onMount(() => {
     void history.load();
@@ -111,7 +130,7 @@
       return fileNames(info).join(", ");
     }
     if (info.kind === Kind.TEXT) {
-      return textSnippet(info, 140);
+      return textSnippet(info, 140, privacy.maskSensitive ? maskSensitive : undefined);
     }
     return t("history.storedAs", {
       mime: info.representations[0]?.mimeType ?? t("history.anImage"),
@@ -129,7 +148,15 @@
     if (!info || !hasThumbnail(item)) {
       return;
     }
-    preview = { title: t("history.imageFrom", { name: originName(info.origin) }), id: info.id };
+    preview = item;
+  }
+
+  /** showNeighbour moves the preview to the image before or after it. */
+  function showNeighbour(step: -1 | 1): void {
+    const target = gallery[galleryIndex + step];
+    if (target) {
+      preview = target;
+    }
   }
 
   async function download(item: HistoryItem): Promise<void> {
@@ -212,6 +239,10 @@
       </button>
     </div>
 
+    {#if canDragOut()}
+      <p class="hint muted">{t("history.dragHint")}</p>
+    {/if}
+
     {#if confirmingClear}
       <div class="notice info clear-confirm">
         <span>{t("history.clearBody")}</span>
@@ -257,46 +288,48 @@
         {#each visible as item (item.item?.id)}
           {@const info = item.item}
           <article class="row" class:pending={!item.complete}>
-            <div class="preview">
-              {#snippet kindBadge()}
-                <span class="kind" title={kindLabel(info?.kind ?? Kind.UNSPECIFIED)}>
-                  {kindLabel(info?.kind ?? Kind.UNSPECIFIED).slice(0, 1)}
-                </span>
-              {/snippet}
-              {#if info && hasThumbnail(item)}
-                <button
-                  type="button"
-                  class="thumb"
-                  aria-label={t("history.showImageAria")}
-                  onclick={() => openPreview(item)}
-                >
-                  <ImageCanvas id={info.id} maxSide={THUMB_SIDE} fallback={kindBadge} />
-                </button>
-              {:else}
-                {@render kindBadge()}
-              {/if}
-            </div>
-
-            <div class="body">
-              <div class="line">
-                <span class="title">{description(item) || t("common.item")}</span>
-                {#if info && history.held.includes(info.id)}
-                  <span class="badge confirm">{t("history.waitsForYou")}</span>
-                {:else if info && !item.complete}
-                  <span class="badge confirm">{t("history.notDownloaded")}</span>
+            <div class="drag-region" use:dragOut={{ item, onError: dragError }}>
+              <div class="preview">
+                {#snippet kindBadge()}
+                  <span class="kind" title={kindLabel(info?.kind ?? Kind.UNSPECIFIED)}>
+                    {kindLabel(info?.kind ?? Kind.UNSPECIFIED).slice(0, 1)}
+                  </span>
+                {/snippet}
+                {#if info && hasThumbnail(item)}
+                  <button
+                    type="button"
+                    class="thumb"
+                    aria-label={t("history.showImageAria")}
+                    onclick={() => openPreview(item)}
+                  >
+                    <ImageCanvas id={info.id} maxSide={THUMB_SIDE} fallback={kindBadge} />
+                  </button>
+                {:else}
+                  {@render kindBadge()}
                 {/if}
               </div>
-              <div class="line meta">
-                <span>{originName(info?.origin ?? "")}</span>
-                <span>{formatDateTime(info?.createdAtUnixMs ?? 0)}</span>
-                {#if itemSize(info) > 0}
-                  <span>{formatBytes(itemSize(info))}</span>
-                {/if}
-                {#if history.downloading.includes(info?.id ?? "")}
-                  <span class="downloading">
-                    {t("history.downloading", { time: elapsed(info?.id ?? "") })}
-                  </span>
-                {/if}
+
+              <div class="body">
+                <div class="line">
+                  <span class="title">{description(item) || t("common.item")}</span>
+                  {#if info && history.held.includes(info.id)}
+                    <span class="badge confirm">{t("history.waitsForYou")}</span>
+                  {:else if info && !item.complete}
+                    <span class="badge confirm">{t("history.notDownloaded")}</span>
+                  {/if}
+                </div>
+                <div class="line meta">
+                  <span>{originName(info?.origin ?? "")}</span>
+                  <span>{formatDateTime(info?.createdAtUnixMs ?? 0)}</span>
+                  {#if itemSize(info) > 0}
+                    <span>{formatBytes(itemSize(info))}</span>
+                  {/if}
+                  {#if history.downloading.includes(info?.id ?? "")}
+                    <span class="downloading">
+                      {t("history.downloading", { time: elapsed(info?.id ?? "") })}
+                    </span>
+                  {/if}
+                </div>
               </div>
             </div>
 
@@ -363,14 +396,28 @@
 {/if}
 
 {#if preview}
-  <PreviewDialog
-    ariaLabel={t("history.previewAria")}
-    closeAriaLabel={t("history.closePreviewAria")}
-    title={preview.title}
-    onClose={() => (preview = null)}
-  >
-    <ImageCanvas id={preview.id} maxSide={PREVIEW_SIDE} label={preview.title} />
-  </PreviewDialog>
+  {@const info = preview.item}
+  {#if info}
+    <PreviewDialog
+      ariaLabel={t("history.previewAria")}
+      closeAriaLabel={t("history.closePreviewAria")}
+      title={t("history.imageFrom", { name: originName(info.origin) })}
+      onClose={() => (preview = null)}
+      dragItem={preview}
+      onDragError={dragError}
+      position={galleryPosition}
+      onPrevious={galleryIndex > 0 ? () => showNeighbour(-1) : undefined}
+      onNext={galleryIndex >= 0 && galleryIndex < gallery.length - 1
+        ? () => showNeighbour(1)
+        : undefined}
+    >
+      <ImageCanvas
+        id={info.id}
+        maxSide={PREVIEW_SIDE}
+        label={t("history.imageFrom", { name: originName(info.origin) })}
+      />
+    </PreviewDialog>
+  {/if}
 {/if}
 
 <style>
@@ -433,6 +480,18 @@
 
   .row.pending .title {
     color: var(--muted);
+  }
+
+  .drag-region {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hint {
+    flex: none;
   }
 
   .preview {

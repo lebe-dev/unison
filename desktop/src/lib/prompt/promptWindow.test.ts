@@ -106,10 +106,10 @@ describe("prompt window", () => {
     expect(screen.getByText("🔒 🚀 🌍 🎁")).toBeTruthy();
     expect(screen.getByText(/already paired and offline/)).toBeTruthy();
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Turn on friend discovery for 15 minutes after confirming",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
     await fireEvent.click(toggle);
     await fireEvent.click(screen.getByRole("button", { name: "Accept" }));
 

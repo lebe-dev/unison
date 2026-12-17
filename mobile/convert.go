@@ -9,6 +9,7 @@ import (
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/node"
 	"github.com/lebe-dev/unison/core/pairing"
+	"github.com/lebe-dev/unison/core/ports"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
 	mobilev1 "github.com/lebe-dev/unison/proto/unison/mobile/v1"
 )
@@ -56,6 +57,8 @@ func pathToProto(p model.Path) localv1.Path {
 		return localv1.Path_PATH_LAN
 	case model.PathRelay:
 		return localv1.Path_PATH_RELAY
+	case model.PathBluetooth:
+		return localv1.Path_PATH_BLUETOOTH
 	default:
 		return localv1.Path_PATH_UNSPECIFIED
 	}
@@ -122,8 +125,39 @@ func eventKindToProto(kind node.EventKind) localv1.EventKind {
 		return localv1.EventKind_EVENT_KIND_PAIRING_FAILED
 	case node.EventPairingClosed:
 		return localv1.EventKind_EVENT_KIND_PAIRING_CLOSED
+	case node.EventBluetoothState:
+		return localv1.EventKind_EVENT_KIND_BLUETOOTH
 	default:
 		return localv1.EventKind_EVENT_KIND_UNSPECIFIED
+	}
+}
+
+// bluetoothStateToProto converts the Bluetooth path state to its local API form.
+func bluetoothStateToProto(status *node.BluetoothStatus) *localv1.BluetoothState {
+	if status == nil {
+		return nil
+	}
+	permission := localv1.BluetoothPermission_BLUETOOTH_PERMISSION_UNSPECIFIED
+	switch status.Permission {
+	case ports.PermissionGranted:
+		permission = localv1.BluetoothPermission_BLUETOOTH_PERMISSION_GRANTED
+	case ports.PermissionDenied:
+		permission = localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED
+	}
+	adapter := localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_UNSPECIFIED
+	switch status.Adapter {
+	case ports.AdapterOff:
+		adapter = localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF
+	case ports.AdapterOn:
+		adapter = localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_ON
+	}
+	return &localv1.BluetoothState{
+		Supported:  status.Supported,
+		Enabled:    status.Enabled,
+		PreferText: status.PreferText,
+		Permission: permission,
+		Adapter:    adapter,
+		Detail:     status.Detail,
 	}
 }
 
@@ -194,8 +228,10 @@ func localEventToProto(event node.Event) *localv1.Event {
 		Sas:             sasToProto(event.SAS),
 		ProtocolVersion: event.Version,
 		ProtocolNewer:   event.ProtocolNewer,
+		ProtocolOlder:   event.ProtocolOlder,
 		AtUnixMs:        unixMilli(event.At),
 		PairingMethod:   pairingMethodToProto(event.Method),
+		Bluetooth:       bluetoothStateToProto(event.Bluetooth),
 	}
 	switch event.Kind {
 	case node.EventClipboard, node.EventClipDownload, node.EventClipApply:
@@ -213,10 +249,14 @@ func localEventToProto(event node.Event) *localv1.Event {
 // failureReasonOf classifies the failure of an event for the short message of
 // the host.
 func failureReasonOf(event node.Event) localv1.FailureReason {
-	if event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable) {
+	switch {
+	case event.Kind == node.EventPeerUnreachable || errors.Is(event.Err, pairing.ErrUnreachable):
 		return localv1.FailureReason_FAILURE_REASON_UNREACHABLE
+	case event.Kind == node.EventPeerIncompatible || errors.Is(event.Err, pairing.ErrIncompatibleVersion):
+		return localv1.FailureReason_FAILURE_REASON_INCOMPATIBLE_PROTOCOL
+	default:
+		return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 	}
-	return localv1.FailureReason_FAILURE_REASON_UNSPECIFIED
 }
 
 // eventToMobile converts a node event to the form delivered to the host.

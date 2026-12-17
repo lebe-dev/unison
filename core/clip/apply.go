@@ -18,11 +18,32 @@ import (
 // DefaultDownloadsDir returns the directory that receives incoming files.
 func DefaultDownloadsDir() string { return download.DefaultDir() }
 
+// Delivery selects how the receiving pipeline handles an announced item.
+type Delivery uint8
+
+// Delivery modes of an announcement.
+const (
+	// DeliveryApply applies an item the policy allows to the clipboard.
+	DeliveryApply Delivery = iota
+	// DeliveryHistoryOnly records an item the policy allows without writing
+	// the clipboard, downloading its payloads or prompting the user.
+	DeliveryHistoryOnly
+)
+
 // Apply handles an item announced by a peer. The item reaches the history and,
 // when the planner allows it, the local clipboard.
 func (p *Pipeline) Apply(ctx context.Context, from model.DeviceID, item model.ClipItem) error {
+	return p.ApplyDelivery(ctx, from, item, DeliveryApply)
+}
+
+// ApplyDelivery handles an item announced by a peer with the given delivery
+// mode. Pause, validation and policy apply to every mode.
+func (p *Pipeline) ApplyDelivery(ctx context.Context, from model.DeviceID, item model.ClipItem, delivery Delivery) error {
 	if from.IsZero() {
 		return errors.New("clip: peer device is required")
+	}
+	if delivery != DeliveryApply && delivery != DeliveryHistoryOnly {
+		return fmt.Errorf("clip: unknown delivery %d", delivery)
 	}
 
 	paused, err := p.pausedAt(ctx)
@@ -51,6 +72,9 @@ func (p *Pipeline) Apply(ctx context.Context, from model.DeviceID, item model.Cl
 
 	if err := p.history.Append(ctx, item); err != nil {
 		return fmt.Errorf("clip: record item: %w", err)
+	}
+	if delivery == DeliveryHistoryOnly {
+		return nil
 	}
 
 	switch outcome.Action {
@@ -223,7 +247,10 @@ func (p *Pipeline) imageContent(ctx context.Context, item model.ClipItem) (ports
 	if err != nil {
 		return ports.Content{}, fmt.Errorf("%w: %w", ErrUnsupportedContent, err)
 	}
-	return ports.Content{Representations: []ports.Representation{{MIME: MIMEImagePNG, Data: data}}}, nil
+	return ports.Content{
+		Representations: []ports.Representation{{MIME: MIMEImagePNG, Data: data}},
+		Screenshot:      item.Screenshot,
+	}, nil
 }
 
 // Thumbnail returns a scaled down copy of the image of an item. Only a payload
@@ -372,6 +399,8 @@ func validateItem(item model.ClipItem) error {
 		return fmt.Errorf("%w: sequence is zero", ErrUnsupportedContent)
 	case item.Kind < model.KindText || item.Kind > model.KindFiles:
 		return fmt.Errorf("%w: kind %d", ErrUnsupportedContent, item.Kind)
+	case item.Screenshot && item.Kind != model.KindImage:
+		return fmt.Errorf("%w: screenshot is not an image", ErrUnsupportedContent)
 	case len(item.Representations) > maxRepresentations:
 		return fmt.Errorf("%w: %d representations", ErrUnsupportedContent, len(item.Representations))
 	}

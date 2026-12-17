@@ -4,8 +4,10 @@ import android.content.Context
 import android.os.ParcelFileDescriptor
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.unison.clipboard.ClipboardDraft
 import app.unison.core.CoreException
 import app.unison.core.coreEvents
+import app.unison.service.UnisonSettings
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -203,14 +205,17 @@ class UnisonBridgeTest {
         val results = LinkedBlockingQueue<PublishResult>()
         val callback = callback(results)
 
-        bridge.publishTextWithResult(payload(text = "hello"), callback)
+        val draft = ClipboardDraft("hello", "<b>hello</b>")
+        bridge.publishTextWithResult(payload(text = draft.text, html = draft.html), callback)
         val accepted = awaitResult(results)
         assertEquals(BridgeContract.PUBLISH_ACCEPTED, accepted.code)
         assertEquals(MIME_TEXT_PLAIN, accepted.mime)
+        assertEquals(draft.contentHash(), UnisonSettings.lastClipHash(context))
 
         core.outcome = SubmitOutcome.PAUSED
-        bridge.publishTextWithResult(payload(text = "hello"), callback)
+        bridge.publishTextWithResult(payload(text = "not accepted"), callback)
         assertEquals(BridgeContract.PUBLISH_PAUSED, awaitResult(results).code)
+        assertEquals(draft.contentHash(), UnisonSettings.lastClipHash(context))
 
         core.outcome = SubmitOutcome.FAILED
         bridge.publishTextWithResult(payload(text = "hello"), callback)
@@ -247,6 +252,39 @@ class UnisonBridgeTest {
         assertEquals(BridgeContract.PUBLISH_UNSUPPORTED_TYPE, result.code)
         assertEquals("application/zip", result.mime)
         assertTrue("the content reached the core", core.submissions.isEmpty())
+    }
+
+    @Test
+    fun refusesAnEmptyBinaryPayload() {
+        val results = LinkedBlockingQueue<PublishResult>()
+        val pipe = ByteArrayPipe(ByteArray(0))
+
+        bridge.publishBinaryWithResult(
+            payload(mime = "image/png"),
+            pipe.readEnd(),
+            callback(results),
+        )
+
+        val result = awaitResult(results)
+        assertEquals(BridgeContract.PUBLISH_EMPTY, result.code)
+        assertEquals("image/png", result.mime)
+        assertTrue("the empty content reached the core", core.submissions.isEmpty())
+    }
+
+    @Test
+    fun refusesBinaryWithoutADescriptor() {
+        val results = LinkedBlockingQueue<PublishResult>()
+
+        bridge.publishBinaryWithResult(
+            payload(mime = "image/png"),
+            null,
+            callback(results),
+        )
+
+        val result = awaitResult(results)
+        assertEquals(BridgeContract.PUBLISH_EMPTY, result.code)
+        assertEquals("image/png", result.mime)
+        assertTrue(core.submissions.isEmpty())
     }
 
     @Test
@@ -295,6 +333,36 @@ class UnisonBridgeTest {
             assertEquals("personal", summary?.id)
             assertTrue("an item of a friend was announced", seen.isEmpty())
             assertEquals(listOf("personal"), bridge.recentRemoteItems(10).map { it.id })
+        } finally {
+            bridge.unregisterListener(listener)
+        }
+    }
+
+    @Test
+    fun ignoresAnItemCapturedByThisDevice() {
+        val seen = LinkedBlockingQueue<ClipSummary>()
+        val states = LinkedBlockingQueue<BridgeState>()
+        val listener =
+            object : IUnisonBridgeListener.Stub() {
+                override fun onRemoteItem(summary: ClipSummary?) {
+                    summary?.let(seen::put)
+                }
+
+                override fun onStateChanged(state: BridgeState?) {
+                    state?.let(states::put)
+                }
+            }
+
+        bridge.registerListener(listener)
+        try {
+            awaitState(states) { it.onlinePeers == 1 }
+            coreEvents.publish(event("own", Local.Role.ROLE_PERSONAL, origin = "self").toByteArray())
+            coreEvents.publish(event("remote", Local.Role.ROLE_PERSONAL, origin = "peer").toByteArray())
+
+            val summary = seen.poll(WAIT_MS, TimeUnit.MILLISECONDS)
+            assertEquals("remote", summary?.id)
+            assertTrue("an item of this device was announced", seen.isEmpty())
+            assertEquals(listOf("remote"), bridge.recentRemoteItems(10).map { it.id })
         } finally {
             bridge.unregisterListener(listener)
         }
@@ -418,17 +486,18 @@ class UnisonBridgeTest {
             .build()
     }
 
-    /** Event of an item captured on another device. */
+    /** Event of an item captured on a device with [origin]. */
     private fun event(
         id: String,
         role: Local.Role,
+        origin: String = ORIGIN_PEER,
     ): MobileProto.Event {
-        val item = historyItem(id, ORIGIN_PEER, "text of $id").item
+        val item = historyItem(id, origin, "text of $id").item
         val local =
             Local.Event
                 .newBuilder()
                 .setKind(Local.EventKind.EVENT_KIND_CLIPBOARD)
-                .setDeviceId(ORIGIN_PEER)
+                .setDeviceId(origin)
                 .setRole(role)
                 .setItem(item)
                 .build()

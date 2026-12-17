@@ -106,15 +106,18 @@ object Diagnostics {
         event.extras = null
         event.contexts.remove("device")
         event.message?.let { message ->
-            message.formatted = message.formatted?.let(::redactPaths)
-            message.message = message.message?.let(::redactPaths)
+            message.formatted = message.formatted?.let(::redactValue)
+            message.message = message.message?.let(::redactValue)
         }
         event.exceptions?.forEach { exception ->
-            exception.value = exception.value?.let(::redactPaths)
+            exception.value = exception.value?.let(::redactValue)
         }
         event.setTag(COMPONENT_TAG, COMPONENT)
         return event
     }
+
+    /** Removes absolute paths and hardware or protocol identifiers from a text. */
+    private fun redactValue(value: String): String = redactIdentifiers(redactPaths(value))
 
     /** Turns off the cookies, headers, query parameters and bodies of the automatic collection. */
     private fun noDataCollection(): DataCollection =

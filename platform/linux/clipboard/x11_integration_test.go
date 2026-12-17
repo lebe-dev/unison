@@ -390,12 +390,6 @@ func TestWatchSensitive(t *testing.T) {
 	if len(snapshot.Content.Representations) != 0 {
 		t.Fatalf("sensitive snapshot carries %d representations, want none", len(snapshot.Content.Representations))
 	}
-	// The owner cannot tell which client asks for the value: a clipboard
-	// manager of the session reads it on its own. The snapshot proves that the
-	// watcher itself did not read, because it publishes only what it read.
-	if len(snapshot.Content.Representations) != 0 {
-		t.Fatalf("the watcher read the payload of sensitive content")
-	}
 }
 
 func TestWatchHTMLUTF16(t *testing.T) {

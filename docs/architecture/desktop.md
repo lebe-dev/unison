@@ -53,18 +53,20 @@ that come from the daemon are shown as they are.
 
 The Settings screen groups its sections into five tabs: General holds the device name, appearance,
 dashboard, startup, the updates, the application log and the settings file, Clipboard holds the pause, the
-confirmation of new devices, tracking parameters and the history lifetimes, Files holds the received
-folder and the network policy, Network holds the friends search, the remote settings switch and the
-relay, and Privacy holds diagnostics and the keystore warning. The state of the daemon and the
-notices stay above the tabs, so a lost connection is visible from every tab. The screen opens on
-General.
+confirmation of new devices, tracking parameters, the hiding of confidential data and the history
+lifetimes, Files holds the received folder and the network policy, Network holds the friends search, the
+remote settings switch, the inactivity threshold, the Bluetooth path and the relay, and Privacy holds
+diagnostics and the keystore warning. The state of
+the daemon and the notices stay above the tabs, so a lost connection is visible from every tab. The screen
+opens on General.
 
 ### Dashboard
 
 `Dashboard.svelte` is the first section of the sidebar and the screen the window opens on. It shows
-the newest items of the history in three tabs: images as a grid of thumbnails, files as a list with
-names and sizes, and text as snippets. The thumbnails come from the daemon, so the page decodes no
-image itself. The number of items per tab is a local preference (`unison.dashboard.limit` in
+the newest items of the history in four tabs: screenshots first, other images as a grid of
+thumbnails, files as a list with names and sizes, and text as snippets. The screenshot filter is
+part of the local API request, so screenshot entries do not also appear in Images. The thumbnails
+come from the daemon, so the page decodes no image itself. The number of items per tab is a local preference (`unison.dashboard.limit` in
 `localStorage`); Settings > General offers 6, 12, 24 and 48, and 12 is the default. A click opens a
 preview with the full image, the text content, or the files. On macOS, Windows and Linux an image or
 a file item can be dragged out of the window; text items cannot.
@@ -75,6 +77,79 @@ changelog, the progress and the retry, or puts the release aside.
 
 The `dashboard` store follows the events of the daemon and reloads the tabs, capped by the configured
 number. The History screen keeps its own store and is not affected by the Dashboard.
+
+### File share recipients
+
+The Transfers screen and the macOS share sheet use one recipient preference per local device.
+`transfers.offer` stages the files; when the daemon status is not available yet, the draft waits for
+the first running status. The confirmed selection is stored in `localStorage` under
+`unison.fileShareRecipients.<local device ID>` as the set of peer device IDs. An absent, malformed or
+unreadable record uses the first-share defaults, which check every online paired non-revoked device.
+A saved empty list is a confirmed empty selection and checks nothing. Restored IDs are intersected
+with paired non-revoked devices, including offline ones, and new devices stay unchecked. Pending
+checkbox edits survive status refreshes and a replacement draft starts again from the last confirmed
+selection.
+
+Send saves the checked paired non-revoked IDs, including offline ones, before the daemon call and
+submits only the checked online IDs. Send stays disabled without such an ID, and a failed or partial
+transfer keeps the selection that Send confirmed. Clear removes only the draft, and the draft
+disappears only after a successful send. Explicit-recipient sends from the tray or history use
+`transfers.send` and leave the preference unchanged.
+
+A successful running status from `GetStatus` and a successful local revoke remove IDs that are no
+longer paired or are revoked from both the stored selection and an open draft, even with the picker
+closed. Failed, loading and stopped statuses leave the saved selection alone. A running status with
+an empty paired list clears all saved IDs, and pruning the last ID keeps a saved empty list so
+defaults do not check other devices again. The status store ignores late answers of older refreshes
+so a stale snapshot cannot restore a removed ID.
+
+## Bluetooth
+
+The Bluetooth section is in Settings > Network, after the paired devices and before the relay. It
+holds the master switch, the "prefer text" switch, a live state line and the text-only sentence. The
+master switch writes `bluetooth_enabled`, the sub-switch writes `bluetooth_prefer_text`, and both
+read the value back from `GetSettings`; a failed write restores the switch and shows the error. The
+state comes from `GetStatusResponse.bluetooth` and the section follows `EVENT_KIND_BLUETOOTH`
+without reloading the form.
+
+`desktop/src/lib/bluetooth.ts` maps the state to one view, in this order:
+
+| Condition | State | Hint |
+|-----------|-------|------|
+| no state or `supported = false` | Not available | this build has no backend, text uses the local network or the relay |
+| `permission = DENIED` | Permission needed | the route to the Bluetooth privacy setting of the system |
+| `adapter = OFF` | Bluetooth is off | turn Bluetooth on in the settings of the computer |
+| `detail` is not empty | Not working | the backend reported a problem, plus the detail |
+| `enabled = true` | On | text uses Bluetooth without a local network |
+| `enabled = false` | Off | text uses the local network or the relay |
+
+The permission and adapter states win over the detail, so the actionable text is shown. The macOS
+and Linux daemons provide the backend; the Windows daemon does not, so the section shows "Not
+available" there and both switches are disabled.
+
+The devices screen shows the Bluetooth path next to the local network and the relay, the detail
+panel gains a connection row while the device is online and the text-only note while its path is
+Bluetooth. A transfer row shows the current path of the peer, resolved from the paired devices,
+because a transfer carries no path of its own. The sidebar repeats a blocked state while the switch
+is on and the path cannot run.
+
+## Inactive devices
+
+Settings > Network > Paired devices also holds the inactivity threshold of Personal devices in days.
+It reads `inactivity_threshold_days` from `GetSettings` and shows the stored value, 7 when the daemon
+reports none. Save accepts only positive whole days from 1 to 106751 and sends `UpdateSettings`; an
+invalid value or a refused save shows an error and restores the stored value, while a successful save
+shows the value returned by the daemon. A new threshold applies to later connections and keeps
+existing restrictions.
+
+The Devices screen marks a restricted Personal device with a Restricted badge in the list and a
+panel in its details. The panel reads `Device.restricted` and explains that automatic exchange is
+paused and incoming items wait for confirmation. Its Restore trust action calls `RestoreDevice` and
+refreshes the device status only after a successful call, so a failed or pending restore leaves the
+device restricted and shows the error. A successful restore keeps the saved confirmation flags,
+resumes exchange under those settings and starts history sync. The `daemon` store refreshes the status
+on `EVENT_KIND_DEVICE_UPDATED`, so restriction changes made elsewhere or when a device reconnects
+appear without reopening the screen.
 
 ## Local API proxy
 
@@ -170,8 +245,9 @@ files, and can be put away with `Later`.
 
 ### Dragging items out
 
-On macOS, Windows and Linux an image or a file item of the Dashboard can be dragged out of the
-window. When the press becomes a drag, the frontend asks `drag_staging_dir` for a new directory
+On macOS, Windows and Linux an image or a file item of the Dashboard or the History feed can be
+dragged out of the window, and so can the content of an open preview. When the press becomes a drag,
+the frontend asks `drag_staging_dir` for a new directory
 under the app cache (`drag/`), then fetches the payloads into it with `FetchHistoryItem`. Once the
 copies are written, `start_file_drag` receives their paths and the backend in `dragout/` starts a
 native drag with `DragItem::Files` and `DragMode::Copy`. A plain click stages nothing and opens the

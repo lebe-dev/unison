@@ -42,6 +42,9 @@ var (
 	ErrClosed = errors.New("session: closed")
 	// ErrNotOpen reports a session that has not completed the Hello exchange.
 	ErrNotOpen = errors.New("session: not open")
+	// ErrNotAdmitted reports a session that has not passed the post-handshake
+	// admission step.
+	ErrNotAdmitted = errors.New("session: not admitted")
 	// ErrAlreadyOpen reports a second call to Open.
 	ErrAlreadyOpen = errors.New("session: already open")
 	// ErrIncompatibleVersion reports a peer that speaks another protocol
@@ -86,6 +89,12 @@ var _ Trust = (*trust.Store)(nil)
 // Handler handles one kind of control message.
 type Handler func(ctx context.Context, msg *wirev1.ControlMessage) error
 
+// AdmissionFunc runs after the Hello exchange and before the session starts
+// processing application messages. It reports whether the peer is restricted.
+// A non-nil error closes the session before any application message is
+// dispatched.
+type AdmissionFunc func(ctx context.Context, sess *Session) (restricted bool, err error)
+
 // RequestHandler serves an incoming request stream.
 type RequestHandler func(ctx context.Context, req *Request) error
 
@@ -102,6 +111,13 @@ type Config struct {
 	Capabilities []string
 	// Trust is the peer store. It is required.
 	Trust Trust
+	// Path is the bearer of the authenticated connection, available to
+	// handlers through Session.Path.
+	Path model.Path
+	// Admit runs after the Hello exchange and before handlers may receive
+	// application messages. Each side admits its own session. A nil function
+	// admits every session as unrestricted.
+	Admit AdmissionFunc
 	// Clock is the time source of the rate limiter. The system clock is used
 	// when nil.
 	Clock ports.Clock
@@ -121,6 +137,7 @@ type Session struct {
 	cfg    Config
 	log    *slog.Logger
 	clock  ports.Clock
+	path   model.Path
 
 	control *quic.Stream
 	frames  *frameReader
@@ -132,12 +149,14 @@ type Session struct {
 	events   chan Event
 	done     chan struct{}
 
-	writeMu sync.Mutex
-	mu      sync.Mutex
-	closed  bool
-	opened  bool
-	err     error
-	hello   PeerHello
+	writeMu    sync.Mutex
+	mu         sync.Mutex
+	closed     bool
+	opened     bool
+	admitted   bool
+	restricted bool
+	err        error
+	hello      PeerHello
 
 	handlers  map[Kind]Handler
 	requests  map[string]requestRoute
@@ -198,6 +217,7 @@ func New(conn *transport.Conn, cfg Config) (*Session, error) {
 		cfg:       cfg,
 		log:       log,
 		clock:     clock,
+		path:      cfg.Path,
 		control:   conn.ControlStream(),
 		frames:    newFrameReader(conn.ControlStream()),
 		ctx:       ctx,
@@ -224,6 +244,26 @@ func (s *Session) DeviceID() model.DeviceID {
 // Role returns the authenticated trust role of the peer.
 func (s *Session) Role() model.Role {
 	return s.conn.Role()
+}
+
+// Path returns the bearer of the authenticated connection.
+func (s *Session) Path() model.Path {
+	return s.path
+}
+
+// Admitted reports whether the session passed the post-handshake admission
+// step. Handlers only run on admitted sessions.
+func (s *Session) Admitted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.admitted
+}
+
+// Restricted reports whether the peer was admitted in the restricted state.
+func (s *Session) Restricted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.restricted
 }
 
 // PeerHello returns what the peer announced in Hello. It is filled before Open
@@ -315,6 +355,24 @@ func (s *Session) Open(ctx context.Context) error {
 		return err
 	}
 
+	restricted := false
+	if s.cfg.Admit != nil {
+		var err error
+		restricted, err = s.cfg.Admit(ctx, s)
+		if err != nil {
+			s.shutdown(err, CodeInternalError)
+			return err
+		}
+	}
+	s.mu.Lock()
+	if s.closed {
+		s.mu.Unlock()
+		return ErrClosed
+	}
+	s.admitted = true
+	s.restricted = restricted
+	s.mu.Unlock()
+
 	s.emit(Event{Kind: EventOpened, Peer: s.peerID})
 	go s.serveControl()
 	go s.acceptRequests()
@@ -343,6 +401,9 @@ func (s *Session) Send(ctx context.Context, msg *wirev1.ControlMessage) error {
 	case !s.opened:
 		s.mu.Unlock()
 		return ErrNotOpen
+	case !s.admitted:
+		s.mu.Unlock()
+		return ErrNotAdmitted
 	}
 	s.mu.Unlock()
 	return s.writeControl(ctx, msg)
@@ -421,6 +482,9 @@ func (s *Session) serveControl() {
 // dispatch routes one control message to its handler after the capability and
 // the rate checks.
 func (s *Session) dispatch(msg *wirev1.ControlMessage) {
+	if !s.isAdmitted() {
+		return
+	}
 	kind, err := kindOf(msg)
 	if err != nil {
 		s.violate("unknown control message")
@@ -596,6 +660,13 @@ func (s *Session) isClosed() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.closed
+}
+
+// isAdmitted reports whether the session passed admission.
+func (s *Session) isAdmitted() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.admitted
 }
 
 // shutdown ends the session once, with the given reason and close code.

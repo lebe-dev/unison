@@ -393,7 +393,9 @@ type ClipItem struct {
 	Representations []*Representation `protobuf:"bytes,7,rep,name=representations,proto3" json:"representations,omitempty"`
 	Source          Source            `protobuf:"varint,8,opt,name=source,proto3,enum=unison.wire.v1.Source" json:"source,omitempty"`
 	// Tombstone of a manual deletion.
-	Deleted       bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	Deleted bool `protobuf:"varint,9,opt,name=deleted,proto3" json:"deleted,omitempty"`
+	// The image was identified as a screenshot by its origin device.
+	Screenshot    bool `protobuf:"varint,10,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -491,6 +493,13 @@ func (x *ClipItem) GetDeleted() bool {
 	return false
 }
 
+func (x *ClipItem) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
+}
+
 // Metadata of a shared file.
 type FileMeta struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -499,8 +508,10 @@ type FileMeta struct {
 	// BLAKE3 hash of the file, 32 bytes.
 	Blake3 []byte `protobuf:"bytes,3,opt,name=blake3,proto3" json:"blake3,omitempty"`
 	// File modification time, unix milliseconds.
-	MtimeUnixMs   int64  `protobuf:"varint,4,opt,name=mtime_unix_ms,json=mtimeUnixMs,proto3" json:"mtime_unix_ms,omitempty"`
-	MimeType      string `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	MtimeUnixMs int64  `protobuf:"varint,4,opt,name=mtime_unix_ms,json=mtimeUnixMs,proto3" json:"mtime_unix_ms,omitempty"`
+	MimeType    string `protobuf:"bytes,5,opt,name=mime_type,json=mimeType,proto3" json:"mime_type,omitempty"`
+	// The image was identified as a screenshot by the sender.
+	Screenshot    bool `protobuf:"varint,6,opt,name=screenshot,proto3" json:"screenshot,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -568,6 +579,13 @@ func (x *FileMeta) GetMimeType() string {
 		return x.MimeType
 	}
 	return ""
+}
+
+func (x *FileMeta) GetScreenshot() bool {
+	if x != nil {
+		return x.Screenshot
+	}
+	return false
 }
 
 // Confirmation flags the sender applies to what the receiver sends it.
@@ -638,7 +656,7 @@ const file_unison_wire_v1_types_proto_rawDesc = "" +
 	"\x06blake3\x18\x03 \x01(\fR\x06blake3\x12!\n" +
 	"\finline_bytes\x18\x04 \x01(\fR\vinlineBytes\x12\x1b\n" +
 	"\tfile_name\x18\x05 \x01(\tR\bfileName\x12\"\n" +
-	"\rmtime_unix_ms\x18\x06 \x01(\x03R\vmtimeUnixMs\"\xdc\x02\n" +
+	"\rmtime_unix_ms\x18\x06 \x01(\x03R\vmtimeUnixMs\"\xfc\x02\n" +
 	"\bClipItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\fR\x02id\x12\x16\n" +
 	"\x06origin\x18\x02 \x01(\fR\x06origin\x12\x10\n" +
@@ -648,13 +666,20 @@ const file_unison_wire_v1_types_proto_rawDesc = "" +
 	"\x04kind\x18\x06 \x01(\x0e2\x14.unison.wire.v1.KindR\x04kind\x12H\n" +
 	"\x0frepresentations\x18\a \x03(\v2\x1e.unison.wire.v1.RepresentationR\x0frepresentations\x12.\n" +
 	"\x06source\x18\b \x01(\x0e2\x16.unison.wire.v1.SourceR\x06source\x12\x18\n" +
-	"\adeleted\x18\t \x01(\bR\adeleted\"\x8b\x01\n" +
+	"\adeleted\x18\t \x01(\bR\adeleted\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\n" +
+	" \x01(\bR\n" +
+	"screenshot\"\xab\x01\n" +
 	"\bFileMeta\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x12\n" +
 	"\x04size\x18\x02 \x01(\x04R\x04size\x12\x16\n" +
 	"\x06blake3\x18\x03 \x01(\fR\x06blake3\x12\"\n" +
 	"\rmtime_unix_ms\x18\x04 \x01(\x03R\vmtimeUnixMs\x12\x1b\n" +
-	"\tmime_type\x18\x05 \x01(\tR\bmimeType\"{\n" +
+	"\tmime_type\x18\x05 \x01(\tR\bmimeType\x12\x1e\n" +
+	"\n" +
+	"screenshot\x18\x06 \x01(\bR\n" +
+	"screenshot\"{\n" +
 	"\n" +
 	"PeerPolicy\x121\n" +
 	"\x14require_confirmation\x18\x01 \x01(\bR\x13requireConfirmation\x12:\n" +

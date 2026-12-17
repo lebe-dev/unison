@@ -43,7 +43,7 @@ func encodeDropFiles(paths []string) ([]byte, error) {
 	payload = binary.LittleEndian.AppendUint32(payload, 0)
 	payload = binary.LittleEndian.AppendUint32(payload, dropFilesWide)
 	for _, path := range paths {
-		if path == "" || len(path) > maxDropPath || strings.ContainsRune(path, 0) || !utf8.ValidString(path) {
+		if path == "" || len(path) > maxDropPath || strings.ContainsRune(path, 0) || !utf8.ValidString(path) || !isAbsolutePath(path) {
 			return nil, fmt.Errorf("%w: invalid path of %d bytes", errDropList, len(path))
 		}
 		for _, unit := range utf16.Encode([]rune(path)) {
@@ -53,6 +53,21 @@ func encodeDropFiles(paths []string) ([]byte, error) {
 	}
 	payload = binary.LittleEndian.AppendUint16(payload, 0)
 	return payload, nil
+}
+
+// isAbsolutePath reports whether a path is rooted on a drive, at a UNC share
+// or at a root. A relative path would resolve against the working directory of
+// the daemon.
+func isAbsolutePath(path string) bool {
+	if path == "" {
+		return false
+	}
+	if path[0] == '\\' || path[0] == '/' {
+		return true
+	}
+	return len(path) >= 3 &&
+		('a' <= path[0] && path[0] <= 'z' || 'A' <= path[0] && path[0] <= 'Z') &&
+		path[1] == ':' && (path[2] == '\\' || path[2] == '/')
 }
 
 // decodeDropFiles returns the paths of a CF_HDROP payload. A list of plain byte
@@ -89,7 +104,11 @@ func decodeWidePaths(list []byte) ([]string, error) {
 		for i := pos; i < end; i += 2 {
 			units = append(units, binary.LittleEndian.Uint16(list[i:]))
 		}
-		paths = append(paths, string(utf16.Decode(units)))
+		path := string(utf16.Decode(units))
+		if !isAbsolutePath(path) {
+			return nil, fmt.Errorf("%w: path at byte %d is not absolute", errDropList, pos)
+		}
+		paths = append(paths, path)
 		pos = end + 2
 	}
 	if len(paths) == maxDropFiles {
@@ -112,6 +131,9 @@ func decodeBytePaths(list []byte) ([]string, error) {
 		path := list[pos : pos+end]
 		if !utf8.Valid(path) {
 			return nil, fmt.Errorf("%w: path at byte %d is not utf-8", errDropList, pos)
+		}
+		if !isAbsolutePath(string(path)) {
+			return nil, fmt.Errorf("%w: path at byte %d is not absolute", errDropList, pos)
 		}
 		paths = append(paths, string(path))
 		pos += end + 1

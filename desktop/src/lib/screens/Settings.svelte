@@ -1,5 +1,7 @@
 <script lang="ts">
   import { client } from "../api/client";
+  import { EventKind, type Event as DaemonEvent } from "../api/gen/unison/local/v1/local_pb";
+  import { bluetoothView } from "../bluetooth";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { errorText } from "../errors";
@@ -49,6 +51,7 @@
   import JournalSettings from "./JournalSettings.svelte";
   import RelaySection from "./RelaySection.svelte";
   import { dashboard, DASHBOARD_LIMIT_OPTIONS, isDashboardLimit } from "../dashboard.svelte";
+  import { privacy } from "../privacy.svelte";
   import { theme } from "../theme.svelte";
   import { updater } from "../updater.svelte";
   import type { CheckInterval } from "../updater";
@@ -81,11 +84,15 @@
 
   let name = $state("");
   let downloadsDir = $state("");
+  let inactivityThreshold = $state(7n);
+  let inactivityThresholdDraft = $state("7");
   let requireConfirmation = $state(false);
   let requireFileConfirmation = $state(false);
   let allowRemoteSettings = $state(true);
   let sentryEnabled = $state(false);
   let stripTracking = $state(true);
+  let bluetoothEnabled = $state(false);
+  let bluetoothPreferText = $state(true);
   let policy = $state<PolicyTable | null>(null);
   let ttl = $state<HistoryTTL | null>(null);
   let ttlDrafts = $state<Record<TTLKind, string>>({ text: "", image: "", files: "" });
@@ -112,6 +119,8 @@
   );
 
   const friendsOn = $derived(daemon.status?.friendsDiscovery?.on ?? false);
+
+  const bluetooth = $derived(bluetoothView(daemon.bluetooth));
 
   const friendsLeft = $derived.by(() => {
     const until = Number(daemon.status?.friendsDiscovery?.untilUnixMs ?? 0n);
@@ -180,6 +189,18 @@
     return () => clearInterval(timer);
   });
 
+  // The daemon reports every change of the stored switches and of the radio,
+  // so the section follows a change made elsewhere without reloading the form.
+  $effect(() => {
+    return daemon.onEvent((event: DaemonEvent) => {
+      if (event.kind !== EventKind.BLUETOOTH || !event.bluetooth || busy) {
+        return;
+      }
+      bluetoothEnabled = event.bluetooth.enabled;
+      bluetoothPreferText = event.bluetooth.preferText;
+    });
+  });
+
   async function loadLogin(): Promise<void> {
     try {
       login = await loginItemStatus();
@@ -193,6 +214,9 @@
     try {
       const response = await client.getSettings({});
       name = response.settings?.deviceName ?? "";
+      const threshold = response.settings?.inactivityThresholdDays ?? 0n;
+      inactivityThreshold = threshold > 0n ? threshold : 7n;
+      inactivityThresholdDraft = String(inactivityThreshold);
       requireConfirmation = response.settings?.requireConfirmation ?? false;
       requireFileConfirmation = response.settings?.requireFileConfirmation ?? false;
       allowRemoteSettings = response.settings?.allowRemoteSettings ?? true;
@@ -200,6 +224,8 @@
       dashboard.downloadsDir = downloadsDir;
       sentryEnabled = response.settings?.sentryEnabled ?? false;
       stripTracking = response.settings?.stripTracking ?? true;
+      bluetoothEnabled = response.settings?.bluetoothEnabled ?? false;
+      bluetoothPreferText = response.settings?.bluetoothPreferText ?? true;
       policy = policyFromSettings(response.settings);
       showTTL(ttlFromSettings(response.settings));
       loaded = true;
@@ -333,6 +359,77 @@
     );
   }
 
+  /** setBluetooth stores the switch of the Bluetooth path. The core keeps the
+   * value even when the radio cannot follow it, so the state of the radio is
+   * reported next to the switch. */
+  function setBluetooth(value: boolean): Promise<void> {
+    return updateToggleSetting(
+      { bluetoothEnabled: value },
+      (v) => (bluetoothEnabled = v),
+      (s) => s?.bluetoothEnabled,
+      bluetoothEnabled,
+      value,
+      "settings.bluetoothFailed",
+      () => daemon.refresh(),
+    );
+  }
+
+  /** setBluetoothPreferText stores whether text may leave the relay for
+   * Bluetooth. */
+  function setBluetoothPreferText(value: boolean): Promise<void> {
+    return updateToggleSetting(
+      { bluetoothPreferText: value },
+      (v) => (bluetoothPreferText = v),
+      (s) => s?.bluetoothPreferText,
+      bluetoothPreferText,
+      value,
+      "settings.bluetoothFailed",
+      () => daemon.refresh(),
+    );
+  }
+
+  /** Longest inactivity threshold the daemon accepts, in days. */
+  const maxInactivityThresholdDays = 106751n;
+
+  /** parseInactivityThreshold accepts positive whole days within the daemon limit. */
+  function parseInactivityThreshold(value: string): bigint | null {
+    const text = value.trim();
+    if (!/^\d+$/.test(text)) {
+      return null;
+    }
+    const days = BigInt(text);
+    if (days <= 0n || days > maxInactivityThresholdDays) {
+      return null;
+    }
+    return days;
+  }
+
+  /** saveInactivityThreshold stores the days after which a returning Personal device is restricted. */
+  async function saveInactivityThreshold(): Promise<void> {
+    const days = parseInactivityThreshold(inactivityThresholdDraft);
+    if (days === null) {
+      notice = { kind: "error", text: t("settings.badInactivityThreshold") };
+      inactivityThresholdDraft = String(inactivityThreshold);
+      return;
+    }
+    busy = true;
+    notice = null;
+    try {
+      const response = await client.updateSettings({ inactivityThresholdDays: days });
+      inactivityThreshold = response.settings?.inactivityThresholdDays ?? days;
+      inactivityThresholdDraft = String(inactivityThreshold);
+      notice = { kind: "info", text: t("settings.inactivityThresholdSaved") };
+    } catch (error) {
+      notice = {
+        kind: "error",
+        text: errorText(error, t("settings.inactivityThresholdFailed")),
+      };
+      inactivityThresholdDraft = String(inactivityThreshold);
+    } finally {
+      busy = false;
+    }
+  }
+
   /** Stores the folder of the received files; an empty path means the default one. */
   async function saveDownloadsDir(path: string): Promise<void> {
     busy = true;
@@ -435,7 +532,10 @@
 
   /** setUpdateInterval changes the interval of the background checks. */
   function setUpdateInterval(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = event.currentTarget.value;
     if (isCheckInterval(value)) {
       void updater.setInterval(value);
     }
@@ -596,14 +696,20 @@
   }
 
   function changeTheme(event: Event): void {
-    const value = (event.currentTarget as HTMLSelectElement).value;
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = event.currentTarget.value;
     if (value === "system" || value === "light" || value === "dark") {
       theme.set(value);
     }
   }
 
   function changeDashboardLimit(event: Event): void {
-    const value = Number((event.currentTarget as HTMLSelectElement).value);
+    if (!(event.currentTarget instanceof HTMLSelectElement)) {
+      return;
+    }
+    const value = Number(event.currentTarget.value);
     if (isDashboardLimit(value)) {
       dashboard.setLimit(value);
     }
@@ -895,14 +1001,14 @@
               <label class="toggle form-row">
                 <input
                   type="checkbox"
-                  checked={requireConfirmation}
+                  checked={!requireConfirmation}
                   disabled={busy || !loaded}
                   onchange={(event) =>
-                    void setConfirmation("clipboard", event.currentTarget.checked)}
+                    void setConfirmation("clipboard", !event.currentTarget.checked)}
                 />
                 <span>
-                  {t("settings.askClipboard")}
-                  <small>{t("settings.askClipboardHint")}</small>
+                  {t("settings.allowClipboard")}
+                  <small>{t("settings.allowClipboardHint")}</small>
                 </span>
               </label>
               <label class="toggle form-row">
@@ -915,6 +1021,17 @@
                 <span>
                   {t("settings.stripTracking")}
                   <small>{t("settings.stripTrackingHint")}</small>
+                </span>
+              </label>
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={privacy.maskSensitive}
+                  onchange={(event) => privacy.setMaskSensitive(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.maskSensitive")}
+                  <small>{t("settings.maskSensitiveHint")}</small>
                 </span>
               </label>
             </div>
@@ -988,13 +1105,13 @@
               <label class="toggle form-row">
                 <input
                   type="checkbox"
-                  checked={requireFileConfirmation}
+                  checked={!requireFileConfirmation}
                   disabled={busy || !loaded}
-                  onchange={(event) => void setConfirmation("files", event.currentTarget.checked)}
+                  onchange={(event) => void setConfirmation("files", !event.currentTarget.checked)}
                 />
                 <span>
-                  {t("settings.askFiles")}
-                  <small>{t("settings.askFilesHint")}</small>
+                  {t("settings.allowFiles")}
+                  <small>{t("settings.allowFilesHint")}</small>
                 </span>
               </label>
             </div>
@@ -1138,7 +1255,81 @@
                   <small>{t("settings.allowRemoteHint")}</small>
                 </span>
               </label>
+              <div class="form-row">
+                <label class="label" for="inactivity-threshold">
+                  {t("settings.inactivityThreshold")}
+                  <small>{t("settings.inactivityThresholdHint")}</small>
+                </label>
+                <input
+                  id="inactivity-threshold"
+                  class="short"
+                  type="number"
+                  min="1"
+                  max="106751"
+                  step="1"
+                  aria-label={t("settings.inactivityThresholdAria")}
+                  value={inactivityThresholdDraft}
+                  disabled={busy || !loaded}
+                  oninput={(event) => (inactivityThresholdDraft = event.currentTarget.value)}
+                  onkeydown={(event) => {
+                    if (event.key === "Enter") void saveInactivityThreshold();
+                  }}
+                />
+                <span class="muted">{t("settings.inactivityThresholdUnit")}</span>
+                <button
+                  class="button"
+                  type="button"
+                  aria-label={t("settings.saveInactivityThreshold")}
+                  onclick={() => void saveInactivityThreshold()}
+                  disabled={busy || !loaded}
+                >
+                  {t("common.save")}
+                </button>
+              </div>
             </div>
+          </section>
+
+          <section class="section">
+            <h3 class="section-title">{t("settings.bluetooth")}</h3>
+            <div class="list">
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={bluetoothEnabled}
+                  disabled={busy || !loaded || (!bluetooth.supported && !bluetoothEnabled)}
+                  onchange={(event) => void setBluetooth(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.bluetoothEnable")}
+                  {#if bluetooth.blocked}
+                    <small>{t(bluetooth.state)}</small>
+                  {:else}
+                    <small>{t(bluetooth.state)} - {t(bluetooth.hint)}</small>
+                  {/if}
+                </span>
+              </label>
+              <label class="toggle form-row">
+                <input
+                  type="checkbox"
+                  checked={bluetoothPreferText}
+                  disabled={busy || !loaded || !bluetooth.supported}
+                  onchange={(event) => void setBluetoothPreferText(event.currentTarget.checked)}
+                />
+                <span>
+                  {t("settings.bluetoothPreferText")}
+                  <small>{t("settings.bluetoothPreferTextHint")}</small>
+                </span>
+              </label>
+            </div>
+            {#if bluetooth.blocked}
+              <p class="notice warn">
+                {t(bluetooth.hint)}
+                {#if bluetooth.detail}
+                  <span class="note">{bluetooth.detail}</span>
+                {/if}
+              </p>
+            {/if}
+            <p class="section-footer">{t("settings.bluetoothTextOnly")}</p>
           </section>
 
           <RelaySection />

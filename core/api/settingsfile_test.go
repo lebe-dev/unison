@@ -42,6 +42,10 @@ func TestExportSettings(t *testing.T) {
 		BlobMaxSizeBytes:        ptr(int64(1 << 20)),
 		StripTracking:           ptr(false),
 		HistoryTtlTextSeconds:   ptr(int64(3600)),
+		BluetoothEnabled:        ptr(false),
+		BluetoothPreferText:     ptr(false),
+		BluetoothMaxSizeBytes:   ptr(int64(32 << 10)),
+		InactivityThresholdDays: ptr(int64(14)),
 		Metered: &localv1.PolicyRow{
 			Text: &localv1.PolicyCell{
 				Action:       ptr(localv1.PolicyAction_POLICY_ACTION_AUTO),
@@ -85,6 +89,15 @@ func TestExportSettings(t *testing.T) {
 	if *core.HistoryTTL.Text != 3600 {
 		t.Errorf("text lifetime %d", *core.HistoryTTL.Text)
 	}
+	if *core.BluetoothEnabled || *core.BluetoothPreferText {
+		t.Errorf("Bluetooth flags %t %t", *core.BluetoothEnabled, *core.BluetoothPreferText)
+	}
+	if *core.BluetoothMaxSizeBytes != 32<<10 {
+		t.Errorf("Bluetooth limit %d", *core.BluetoothMaxSizeBytes)
+	}
+	if *core.InactivityThresholdDays != 14 {
+		t.Errorf("inactivity threshold %d", *core.InactivityThresholdDays)
+	}
 	cell := core.Policy.Metered.Text
 	if *cell.Action != "auto" || *cell.MaxSizeBytes != 4096 {
 		t.Errorf("the metered text cell is %+v", cell)
@@ -127,10 +140,13 @@ func TestImportSettings(t *testing.T) {
 	ctx := callTimeout(t)
 
 	if _, err := client.UpdateSettings(ctx, connect.NewRequest(&localv1.UpdateSettingsRequest{
-		RequireConfirmation:    ptr(true),
-		BlobMaxSizeBytes:       ptr(int64(1 << 20)),
-		StripTracking:          ptr(false),
-		HistoryTtlImageSeconds: ptr(int64(7200)),
+		RequireConfirmation:     ptr(true),
+		BlobMaxSizeBytes:        ptr(int64(1 << 20)),
+		StripTracking:           ptr(false),
+		HistoryTtlImageSeconds:  ptr(int64(7200)),
+		BluetoothPreferText:     ptr(false),
+		BluetoothMaxSizeBytes:   ptr(int64(48 << 10)),
+		InactivityThresholdDays: ptr(int64(21)),
 	})); err != nil {
 		t.Fatalf("update settings: %v", err)
 	}
@@ -138,10 +154,13 @@ func TestImportSettings(t *testing.T) {
 
 	// Move every setting away from the document, then restore it.
 	if _, err := client.UpdateSettings(ctx, connect.NewRequest(&localv1.UpdateSettingsRequest{
-		RequireConfirmation:    ptr(false),
-		BlobMaxSizeBytes:       ptr(int64(2 << 20)),
-		StripTracking:          ptr(true),
-		HistoryTtlImageSeconds: ptr(int64(60)),
+		RequireConfirmation:     ptr(false),
+		BlobMaxSizeBytes:        ptr(int64(2 << 20)),
+		StripTracking:           ptr(true),
+		HistoryTtlImageSeconds:  ptr(int64(60)),
+		BluetoothPreferText:     ptr(true),
+		BluetoothMaxSizeBytes:   ptr(int64(16 << 10)),
+		InactivityThresholdDays: ptr(int64(9)),
 	})); err != nil {
 		t.Fatalf("change settings: %v", err)
 	}
@@ -164,6 +183,15 @@ func TestImportSettings(t *testing.T) {
 	}
 	if settings.GetHistoryTtlImageSeconds() != 7200 {
 		t.Errorf("image lifetime %d", settings.GetHistoryTtlImageSeconds())
+	}
+	if settings.GetBluetoothPreferText() {
+		t.Error("the Bluetooth text preference is not restored")
+	}
+	if settings.GetBluetoothMaxSizeBytes() != 48<<10 {
+		t.Errorf("Bluetooth limit %d", settings.GetBluetoothMaxSizeBytes())
+	}
+	if settings.GetInactivityThresholdDays() != 21 {
+		t.Errorf("inactivity threshold %d", settings.GetInactivityThresholdDays())
 	}
 	if imported.Msg.GetFromNewerVersion() || len(imported.Msg.GetIgnored()) != 0 {
 		t.Errorf("the import reports %v %v", imported.Msg.GetFromNewerVersion(), imported.Msg.GetIgnored())

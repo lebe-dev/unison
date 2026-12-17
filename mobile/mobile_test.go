@@ -542,7 +542,7 @@ func TestDiscovery(t *testing.T) {
 }
 
 // startTestCore starts a facade core on the virtual network.
-func startTestCore(t *testing.T, platform *fakePlatform) *core {
+func startTestCore(t *testing.T, platform Platform) *core {
 	t.Helper()
 
 	network := vnet.NewNetwork()

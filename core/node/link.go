@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/discovery"
 	"github.com/lebe-dev/unison/core/model"
 	"github.com/lebe-dev/unison/core/ports"
@@ -52,12 +53,44 @@ type link struct {
 	upgrade  bool
 	stopped  bool
 	gen      uint64
-	dialing  bool
-	attempts int
-	// migrations counts the attempts to move a relay connection to the local
-	// network since the relay session opened or the network changed.
+	// dialingLAN and btDials reserve the outgoing attempts of the two
+	// direct bearers, so a failure of one does not hold up the other.
+	dialingLAN bool
+	btDials    int
+	attempts   int
+	// btAttempts counts the failed Bluetooth attempts. The Bluetooth path has
+	// its own backoff, so a LAN failure does not delay it.
+	btAttempts int
+	// btRetry is when the next Bluetooth attempt is allowed, zero when the
+	// path is not backing off.
+	btRetry time.Time
+	// btSessions counts the Bluetooth sessions the link opened since it
+	// started, so the node can tell a first session from a reconnect.
+	btSessions int
+	// btStarted is when the current Bluetooth session opened, zero when the
+	// link is not on the Bluetooth path.
+	btStarted time.Time
+	// btTextBytes counts the text bytes the current Bluetooth session
+	// carried. It is a size, never the content.
+	btTextBytes uint64
+	// migrations counts the attempts to move a relay or Bluetooth connection
+	// to the local network since the session opened or the network changed.
 	migrations int
 	blocked    bool
+	// need is the content kind of the last item the link had to carry. It
+	// decides whether the Bluetooth or the relay path is preferred.
+	need model.Kind
+	// published is the path of the last online state reported to the
+	// subscribers. A handshake that is replaced before it opens leaves path at
+	// the attempted bearer, so the event decision reads this field instead.
+	published model.Path
+	// pending releases the connection the last attempt replaced. It runs once
+	// the new session is open, so the peer never sees the old session close
+	// before the replacement is ready.
+	pending func()
+	// release frees the bearer of the live connection. It is nil for the
+	// local network, whose bearer lives while the node runs.
+	release func()
 	// offline is when the link lost its connection, zero while it has one.
 	offline time.Time
 	// unreachable is when the peer stopped answering on its known addresses,
@@ -149,20 +182,50 @@ func (l *link) onlineSession() (sess *session.Session, peer trust.Peer, ok bool)
 	return l.sess, l.peer, true
 }
 
+// noteTraffic records the content kind the link has to carry next.
+func (l *link) noteTraffic(kind model.Kind) {
+	l.mu.Lock()
+	if kind != model.KindUnspecified {
+		l.need = kind
+	}
+	l.mu.Unlock()
+}
+
+// trafficKind returns the content kind the link has to carry next. A link
+// without a recorded item carries text, the kind of a clipboard item.
+func (l *link) trafficKind() model.Kind {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.trafficKindLocked()
+}
+
+// trafficKindLocked returns the content kind of the link. The caller must hold
+// l.mu.
+func (l *link) trafficKindLocked() model.Kind {
+	if l.need == model.KindUnspecified {
+		return model.KindText
+	}
+	return l.need
+}
+
 // close ends the session or the connection of the link.
 func (l *link) close() {
 	l.mu.Lock()
 	sess := l.sess
 	conn := l.conn
+	release := l.release
+	l.release = nil
 	l.mu.Unlock()
 
 	if sess != nil {
 		sess.Close()
-		return
-	}
-	if conn != nil {
+	} else if conn != nil {
 		_ = conn.Close()
 	}
+	if release != nil {
+		release()
+	}
+	l.takePending()()
 }
 
 // stop ends the session or the connection of the link and tells its loop to
@@ -172,20 +235,38 @@ func (l *link) stop() {
 	l.stopped = true
 	sess := l.sess
 	conn := l.conn
+	release := l.release
 	l.sess = nil
 	l.conn = nil
+	l.release = nil
 	l.online = false
 	l.incoming = false
+	l.published = model.PathUnknown
 	l.mu.Unlock()
 
 	l.wake()
 	if sess != nil {
 		sess.Close()
-		return
-	}
-	if conn != nil {
+	} else if conn != nil {
 		_ = conn.Close()
 	}
+	if release != nil {
+		release()
+	}
+	l.takePending()()
+}
+
+// takePending removes and returns the release of the replaced connection. The
+// caller runs it outside the link lock.
+func (l *link) takePending() func() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	pending := l.pending
+	l.pending = nil
+	if pending == nil {
+		return func() {}
+	}
+	return pending
 }
 
 // isStopped reports whether the link stopped.
@@ -227,11 +308,19 @@ func (l *link) markOffline(now time.Time) {
 	l.mu.Unlock()
 }
 
-// relayWanted reports whether the link still needs the relay path.
+// relayWanted reports whether the link still needs the relay path. A Bluetooth
+// connection keeps the relay away while it carries text, and asks for it as
+// soon as an item of another kind needs a bearer that can carry it.
 func (l *link) relayWanted() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return !l.stopped && (!l.online || l.path == model.PathRelay)
+	if l.stopped {
+		return false
+	}
+	if !l.online || l.path == model.PathRelay {
+		return true
+	}
+	return l.path == model.PathBluetooth && l.trafficKindLocked() != model.KindText
 }
 
 // beginRelay reserves the relay goroutine of the link.
@@ -290,13 +379,14 @@ const (
 	dialMigrate
 )
 
-// beginDial reserves the link for one outgoing attempt. A link that already has
-// a connection, or is opening one, is left alone unless the attempt replaces a
-// connection that has to give way.
+// beginDial reserves the local network for one outgoing attempt. A link that
+// already has a connection, or is opening one, is left alone unless the attempt
+// replaces a connection that has to give way. The Bluetooth bearer has its own
+// reservation, so the two direct attempts can run at the same time.
 func (l *link) beginDial(purpose dialPurpose) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if l.dialing || l.stopped {
+	if l.dialingLAN || l.stopped {
 		return false
 	}
 	switch purpose {
@@ -305,7 +395,7 @@ func (l *link) beginDial(purpose dialPurpose) bool {
 			return false
 		}
 	case dialMigrate:
-		if !l.online || l.path != model.PathRelay {
+		if !l.online || l.path == model.PathLAN {
 			return false
 		}
 	default:
@@ -313,31 +403,95 @@ func (l *link) beginDial(purpose dialPurpose) bool {
 			return false
 		}
 	}
-	l.dialing = true
+	l.dialingLAN = true
 	return true
 }
 
-// endDial releases the reservation of beginDial.
+// endDial releases the local network reservation of beginDial.
 func (l *link) endDial() {
 	l.mu.Lock()
-	l.dialing = false
+	l.dialingLAN = false
 	l.mu.Unlock()
 }
 
-// takeConnection installs conn as the connection of the link and closes the
-// previous one. It reports the generation and the path of the new connection,
-// whether the link was online before and the path of the previous connection. A
-// connection that does not win over the current one is refused.
-func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incoming bool, path model.Path) (gen uint64, wasOnline bool, previous model.Path, err error) {
+// maxBluetoothDials caps concurrent Bluetooth candidate dials for one peer
+// during a discovery burst when several nearby devices advertise the group tag.
+const maxBluetoothDials = 4
+
+// beginBluetoothDial reserves the link for one Bluetooth attempt. Bluetooth
+// carries text only, and only replaces a missing connection or the relay path.
+func (l *link) beginBluetoothDial(now time.Time) bool {
 	l.mu.Lock()
-	if l.conn != nil && !takesOver(local, l.id, incoming, l.incoming, l.path, path) {
+	defer l.mu.Unlock()
+	if l.btDials >= maxBluetoothDials || l.stopped || l.trafficKindLocked() != model.KindText {
+		return false
+	}
+	if l.online && l.path != model.PathRelay {
+		return false
+	}
+	if !l.btRetry.IsZero() && now.Before(l.btRetry) {
+		return false
+	}
+	l.btDials++
+	return true
+}
+
+// endBluetoothDial releases one Bluetooth reservation of beginBluetoothDial.
+func (l *link) endBluetoothDial() {
+	l.mu.Lock()
+	if l.btDials > 0 {
+		l.btDials--
+	}
+	l.mu.Unlock()
+}
+
+// bluetoothFailed records a failed Bluetooth attempt and backs the path off
+// without touching the local network attempts.
+func (l *link) bluetoothFailed(now time.Time, first, limit time.Duration) {
+	l.mu.Lock()
+	delay := backoff(l.btAttempts, first, limit)
+	l.btAttempts++
+	l.btRetry = now.Add(delay)
+	l.mu.Unlock()
+}
+
+// bluetoothConnected clears the Bluetooth backoff after a session opened.
+func (l *link) bluetoothConnected() {
+	l.mu.Lock()
+	l.btAttempts = 0
+	l.btRetry = time.Time{}
+	l.mu.Unlock()
+}
+
+// takeConnection installs conn as the connection of the link and keeps the
+// previous one until the new session is open. It reports the generation and the
+// path of the new connection, whether the link was online before and the path of
+// the previous connection. A connection that does not win over the current one is
+// refused.
+func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incoming bool, path model.Path, release func()) (gen uint64, wasOnline bool, previous model.Path, err error) {
+	l.mu.Lock()
+	if l.conn != nil && !takesOver(local, l.id, incoming, l.incoming, l.path, path, l.trafficKindLocked()) {
 		l.mu.Unlock()
 		return 0, false, model.PathUnknown, errSuperseded
 	}
 	previousSession := l.sess
 	previousConn := l.conn
+	previousRelease := l.release
 	wasOnline = l.online
 	previous = l.path
+	// A connection that is replaced while an earlier replacement waits for its
+	// session is gone for good, so its release runs now.
+	replaced := l.pending
+	l.pending = func() {
+		if previousSession != nil {
+			previousSession.Close()
+		} else if previousConn != nil {
+			_ = previousConn.Close()
+		}
+		if previousRelease != nil {
+			previousRelease()
+		}
+	}
 
 	l.gen++
 	gen = l.gen
@@ -345,12 +499,11 @@ func (l *link) takeConnection(local model.DeviceID, conn *transport.Conn, incomi
 	l.sess = nil
 	l.path = path
 	l.incoming = incoming
+	l.release = release
 	l.mu.Unlock()
 
-	if previousSession != nil {
-		previousSession.Close()
-	} else if previousConn != nil {
-		_ = previousConn.Close()
+	if replaced != nil {
+		replaced()
 	}
 	return gen, wasOnline, previous, nil
 }
@@ -365,8 +518,10 @@ func (l *link) drop(gen uint64) bool {
 	}
 	l.conn = nil
 	l.sess = nil
+	l.release = nil
 	l.online = false
 	l.incoming = false
+	l.published = model.PathUnknown
 	return true
 }
 
@@ -381,6 +536,8 @@ func (l *link) block() {
 func (l *link) retry() {
 	l.mu.Lock()
 	l.attempts = 0
+	l.btAttempts = 0
+	l.btRetry = time.Time{}
 	l.migrations = 0
 	l.blocked = false
 	l.mu.Unlock()
@@ -447,13 +604,15 @@ func backoff(attempts int, first, limit time.Duration) time.Duration {
 }
 
 // takesOver reports whether a new connection replaces the current one of the
-// link. A local network connection always wins over a relay one, and both
-// devices of a simultaneous dial settle on the connection the device with the
-// lower device ID initiated. A connection in the direction of the current one
-// replaces nothing: the two are the same connection the rule already picked.
-func takesOver(local, peer model.DeviceID, incoming, currentIncoming bool, current, next model.Path) bool {
+// link. The path priority depends on the content kind: the local network always
+// wins, text travels over Bluetooth before the relay and images and files over
+// the relay before Bluetooth. Both devices of a simultaneous dial on the same
+// path settle on the connection the device with the lower device ID initiated.
+// A connection in the direction of the current one replaces nothing: the two are
+// the same connection the rule already picked.
+func takesOver(local, peer model.DeviceID, incoming, currentIncoming bool, current, next model.Path, kind model.Kind) bool {
 	if current != next {
-		return next == model.PathLAN
+		return pathRank(next, kind) > pathRank(current, kind)
 	}
 	if incoming == currentIncoming {
 		return false
@@ -464,13 +623,30 @@ func takesOver(local, peer model.DeviceID, incoming, currentIncoming bool, curre
 	return bytes.Compare(local[:], peer[:]) < 0
 }
 
-// pathOf returns the path a connection uses. A relay packet connection reports
-// its own network name.
-func pathOf(addr net.Addr) model.Path {
-	if addr != nil && addr.Network() == "relay" {
-		return model.PathRelay
+// pathRank orders the bearers for one content kind. A higher rank wins over a
+// lower one.
+func pathRank(path model.Path, kind model.Kind) int {
+	switch path {
+	case model.PathLAN:
+		return 3
+	case model.PathBluetooth:
+		if kind == model.KindText {
+			return 2
+		}
+		return 0
+	case model.PathRelay:
+		if kind == model.KindText {
+			return 1
+		}
+		return 2
+	default:
+		return -1
 	}
-	return model.PathLAN
+}
+
+// pathOf returns the path a connection uses.
+func pathOf(addr net.Addr) model.Path {
+	return EndpointFromAddr(addr).Path()
 }
 
 // shouldUpgrade reports whether the local device has to replace a connection
@@ -483,7 +659,7 @@ func shouldUpgrade(local, peer model.DeviceID, incoming bool) bool {
 // acceptLoop serves the incoming connections until the node stops.
 func (n *Node) acceptLoop(ctx context.Context) {
 	for {
-		conn, err := n.listener.Accept(ctx)
+		conn, err := n.udp.listener.Accept(ctx)
 		if err != nil {
 			if ctx.Err() != nil || errors.Is(err, net.ErrClosed) {
 				return
@@ -716,10 +892,10 @@ func (n *Node) dialAllowed(l *link) bool {
 }
 
 // needsPeers reports whether a peer is worth dialing: it is offline, or it is
-// online over the relay and may be reachable in the local network.
+// online over the relay or Bluetooth and may be reachable in the local network.
 func (n *Node) needsPeers() bool {
 	for _, l := range n.linkList() {
-		if online, blocked := l.status(); !blocked && (!online || l.pathIs(model.PathRelay)) {
+		if online, blocked := l.status(); !blocked && (!online || !l.pathIs(model.PathLAN)) {
 			return true
 		}
 	}
@@ -727,9 +903,10 @@ func (n *Node) needsPeers() bool {
 }
 
 // runLink keeps the link of one peer connected until the node stops. The local
-// network has priority: a relay connection is replaced as soon as the peer
-// answers on the local network, and it is opened only after the peer stayed
-// away for the relay delay.
+// network has priority: a relay or Bluetooth connection is replaced as soon as
+// the peer answers on the local network. The relay is opened only after the peer
+// stayed away for the relay delay, and a Bluetooth text session asks for it as
+// soon as an image or a file needs a bearer that can carry it.
 func (n *Node) runLink(ctx context.Context, l *link) {
 	for {
 		if ctx.Err() != nil || l.isStopped() {
@@ -737,27 +914,31 @@ func (n *Node) runLink(ctx context.Context, l *link) {
 		}
 		online, blocked := l.status()
 		if online {
-			if l.pathIs(model.PathRelay) {
-				// Keep looking for the local network while the peer is
-				// reachable over the relay.
-				n.tryDial(ctx, l, dialMigrate)
-				if !l.wait(ctx, l.nextMigrateDelay(n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)) {
-					return
-				}
-				continue
-			}
-			l.endRelay()
-			if l.needsUpgrade() {
-				n.tryDial(ctx, l, dialUpgrade)
-				if !l.needsUpgrade() {
+			if l.pathIs(model.PathLAN) {
+				l.endRelay()
+				if l.needsUpgrade() {
+					n.tryDial(ctx, l, dialUpgrade)
+					if !l.needsUpgrade() {
+						continue
+					}
+					if !l.wait(ctx, l.nextDelay(n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)) {
+						return
+					}
 					continue
 				}
-				if !l.wait(ctx, l.nextDelay(n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)) {
+				if !l.wait(ctx, 0) {
 					return
 				}
 				continue
 			}
-			if !l.wait(ctx, 0) {
+			// Keep looking for the local network while the peer is reachable
+			// over the relay or Bluetooth. A Bluetooth session also opens the
+			// relay when a non-text item needs it.
+			n.tryDial(ctx, l, dialMigrate)
+			if !l.pathIs(model.PathRelay) && n.relayDue(l) {
+				n.startRelay(ctx, l)
+			}
+			if !l.wait(ctx, l.nextMigrateDelay(n.limits.ReconnectDelay, n.limits.ReconnectMaxDelay)) {
 				return
 			}
 			continue
@@ -885,42 +1066,66 @@ func (n *Node) dialAddrs(ctx context.Context, id model.DeviceID) []string {
 
 // attach binds a connection to the link of its peer and opens the session. A
 // connection of the device with the lower device ID wins a simultaneous dial,
-// and a local network connection wins over a relay one.
+// and the path priority of the content kind decides between the bearers.
 func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) (*session.Session, error) {
+	return n.attachRelease(ctx, conn, incoming, nil)
+}
+
+// attachRelease binds a connection whose bearer belongs to the connection. The
+// release function runs when the connection ends or another one replaces it.
+func (n *Node) attachRelease(ctx context.Context, conn *transport.Conn, incoming bool, release func()) (*session.Session, error) {
 	if conn == nil {
+		if release != nil {
+			release()
+		}
 		return nil, errors.New("node: nil connection")
 	}
 	peer, err := n.trust.Get(ctx, conn.Peer().DeviceID())
 	if err != nil {
 		_ = conn.Close()
+		if release != nil {
+			release()
+		}
 		return nil, fmt.Errorf("node: peer lookup: %w", err)
 	}
 	if peer.Revoked {
 		_ = conn.Close()
+		if release != nil {
+			release()
+		}
 		return nil, trust.ErrPeerRevoked
 	}
 
 	local := n.identity.DeviceID()
 	path := pathOf(conn.RemoteAddr())
 	l := n.startLink(peer)
-	gen, wasOnline, previousPath, err := l.takeConnection(local, conn, incoming, path)
+	unlockPeer := n.lockPeer(l.id)
+	gen, wasOnline, _, err := l.takeConnection(local, conn, incoming, path, release)
+	unlockPeer()
 	if err != nil {
 		_ = conn.Close()
+		if release != nil {
+			release()
+		}
 		return nil, err
 	}
 
-	sess, err := n.openSession(ctx, conn)
+	sess, err := n.openSession(ctx, conn, path, gen)
 	if err != nil {
 		current := l.drop(gen)
 		_ = conn.Close()
+		if release != nil {
+			release()
+		}
 		if current {
 			// The link loop may wait for a wake-up only, as it does while the
 			// peer is online, so it has to learn that the peer is gone.
 			l.markOffline(n.clock.Now())
+			l.takePending()()
 			l.wake()
 		}
 		if current && wasOnline {
-			n.peerOffline(l, peer, err)
+			n.peerOffline(l, peer, err, path)
 		}
 		if errors.Is(err, session.ErrIncompatibleVersion) {
 			if current {
@@ -931,13 +1136,16 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 				version = sess.PeerHello().Version
 				l.setProtocolVersion(version)
 			}
-			newer := protocol.Compare(version) == protocol.PeerNewer
+			relation := protocol.Compare(version)
+			newer := relation == protocol.PeerNewer
+			older := relation == protocol.PeerOlder
 			n.publish(Event{
 				Kind:          EventPeerIncompatible,
 				Peer:          l.id,
 				Name:          peer.Name,
 				Version:       version,
 				ProtocolNewer: newer,
+				ProtocolOlder: older,
 				Err:           err,
 			})
 			if newer {
@@ -955,6 +1163,9 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 	if l.gen != gen {
 		l.mu.Unlock()
 		sess.Close()
+		if release != nil {
+			release()
+		}
 		return nil, errSuperseded
 	}
 	l.sess = sess
@@ -962,15 +1173,47 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 	l.protocolKnown = true
 	l.online = true
 	l.path = path
+	announce := l.published != path
+	l.published = path
 	l.attempts = 0
+	l.btAttempts = 0
+	l.btRetry = time.Time{}
 	l.migrations = 0
 	l.blocked = false
 	l.offline = time.Time{}
 	l.unreachable = time.Time{}
 	l.unreachableDetail = ""
+	reconnect := false
+	if path == model.PathBluetooth {
+		reconnect = l.btSessions > 0
+		l.btSessions++
+		l.btStarted = n.clock.Now()
+		l.btTextBytes = 0
+	} else {
+		l.btStarted = time.Time{}
+		l.btTextBytes = 0
+	}
 	upgrade := shouldUpgrade(local, l.id, incoming)
 	l.upgrade = upgrade
 	l.mu.Unlock()
+
+	if path == model.PathBluetooth {
+		n.logBluetoothMetrics("bluetooth session attached", "incoming", incoming)
+		if reconnect {
+			n.btMetrics.Reconnect()
+		}
+	}
+	if wasOnline && announce {
+		n.btMetrics.Migration(bluetoothKind(l.trafficKind()))
+	}
+
+	// The new session is open, so the connection it replaced can go without
+	// the peer seeing a gap.
+	l.takePending()()
+
+	// A session of any bearer settles the text need of the peer, so a running
+	// discovery burst must not keep scanning for it.
+	n.bluetoothAttached(l.id)
 
 	// A relay connection has no address of the peer, so only a local network
 	// connection adds a hint to the cache.
@@ -982,7 +1225,7 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 	}
 	n.startHistorySync(sess)
 	n.spawn(func() { n.announcePolicy(n.ctx, sess) })
-	if !wasOnline || previousPath != path {
+	if announce {
 		n.publish(Event{Kind: EventPeerOnline, Peer: l.id, Name: peer.Name, Role: peer.Role, Platform: peer.Platform, Path: path})
 		state := conn.ConnectionState().TLS
 		n.log.Info("peer online",
@@ -1000,53 +1243,121 @@ func (n *Node) attach(ctx context.Context, conn *transport.Conn, incoming bool) 
 	if n.gossip != nil {
 		n.gossip.Opened(sess)
 	}
+	if peer.Role == model.RolePersonal {
+		if runCtx := n.runContext(); runCtx != nil {
+			n.spawn(func() { n.trackContact(runCtx, l, sess, gen) })
+		}
+	}
 	n.spawn(func() { n.watchSession(l, sess, gen) })
 	return sess, nil
 }
 
-// watchSession waits for the session to end and marks the peer offline.
+// watchSession waits for the session to end, records the last contact of a
+// Personal peer and marks the peer offline.
 func (n *Node) watchSession(l *link, sess *session.Session, gen uint64) {
 	<-sess.Done()
 	err := sess.Err()
 
+	unlockPeer := n.lockPeer(l.id)
 	l.mu.Lock()
 	if l.gen != gen {
 		l.mu.Unlock()
+		unlockPeer()
+		return
+	}
+	peer := l.peer
+	path := l.path
+	offAt := n.clock.Now()
+	l.mu.Unlock()
+
+	// A newer connection waits for the peer lock, so this callback cannot
+	// write contact after a replacement session took over.
+	if peer.Role == model.RolePersonal {
+		writeCtx, cancel := context.WithTimeout(context.Background(), contactWriteTimeout)
+		if err := n.trust.CheckpointContact(writeCtx, l.id, offAt); err != nil {
+			n.log.Debug("recording the last peer contact failed", "peer", l.id, "error", err)
+		}
+		cancel()
+	}
+
+	l.mu.Lock()
+	if l.gen != gen {
+		l.mu.Unlock()
+		unlockPeer()
 		return
 	}
 	l.sess = nil
 	l.conn = nil
 	l.online = false
 	l.incoming = false
-	l.offline = n.clock.Now()
-	peer := l.peer
+	l.published = model.PathUnknown
+	l.offline = offAt
+	release := l.release
+	l.release = nil
+	btBytes := uint64(0)
+	btElapsed := time.Duration(0)
+	if path == model.PathBluetooth {
+		btBytes = l.btTextBytes
+		if !l.btStarted.IsZero() {
+			btElapsed = n.clock.Now().Sub(l.btStarted)
+		}
+		l.btStarted = time.Time{}
+		l.btTextBytes = 0
+	}
 	l.mu.Unlock()
+	unlockPeer()
 
-	n.peerOffline(l, peer, err)
+	if release != nil {
+		release()
+	}
+	n.bluetoothAttached(l.id)
+	if path == model.PathBluetooth {
+		n.bluetoothLinkClosed(err)
+		n.btMetrics.TextTraffic(btBytes, btElapsed)
+		if btBytes > 0 {
+			perSecond := 0.0
+			if btElapsed > 0 {
+				perSecond = float64(btBytes) / btElapsed.Seconds()
+			}
+			n.logBluetoothMetrics("bluetooth text throughput",
+				"bucket", bluetooth.ThroughputBucket(perSecond),
+				"bytes", btBytes,
+				"duration_ms", btElapsed.Milliseconds())
+		}
+	}
+	n.peerOffline(l, peer, err, path)
 	l.wake()
 	n.probeCandidates(n.ctx)
 }
 
 // peerOffline reports a peer that ended its session.
-func (n *Node) peerOffline(l *link, peer trust.Peer, err error) {
+func (n *Node) peerOffline(l *link, peer trust.Peer, err error, path model.Path) {
 	n.publish(Event{Kind: EventPeerOffline, Peer: l.id, Name: peer.Name, Role: peer.Role, Platform: peer.Platform, Err: err})
 	if err != nil {
-		n.log.Info("peer offline", "peer", l.id, "error", err)
+		n.log.Info("peer offline",
+			"peer", l.id,
+			"path", path.String(),
+			"reason", bluetooth.CloseReasonOf(err).String(),
+			"error", err)
 		return
 	}
 	n.log.Info("peer offline", "peer", l.id)
 }
 
 // openSession creates the session, lets the hooks register their handlers and
-// runs the handshake.
-func (n *Node) openSession(ctx context.Context, conn *transport.Conn) (*session.Session, error) {
+// runs the handshake and admission.
+func (n *Node) openSession(ctx context.Context, conn *transport.Conn, path model.Path, gen uint64) (*session.Session, error) {
 	sess, err := session.New(conn, session.Config{
 		Name:         n.Name(),
 		Platform:     n.cfg.Platform,
 		Capabilities: n.cfg.Capabilities,
 		Trust:        n.announcedTrust(),
-		Clock:        n.clock,
-		Logger:       n.log,
+		Path:         path,
+		Admit: func(ctx context.Context, sess *session.Session) (bool, error) {
+			return n.admitSession(ctx, sess, gen)
+		},
+		Clock:  n.clock,
+		Logger: n.log,
 	})
 	if err != nil {
 		return nil, err
@@ -1116,7 +1427,7 @@ func (n *Node) dial(ctx context.Context, addr string) (*transport.Conn, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, n.limits.DialTimeout)
 	defer cancel()
-	return n.dialer.Dial(ctx, target)
+	return n.udp.dialer.Dial(ctx, target)
 }
 
 // prependAddr returns addrs with addr first, without duplicates.

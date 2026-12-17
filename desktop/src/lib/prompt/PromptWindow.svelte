@@ -80,7 +80,7 @@
       {/if}
     </header>
 
-    {#if current.mediated}
+    {#if current.kind === "mediated"}
       <div class="question mediated">
         <span class="peer">
           <strong>{current.summary}</strong>

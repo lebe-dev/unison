@@ -392,9 +392,16 @@ impl Updater {
         };
 
         self.set_status(app, UpdateStatus::Verifying);
-        let result = platform::install(app, &artifact, &release.summary.version, None, &|phase| {
-            self.set_status(app, UpdateStatus::Installing { phase });
-        })
+        let result = platform::install(
+            app,
+            &artifact.path,
+            &artifact.digest,
+            &release.summary.version,
+            None,
+            &|phase| {
+                self.set_status(app, UpdateStatus::Installing { phase });
+            },
+        )
         .await;
 
         match result {

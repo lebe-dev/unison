@@ -18,6 +18,7 @@ import {
   networkCondition,
   parseRecord,
   recordsFrom,
+  redactIdentifiers,
   relayTransportName,
   relayUrl,
   settingsLines,
@@ -292,6 +293,47 @@ describe("export", () => {
 
   it("keeps the header of an empty log", () => {
     expect(composeExport(input(), []).endsWith("\n---\n")).toBe(true);
+  });
+
+  it("never carries a hardware or protocol identifier", () => {
+    const lines = [
+      "2026-11-17T19:48:01.000Z DEBUG peer a4:c1:38:9f:12:6b opened peer-17",
+      "2026-11-17T19:48:02.000Z DEBUG peripheral 6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "2026-11-17T19:48:03.000Z DEBUG tag 9f3a1c0b2d4e5f60 locator 0123456789abcdef",
+      "2026-11-17T19:48:04.000Z DEBUG payload 0x0102030405",
+      "2026-11-17T19:48:05.000Z DEBUG fingerprint " +
+        "9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+    ];
+    const text = composeExport(input(), lines);
+
+    for (const value of [
+      "a4:c1:38:9f:12:6b",
+      "peer-17",
+      "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "9f3a1c0b2d4e5f60",
+      "0123456789abcdef",
+      "0x0102030405",
+      "9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+    ]) {
+      expect(text).not.toContain(value);
+    }
+    expect(text).toContain("[mac]");
+    expect(text).toContain("[uuid]");
+    expect(text).toContain("[handle]");
+    expect(text).toContain("[bytes]");
+  });
+
+  it("redacts every identifier shape", () => {
+    expect(redactIdentifiers("peer A4:C1:38:9F:12:6B")).toBe("peer [mac]");
+    expect(redactIdentifiers("peer a4-c1-38-9f-12-6b")).toBe("peer [mac]");
+    expect(redactIdentifiers("peripheral 6BA7B810-9DAD-11D1-80B4-00C04FD430C8")).toBe(
+      "peripheral [uuid]",
+    );
+    expect(redactIdentifiers("opened ble-3")).toBe("opened [handle]");
+    expect(redactIdentifiers("payload c2VjcmV0IHRleHQgYnl0ZXMgaGVyZSBhbmQgbW9yZQ==")).toBe(
+      "payload [bytes]",
+    );
+    expect(redactIdentifiers("the peer is offline")).toBe("the peer is offline");
   });
 
   it("carries more records than the display shows", () => {

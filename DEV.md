@@ -75,7 +75,17 @@ just test-keychain        # Keychain integration tests against the login Keychai
 just keychain-reset       # delete the Keychain items of the dev and test services
 just test-pasteboard      # pasteboard integration tests against the real pasteboard
 just test-clipboard       # Win32 clipboard integration tests, run on Windows
+just test-bluetooth       # Bluetooth core unit tests with the race detector
+just test-bluetooth-node  # Bluetooth node scenarios with the race detector
+just test-bluetooth-e2e   # fake-radio end-to-end scenarios of the Bluetooth path
+just test-bluetooth-e2e-negative  # prove the e2e checks reject a duplicate and a corrupt payload
+just test-bluetooth-all   # every Go Bluetooth check of the recipes above
+just fuzz-bluetooth       # fuzz smoke of the Bluetooth metadata and fragment parsers
+just test-bluetooth-android  # Android Bluetooth unit tests and Kotlin checks
+just test-bluetooth-desktop  # desktop Bluetooth and journal component tests
+just build-cross          # build every Go package for Windows and Linux without cgo
 just test-blob-large      # large blob round trip, writes about 1.2 GiB
+just btspike              # Bluetooth spike harness, writes bin/btspike-results.json
 just lint                 # every linter of the repository
 just lint-go              # golangci-lint with gosec and the format check
 just lint-desktop         # ESLint, Prettier and svelte-check of the desktop frontend
@@ -135,6 +145,28 @@ Every recipe that builds the Rust shell runs `lint-rust` first: `desktop-dev`, `
 the packaging recipes. In the same way, the Go recipes run `golangci-lint` first: `just build`,
 `just test`, `just e2e-build` and `just aar`, while `just vet-windows` and `just vet-linux` lint
 with the `GOOS` and `GOARCH` of their target so the platform files are covered.
+
+A full Bluetooth pair needs two devices with the adapter on, no local network, and the switch on in
+the app of each side. The states and the troubleshooting are described in the architecture page on
+[Bluetooth](docs/architecture/bluetooth.md).
+
+The Bluetooth checks need no Bluetooth adapter and no second device. `just test-bluetooth` runs the
+core packages with the race detector, `just test-bluetooth-node` runs the node scenarios of the
+path with the race detector, and `just test-bluetooth-e2e` runs the end-to-end scenarios over the
+in-memory radio, the virtual local network and an in-process relay. `just test-bluetooth-all` runs
+all of them. `just test-bluetooth-e2e-negative` repeats two scenarios with `BT_E2E_INJECT=duplicate`
+and `BT_E2E_INJECT=corrupt` and fails when the scenario does not fail, which proves that a passing
+run is not vacuous.
+
+`just test-bluetooth-android` rebuilds `android/core/core.aar` and runs the Android Bluetooth unit
+tests with ktlint and detekt, so it needs the Android SDK and the NDK. `just test-bluetooth-desktop`
+runs the Bluetooth, journal and history component tests and needs `yarn install` in `desktop/`.
+`just build-cross` builds every Go package for Windows and Linux, and `just vet-windows` and
+`just vet-linux` add `go vet` and `golangci-lint` for their target. Windows and Linux have no
+Bluetooth backend yet, so these checks prove that the shared code compiles and do not run it.
+`just vet-windows`, `just vet-linux` and `just lint-go` pass `--allow-parallel-runners` to
+`golangci-lint`, so they may run next to each other; keep the Android and desktop recipes apart
+because Gradle and yarn share their own locks.
 
 ## Releases
 
@@ -667,8 +699,9 @@ The AIDL contract between the app and the keyboard lives in the `android/bridge-
 `IUnisonBridge`, the oneway `IPublishCallback` and the oneway `IUnisonBridgeListener` of the
 `app.unison.bridge` package. The interfaces are frozen, so new methods are only appended at the end,
 and a caller reads `protocolVersion()` before it uses methods it does not know. `BridgeContract`
-holds the package, the bind action, the service class, the signature permission, the protocol
-version, the MIME check and the publish result codes; the bridge reports the outcome of a publish
+holds the package, the bind action, the service class, the protocol version, the MIME check and the
+publish result codes. The signature permission constant is legacy; the bridge authorizes each call
+by the caller's package and certificate, and reports the outcome of a publish
 through `IPublishCallback`.
 `just bridge-publish` publishes the module as `app.unison:bridge-aidl:<version>` to
 `~/.m2/repository` and to `android/build/maven`, which the keyboard repository adds as a Maven

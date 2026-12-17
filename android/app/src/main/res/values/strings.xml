@@ -69,6 +69,9 @@
     <string name="devices_empty_personal">No personal devices yet</string>
     <string name="devices_empty_friends">No friends yet</string>
     <string name="device_summary">%1$s - %2$s</string>
+    <string name="device_bluetooth_ready">Bluetooth - ready</string>
+    <string name="device_bluetooth_connected">Bluetooth - %1$d connected</string>
+    <string name="device_bluetooth_blocked">Bluetooth - %1$s</string>
     <string name="device_detail">%1$s, %2$s</string>
     <string name="device_online">Online</string>
     <string name="device_offline">Offline</string>
@@ -98,8 +101,15 @@
     <string name="devices_rename_hint">Name on this device</string>
     <string name="devices_renamed">Device renamed</string>
     <string name="devices_rename_failed">Cannot rename the device</string>
+    <string name="devices_restricted">Restricted</string>
+    <string name="devices_restricted_title">Automatic exchange with %1$s is restricted</string>
+    <string name="devices_restricted_body">Automatic clipboard and history exchange is paused after a long pause. Incoming content waits for your confirmation until you restore trust.</string>
+    <string name="devices_restore_action">Restore trust</string>
+    <string name="devices_restored">Trust restored</string>
+    <string name="devices_restore_failed">Cannot restore trust</string>
     <string name="device_path_lan">LAN</string>
     <string name="device_path_relay">Relay</string>
+    <string name="device_path_bluetooth">Bluetooth</string>
     <string name="platform_macos">macOS</string>
     <string name="platform_windows">Windows</string>
     <string name="platform_android">Android</string>
@@ -118,6 +128,9 @@
     <string name="settings_section_dashboard">Dashboard</string>
     <string name="settings_dashboard_items">Items in each tab</string>
     <string name="settings_dashboard_hint">How many recent items each tab of the dashboard shows.</string>
+    <string name="settings_section_navigation">Bottom bar</string>
+    <string name="settings_navigation_hint">Dashboard, Devices and Settings always stay. Inbox shows up by itself while requests wait for an answer.</string>
+    <string name="settings_navigation_visible">Show in the bottom bar</string>
     <string name="settings_section_downloads">Received files</string>
     <string name="settings_downloads_default">Download/Unison</string>
     <string name="settings_downloads_hint">Unison gets access to the folder you pick and to nothing else.</string>
@@ -132,6 +145,12 @@
     <string name="settings_file_confirmation_hint">Nothing is downloaded until you accept the files.</string>
     <string name="settings_confirmation_saved">Confirmation setting saved</string>
     <string name="settings_confirmation_failed">Cannot change the confirmation setting</string>
+    <string name="settings_section_inactivity">Inactivity restriction</string>
+    <string name="settings_inactivity_hint">Personal devices that reconnect after this many days without contact pause automatic exchange and wait for your confirmation.</string>
+    <string name="settings_inactivity_days">Days</string>
+    <string name="settings_inactivity_invalid">Enter a positive whole number of days.</string>
+    <string name="settings_inactivity_threshold_saved">Inactivity threshold saved</string>
+    <string name="settings_inactivity_threshold_failed">Cannot save the inactivity threshold</string>
     <string name="settings_section_remote">Remote settings</string>
     <string name="settings_allow_remote">Allow paired devices to change these settings</string>
     <string name="settings_allow_remote_hint">Each device can also be allowed or refused on its card on the Devices screen.</string>
@@ -141,6 +160,9 @@
     <string name="settings_strip_tracking">Remove tracking parameters</string>
     <string name="settings_strip_tracking_hint">UTM, fbclid, gclid and similar parameters are removed from the links in the clipboard.</string>
     <string name="settings_strip_tracking_failed">Cannot save the links setting</string>
+    <string name="settings_section_sensitive">Confidential data</string>
+    <string name="settings_mask_sensitive">Hide confidential data</string>
+    <string name="settings_mask_sensitive_hint">API tokens and passwords are shown as dots in the history until you tap them.</string>
     <string name="settings_section_diagnostics">Diagnostics</string>
     <string name="settings_diagnostics">Send errors to the developer</string>
     <string name="settings_diagnostics_hint">Crash reports help fix problems. The clipboard, device names and files are never included.</string>
@@ -182,6 +204,7 @@
     <string name="relay_state_quic">Connected to the relay over QUIC.</string>
     <string name="relay_state_wss">Connected to the relay over WebSocket.</string>
     <string name="relay_protocol_newer">The relay speaks a newer protocol than this app. Update Unison on this device.</string>
+    <string name="relay_protocol_older">The relay speaks an older protocol than this app. Update the relay.</string>
     <string name="relay_off">Turn off for the group</string>
     <string name="relay_saved">Relay saved and sent to your other devices</string>
     <string name="relay_save_failed">Cannot save the relay</string>
@@ -222,9 +245,13 @@
     <string name="settings_page_history">History</string>
     <string name="settings_page_notifications">Notifications</string>
     <string name="settings_page_network">Network and relay</string>
+    <string name="settings_page_bluetooth">Bluetooth</string>
     <string name="settings_page_history_summary">How long copied items are kept</string>
     <string name="settings_page_notifications_summary">What to show in the notification shade</string>
     <string name="settings_page_network_summary">What arrives on each network, relay server</string>
+    <string name="settings_page_bluetooth_summary_on">On, text can travel directly</string>
+    <string name="settings_page_bluetooth_summary_off">Not used</string>
+    <string name="settings_page_bluetooth_summary_unsupported">Not supported by this device</string>
     <string name="settings_page_about_summary">Version and diagnostics</string>
     <string name="settings_page_journal">Application log</string>
     <string name="settings_page_journal_summary">Records for support</string>
@@ -326,6 +353,10 @@
     <string name="device_unreachable_since">Not answering since %1$s.</string>
     <string name="device_protocol_newer_summary">%1$s speaks a newer protocol than this app.</string>
     <string name="device_protocol_newer_hint">Update Unison on this device to keep syncing with it.</string>
+    <string name="device_protocol_older_summary">%1$s speaks an older protocol than this app.</string>
+    <string name="device_protocol_older_hint">Update Unison on that device to keep syncing with it.</string>
+    <string name="pairing_protocol_newer_summary">The other device speaks a newer protocol than this app.</string>
+    <string name="pairing_protocol_older_summary">The other device speaks an older protocol than this app.</string>
     <string name="protocol_newer_notice">Another device speaks a newer protocol. Update Unison on this device.</string>
     <string name="protocol_older_notice">The other device runs an older protocol. Update Unison on that device.</string>
     <string name="network_details_show">Details</string>
@@ -336,11 +367,14 @@
     <string name="history_filter_all">All</string>
     <string name="history_filter_text">Text</string>
     <string name="history_filter_images">Images</string>
+    <string name="history_filter_screenshots">Screenshots</string>
     <string name="history_filter_files">Files</string>
     <string name="history_filter_device">Device: %1$s</string>
     <string name="history_all_devices">All devices</string>
     <string name="history_item_detail">%1$s - %2$s</string>
     <string name="history_item_detail_incomplete">%1$s - %2$s - not downloaded yet</string>
+    <string name="history_item_detail_path">%1$s - %2$s - %3$s</string>
+    <string name="history_item_detail_path_incomplete">%1$s - %2$s - %3$s - not downloaded yet</string>
     <string name="history_copied">Copied to the clipboard</string>
     <string name="history_copy_failed">Cannot copy this item</string>
     <string name="history_downloaded">Saved to Downloads/Unison</string>
@@ -366,6 +400,7 @@
     <string name="clipboard_apply_failed">Cannot apply the clipboard</string>
 
     <string name="dashboard_empty_images">No images yet</string>
+    <string name="dashboard_empty_screenshots">No screenshots yet</string>
     <string name="dashboard_empty_files">No files yet</string>
     <string name="dashboard_empty_text">No text yet</string>
     <string name="dashboard_empty_body">Items you copy on your devices appear here.</string>
@@ -379,6 +414,11 @@
     <string name="dashboard_no_devices">No devices are online. Open Unison on the other device.</string>
     <string name="dashboard_sent">Sent to the device</string>
     <string name="dashboard_send_failed">Cannot send this item</string>
+    <string name="dashboard_show_in_folder">Show in folder</string>
+    <string name="dashboard_show_in_folder_failed">Cannot open the downloads folder</string>
+    <string name="dashboard_previous_image">Previous image</string>
+    <string name="dashboard_next_image">Next image</string>
+    <string name="dashboard_image_counter">%1$d / %2$d</string>
 
     <string name="requests_empty">No requests</string>
     <string name="requests_empty_body">File offers and introductions wait here until you answer them.</string>
@@ -560,7 +600,27 @@
     <string name="onboarding_bullet_network">Devices have to be on the same network to find each other.</string>
     <string name="onboarding_bullet_background">Unison runs in the background and starts again after a restart.</string>
     <string name="onboarding_bullet_notifications">Allow notifications so Unison can stay on.</string>
+    <string name="onboarding_bluetooth">Use Bluetooth for nearby devices</string>
+    <string name="onboarding_bluetooth_hint">Text can travel directly over Bluetooth when the devices share no network. Images and files keep using the local network or the relay.</string>
     <string name="onboarding_action">Turn on</string>
+
+    <string name="settings_section_bluetooth">Bluetooth</string>
+    <string name="settings_bluetooth_enabled">Use Bluetooth</string>
+    <string name="settings_bluetooth_hint_on">Text can travel directly to nearby devices without a shared network.</string>
+    <string name="settings_bluetooth_hint_off">Off, text stays on the local network or the relay.</string>
+    <string name="settings_bluetooth_hint_unsupported">This device cannot carry the Bluetooth path.</string>
+    <string name="settings_bluetooth_state_on">On, the nearby devices are reachable over Bluetooth.</string>
+    <string name="settings_bluetooth_state_off">Off, the Bluetooth path is not used.</string>
+    <string name="settings_bluetooth_state_permission">Bluetooth waits for the permission it needs.</string>
+    <string name="settings_bluetooth_state_adapter_off">Bluetooth is turned off in the system settings of this device.</string>
+    <string name="settings_bluetooth_unsupported">This device has no Bluetooth Low Energy support, so the Bluetooth path stays off. The clipboard keeps working over the local network and the relay.</string>
+    <string name="settings_bluetooth_permission_action">Allow access</string>
+    <string name="settings_bluetooth_permission_settings">Open app settings</string>
+    <string name="settings_bluetooth_adapter_action">Open Bluetooth settings</string>
+    <string name="settings_bluetooth_prefer_text">Prefer Bluetooth for text</string>
+    <string name="settings_bluetooth_prefer_text_hint">Text goes over Bluetooth when no local network is available. Off keeps text on the relay.</string>
+    <string name="settings_bluetooth_text_only">Bluetooth carries text only. Images and files keep using the local network or the relay.</string>
+    <string name="settings_bluetooth_failed">Cannot change the Bluetooth setting</string>
 
     <string name="settings_section_friends">Friend discovery</string>
     <string name="settings_friends_discovery">Look for friends nearby</string>

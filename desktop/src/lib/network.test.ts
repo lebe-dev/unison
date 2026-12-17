@@ -40,7 +40,7 @@ describe("pairingFailure", () => {
 });
 
 describe("deviceProtocolIssue", () => {
-  it("is absent for a device that speaks this protocol or an older one", () => {
+  it("is absent for a device that speaks this protocol", () => {
     expect(deviceProtocolIssue(create(DeviceSchema, { name: "Pixel" }))).toBeNull();
     expect(
       deviceProtocolIssue(create(DeviceSchema, { name: "Pixel", protocolVersion: 1 })),
@@ -52,6 +52,14 @@ describe("deviceProtocolIssue", () => {
 
     expect(issue?.summary).toBe("Pixel speaks a newer protocol than this app.");
     expect(issue?.hint).toBe("Update Unison on this device to connect to it.");
+    expect(issue?.details).toBeUndefined();
+  });
+
+  it("names a device that speaks an older protocol and asks to update that device", () => {
+    const issue = deviceProtocolIssue(create(DeviceSchema, { name: "Pixel", protocolOlder: true }));
+
+    expect(issue?.summary).toBe("Pixel speaks an older protocol than this app.");
+    expect(issue?.hint).toBe("Update Unison on that device to connect to it.");
     expect(issue?.details).toBeUndefined();
   });
 });

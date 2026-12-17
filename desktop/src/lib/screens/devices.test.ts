@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { fireEvent, render, screen } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import {
   CancelMediatedPairResponseSchema,
@@ -13,24 +13,31 @@ import {
   MediatedPairDirection,
   MediatedPairSchema,
   MediatedPairState,
+  Path,
   Platform,
+  RestoreDeviceResponseSchema,
   RetryDeviceResponseSchema,
   RevokeDeviceResponseSchema,
   Role,
   SasSchema,
+  SetDeviceAutomaticClipboardUpdateResponseSchema,
   SetDeviceConfirmationResponseSchema,
   SetDeviceRemoteSettingsResponseSchema,
   StartMediatedPairResponseSchema,
 } from "../api/gen/unison/local/v1/local_pb";
 import { client } from "../api/client";
 import { daemon } from "../daemon.svelte";
+import { shareRecipientsKey } from "../fileShareRecipients";
 import { mediated } from "../mediated.svelte";
+import { transfers } from "../transfers.svelte";
 import Devices from "./Devices.svelte";
 
 vi.mock("../api/client", () => ({
   client: {
     getStatus: vi.fn(),
     retryDevice: vi.fn(),
+    restoreDevice: vi.fn(),
+    setDeviceAutomaticClipboardUpdate: vi.fn(),
     setDeviceConfirmation: vi.fn(),
     setDeviceRemoteSettings: vi.fn(),
     revokeDevice: vi.fn(),
@@ -40,10 +47,12 @@ vi.mock("../api/client", () => ({
 }));
 
 const getStatus = vi.mocked(client.getStatus);
+const setDeviceAutomaticClipboardUpdate = vi.mocked(client.setDeviceAutomaticClipboardUpdate);
 const setDeviceConfirmation = vi.mocked(client.setDeviceConfirmation);
 const setDeviceRemoteSettings = vi.mocked(client.setDeviceRemoteSettings);
 const revokeDevice = vi.mocked(client.revokeDevice);
 const retryDevice = vi.mocked(client.retryDevice);
+const restoreDevice = vi.mocked(client.restoreDevice);
 const startMediatedPair = vi.mocked(client.startMediatedPair);
 const cancelMediatedPair = vi.mocked(client.cancelMediatedPair);
 
@@ -58,10 +67,14 @@ function setUserAgent(userAgent: string): void {
 
 afterEach(() => {
   setUserAgent(originalUserAgent);
+  transfers.clearDraft();
+  localStorage.clear();
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
+  transfers.clearDraft();
   mediated.pairs = [];
   mediated.notice = null;
   mediated.answering = [];
@@ -73,10 +86,16 @@ beforeEach(() => {
       devices: [personal("device-1"), friends("device-2")],
     }),
   );
+  setDeviceAutomaticClipboardUpdate.mockResolvedValue(
+    create(SetDeviceAutomaticClipboardUpdateResponseSchema, {}),
+  );
   setDeviceConfirmation.mockResolvedValue(create(SetDeviceConfirmationResponseSchema, {}));
   setDeviceRemoteSettings.mockResolvedValue(create(SetDeviceRemoteSettingsResponseSchema, {}));
   revokeDevice.mockResolvedValue(create(RevokeDeviceResponseSchema, {}));
   retryDevice.mockResolvedValue(create(RetryDeviceResponseSchema, {}));
+  restoreDevice.mockResolvedValue(
+    create(RestoreDeviceResponseSchema, { device: personal("device-1") }),
+  );
   startMediatedPair.mockResolvedValue(create(StartMediatedPairResponseSchema, {}));
   cancelMediatedPair.mockResolvedValue(create(CancelMediatedPairResponseSchema, {}));
   daemon.status = create(GetStatusResponseSchema, {
@@ -92,29 +111,33 @@ describe("devices screen", () => {
   it("offers the four confirmation flags and the remote permission to Personal devices only", () => {
     render(Devices);
 
-    expect(screen.getAllByRole("checkbox")).toHaveLength(5);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(6);
+    const automatic = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(automatic.checked).toBe(true);
     expect(
-      screen.getByRole("checkbox", {
-        name: "This device asks before applying the clipboard of MacBook",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "This device accepts the clipboard of MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
-        name: "This device asks before accepting files from MacBook",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "This device accepts files from MacBook without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
-        name: "MacBook asks before applying the clipboard of this device",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "MacBook accepts the clipboard of this device without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
-        name: "MacBook asks before accepting files from this device",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "MacBook accepts files from this device without asking",
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "Allow MacBook to change these settings",
       }),
     ).toBeTruthy();
@@ -156,10 +179,25 @@ describe("devices screen", () => {
     expect(screen.getByText("On MacBook, from this device")).toBeTruthy();
   });
 
-  it("changes the files flag of this device", async () => {
+  it("labels a device that is connected over Bluetooth", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { path: Path.BLUETOOTH })],
+    });
+
     render(Devices);
-    const toggle = screen.getByRole("checkbox", {
-      name: "This device asks before accepting files from MacBook",
+
+    expect(screen.getAllByText("Bluetooth").length).toBeGreaterThan(0);
+    expect(screen.getByText("Connection")).toBeTruthy();
+    expect(screen.getByText(/Bluetooth carries clipboard text only/)).toBeTruthy();
+  });
+
+  it("turns off the files permission of this device", async () => {
+    render(Devices);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "This device accepts files from MacBook without asking",
     });
 
     await fireEvent.click(toggle);
@@ -176,8 +214,8 @@ describe("devices screen", () => {
     render(Devices);
 
     await fireEvent.click(
-      screen.getByRole("checkbox", {
-        name: "MacBook asks before applying the clipboard of this device",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "MacBook accepts the clipboard of this device without asking",
       }),
     );
 
@@ -194,8 +232,8 @@ describe("devices screen", () => {
 
     render(Devices);
     await fireEvent.click(
-      screen.getByRole("checkbox", {
-        name: "MacBook asks before accepting files from this device",
+      screen.getByRole<HTMLInputElement>("checkbox", {
+        name: "MacBook accepts files from this device without asking",
       }),
     );
 
@@ -216,10 +254,18 @@ describe("devices screen", () => {
     expect(screen.getByText("Update Unison on this device to connect to it.")).toBeTruthy();
   });
 
-  it("keeps a device with an older protocol quiet", () => {
+  it("warns about a device that speaks an older protocol", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { protocolOlder: true })],
+    });
+
     render(Devices);
 
-    expect(screen.queryByText(/speaks a newer protocol/)).toBeNull();
+    expect(screen.getByText("MacBook speaks an older protocol than this app.")).toBeTruthy();
+    expect(screen.getByText("Update Unison on that device to connect to it.")).toBeTruthy();
   });
 
   it("shows the flags the device reported", () => {
@@ -232,14 +278,14 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const files = screen.getByRole("checkbox", {
-      name: "MacBook asks before accepting files from this device",
+    const files = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "MacBook accepts files from this device without asking",
     });
-    const clipboard = screen.getByRole("checkbox", {
-      name: "MacBook asks before applying the clipboard of this device",
+    const clipboard = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "MacBook accepts the clipboard of this device without asking",
     });
-    expect((files as HTMLInputElement).checked).toBe(true);
-    expect((clipboard as HTMLInputElement).checked).toBe(false);
+    expect(files.checked).toBe(false);
+    expect(clipboard.checked).toBe(true);
   });
 
   it("keeps the flags of an offline device read only", () => {
@@ -252,14 +298,14 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const peer = screen.getByRole("checkbox", {
-      name: "MacBook asks before accepting files from this device",
+    const peer = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "MacBook accepts files from this device without asking",
     });
-    const local = screen.getByRole("checkbox", {
-      name: "This device asks before accepting files from MacBook",
+    const local = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "This device accepts files from MacBook without asking",
     });
-    expect((peer as HTMLInputElement).disabled).toBe(true);
-    expect((local as HTMLInputElement).disabled).toBe(false);
+    expect(peer.disabled).toBe(true);
+    expect(local.disabled).toBe(false);
   });
 
   it("shows the remote permission the device reported", () => {
@@ -272,18 +318,18 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
   });
 
   it("lets the device change these settings", async () => {
     render(Devices);
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
 
     await fireEvent.click(toggle);
 
@@ -301,7 +347,7 @@ describe("devices screen", () => {
     render(Devices);
 
     await fireEvent.click(
-      screen.getByRole("checkbox", {
+      screen.getByRole<HTMLInputElement>("checkbox", {
         name: "Allow MacBook to change these settings",
       }),
     );
@@ -319,10 +365,208 @@ describe("devices screen", () => {
 
     render(Devices);
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow MacBook to change these settings",
     });
-    expect((toggle as HTMLInputElement).disabled).toBe(false);
+    expect(toggle.disabled).toBe(false);
+  });
+
+  it("shows the automatic clipboard update value of the device", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { automaticClipboardUpdateEnabled: false })],
+    });
+
+    render(Devices);
+
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("turns off automatic clipboard updates for an offline Personal device", async () => {
+    const status = (enabled: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [
+          personal("device-1", {
+            online: false,
+            automaticClipboardUpdateEnabled: enabled,
+          }),
+        ],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+
+    render(Devices);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(setDeviceAutomaticClipboardUpdate).toHaveBeenCalledWith({
+      deviceId: "device-1",
+      enabled: false,
+    });
+    expect(getStatus).toHaveBeenCalled();
+    await waitFor(() => expect(toggle.checked).toBe(false));
+  });
+
+  it("restores the automatic clipboard update value when the change fails and clears the notice on retry", async () => {
+    const status = (enabled: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [
+          personal("device-1", { online: false, automaticClipboardUpdateEnabled: enabled }),
+        ],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+    setDeviceAutomaticClipboardUpdate.mockRejectedValueOnce(new Error("permission denied"));
+
+    render(Devices);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: "Automatically update clipboard on this device",
+    });
+
+    await fireEvent.click(toggle);
+
+    expect(await screen.findByText("permission denied")).toBeTruthy();
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(toggle.disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(setDeviceAutomaticClipboardUpdate).toHaveBeenLastCalledWith({
+      deviceId: "device-1",
+      enabled: false,
+    });
+    await waitFor(() => expect(toggle.checked).toBe(false));
+    expect(screen.queryByText("permission denied")).toBeNull();
+  });
+
+  it("keeps the automatic clipboard update switch off Friends devices", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [friends("device-2")],
+    });
+
+    render(Devices);
+
+    expect(
+      screen.queryByRole("checkbox", { name: "Automatically update clipboard on this device" }),
+    ).toBeNull();
+  });
+
+  it("shows a restricted Personal device and offers to restore trust", () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { restricted: true })],
+    });
+
+    render(Devices);
+
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByText("Automatic exchange is restricted")).toBeTruthy();
+    expect(
+      screen.getByText(/Automatic clipboard, history and file exchange with MacBook is paused/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" })).toBeTruthy();
+  });
+
+  it("does not offer to restore trust for an unrestricted device", () => {
+    render(Devices);
+
+    expect(screen.queryByText("Restricted")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Restore trust" })).toBeNull();
+  });
+
+  it("keeps a device restricted until the restore succeeds", async () => {
+    const status = (restricted: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [personal("device-1", { restricted })],
+      });
+    daemon.status = status(true);
+    getStatus.mockResolvedValue(status(false));
+    let finish!: (response: Awaited<ReturnType<typeof restoreDevice>>) => void;
+    restoreDevice.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+
+    render(Devices);
+    await fireEvent.click(screen.getByRole("button", { name: "Restore trust" }));
+
+    expect(restoreDevice).toHaveBeenCalledWith({ deviceId: "device-1" });
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" }).hasAttribute("disabled")).toBe(
+      true,
+    );
+    expect(getStatus).not.toHaveBeenCalled();
+
+    finish(create(RestoreDeviceResponseSchema, { device: personal("device-1") }));
+
+    await waitFor(() => expect(screen.queryByText("Restricted")).toBeNull());
+    expect(getStatus).toHaveBeenCalled();
+    expect(await screen.findByText(/Trust is restored for MacBook/)).toBeTruthy();
+  });
+
+  it("keeps a device restricted and reports the failure when restoring fails", async () => {
+    daemon.status = create(GetStatusResponseSchema, {
+      running: true,
+      deviceId: "self",
+      deviceName: "This Mac",
+      devices: [personal("device-1", { restricted: true })],
+    });
+    restoreDevice.mockRejectedValue(new Error("permission denied"));
+
+    render(Devices);
+    await fireEvent.click(screen.getByRole("button", { name: "Restore trust" }));
+
+    expect(await screen.findByText("permission denied")).toBeTruthy();
+    expect(screen.getByText("Restricted")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Restore trust" })).toBeTruthy();
+    expect(getStatus).not.toHaveBeenCalled();
+  });
+
+  it("follows restriction changes of the device status", async () => {
+    const status = (restricted: boolean) =>
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [personal("device-1", { restricted })],
+      });
+    daemon.status = status(false);
+    render(Devices);
+    expect(screen.queryByText("Restricted")).toBeNull();
+
+    daemon.status = status(true);
+    await tick();
+    expect(screen.getByText("Restricted")).toBeTruthy();
+
+    daemon.status = status(false);
+    await tick();
+    expect(screen.queryByText("Restricted")).toBeNull();
   });
 
   it("retries a device that is offline", async () => {
@@ -360,10 +604,64 @@ describe("devices screen", () => {
     expect(revokeDevice).not.toHaveBeenCalled();
   });
 
+  it("removes a revoked device from saved file share recipients with the picker closed", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    getStatus.mockResolvedValue(
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [friends("device-2")],
+      }),
+    );
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-2"])));
+  });
+
+  it("drops a revoked device from an open share draft", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    transfers.offer(["/tmp/a.bin"]);
+    expect(transfers.targets).toEqual(["device-1", "device-2"]);
+    getStatus.mockResolvedValue(
+      create(GetStatusResponseSchema, {
+        running: true,
+        deviceId: "self",
+        deviceName: "This Mac",
+        devices: [friends("device-2")],
+      }),
+    );
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    await waitFor(() => expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-2"])));
+    expect(transfers.targets).toEqual(["device-2"]);
+  });
+
+  it("keeps the saved file share recipients when revoking fails", async () => {
+    const key = shareRecipientsKey("self");
+    localStorage.setItem(key, JSON.stringify(["device-1", "device-2"]));
+    revokeDevice.mockRejectedValue(new Error("connection lost"));
+    render(Devices);
+
+    await fireEvent.click(screen.getAllByRole("button", { name: "Revoke" })[0]);
+    await fireEvent.click(screen.getByRole("button", { name: "Revoke device" }));
+
+    expect(await screen.findByText("connection lost")).toBeTruthy();
+    expect(localStorage.getItem(key)).toBe(JSON.stringify(["device-1", "device-2"]));
+  });
+
   it("keeps the name typed while the status refreshes", async () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    const input = screen.getByLabelText("New device name");
+    const input = screen.getByLabelText<HTMLInputElement>("New device name");
     await fireEvent.input(input, { target: { value: "Office MacBook" } });
 
     daemon.status = create(GetStatusResponseSchema, {
@@ -374,13 +672,13 @@ describe("devices screen", () => {
     });
     await tick();
 
-    expect((input as HTMLInputElement).value).toBe("Office MacBook");
+    expect(input.value).toBe("Office MacBook");
   });
 
   it("keeps the name typed through a lost connection", async () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Rename" }));
-    await fireEvent.input(screen.getByLabelText("New device name"), {
+    await fireEvent.input(screen.getByLabelText<HTMLInputElement>("New device name"), {
       target: { value: "Office MacBook" },
     });
 
@@ -442,10 +740,10 @@ describe("introduction of two devices", () => {
     render(Devices);
     await fireEvent.click(screen.getByRole("button", { name: "Introduce to another device..." }));
 
-    const personalRole = screen.getByRole("radio", { name: "Personal" });
-    const friendsRole = screen.getByRole("radio", { name: "Friends" });
-    expect((personalRole as HTMLInputElement).disabled).toBe(true);
-    expect((friendsRole as HTMLInputElement).checked).toBe(true);
+    const personalRole = screen.getByRole<HTMLInputElement>("radio", { name: "Personal" });
+    const friendsRole = screen.getByRole<HTMLInputElement>("radio", { name: "Friends" });
+    expect(personalRole.disabled).toBe(true);
+    expect(friendsRole.checked).toBe(true);
     expect(screen.getByText(/Friends only, because Phone is a Friends device/)).toBeTruthy();
 
     await fireEvent.click(screen.getByRole("button", { name: "Introduce" }));
@@ -602,9 +900,13 @@ function personal(
     peerRequireConfirmation?: boolean;
     peerRequireFileConfirmation?: boolean;
     allowRemoteSettings?: boolean;
+    automaticClipboardUpdateEnabled?: boolean;
     online?: boolean;
+    path?: Path;
     protocolNewer?: boolean;
+    protocolOlder?: boolean;
     supportsMediatedPair?: boolean;
+    restricted?: boolean;
   } = {},
 ) {
   return create(DeviceSchema, {
@@ -615,6 +917,7 @@ function personal(
     online: true,
     // The daemon allows the change of these settings until the user denies it.
     allowRemoteSettings: true,
+    automaticClipboardUpdateEnabled: true,
     ...fields,
   });
 }

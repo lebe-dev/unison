@@ -64,6 +64,8 @@ export const ru: { [K in MessageKey]: Message } = {
     "Unison не может читать буфер обмена этого рабочего стола, поэтому ничего не копируется и не применяется автоматически.",
   "app.protocolNewerBanner":
     "Одно из устройств поддерживает более новую версию протокола, чем это приложение. Обновите Unison на этом устройстве, чтобы продолжить работу с ним.",
+  "app.protocolOlderBanner":
+    "Одно из устройств поддерживает более старую версию протокола, чем это приложение. Обновите Unison на том устройстве, чтобы продолжить работу с ним.",
   "app.openSettings": "Открыть настройки",
   "app.activity": "Активность",
   "app.noEvents": "Событий пока нет.",
@@ -137,16 +139,22 @@ export const ru: { [K in MessageKey]: Message } = {
   "devices.pairHint":
     "Сопрягите телефон или другой компьютер, чтобы делиться буфером обмена и файлами.",
   "devices.newDeviceNameAria": "Новое имя устройства",
-  "devices.askBeforeTaking": "Спрашивать перед получением",
+  "devices.allowWithoutAsking": "Разрешать без вопросов",
   "devices.onThisDeviceFrom": "На этом устройстве, от {name}",
   "devices.onDeviceFromThisDevice": "На {name}, от этого устройства",
   "devices.changesWhileOnline": "Меняется, пока {name} в сети.",
-  "devices.promptFooter": "То, что ждет ответа, появляется в запросе.",
+  "devices.allowed": "Разрешено",
+  "devices.asks": "Спрашивает",
+  "devices.promptFooter":
+    "Включенный переключатель пропускает элементы сразу. Выключенный оставляет их в запросе.",
   "devices.role": "Роль",
   "devices.system": "Система",
+  "devices.path": "Подключение",
   "devices.deviceID": "ID устройства",
   "devices.added": "Добавлено",
   "devices.lastSeen": "Последняя активность",
+  "devices.bluetoothTextOnly":
+    "По Bluetooth передаётся только текст из буфера обмена. Изображения и файлы идут через локальную сеть или ретранслятор.",
   "devices.revokeDialogAria": "Отозвать устройство",
   "devices.revokeQuestion":
     "Отозвать {name}? Все личные устройства группы перестанут ему доверять, и оно не сможет подключиться, пока его не сопрягут снова.",
@@ -161,13 +169,26 @@ export const ru: { [K in MessageKey]: Message } = {
   "devices.renameFailed": "Не удалось переименовать устройство.",
   "devices.revoked": "Доступ для {name} отозван, и оно не сможет подключиться.",
   "devices.revokeFailed": "Не удалось отозвать устройство.",
-  "devices.flagLocalClipboard": "Это устройство спрашивает перед применением буфера обмена {name}",
-  "devices.flagLocalFiles": "Это устройство спрашивает перед приемом файлов от {name}",
-  "devices.flagPeerClipboard": "{name} спрашивает перед применением буфера обмена этого устройства",
-  "devices.flagPeerFiles": "{name} спрашивает перед приемом файлов от этого устройства",
+  "devices.allowLocalClipboard": "Это устройство принимает буфер обмена {name} без вопросов",
+  "devices.allowLocalFiles": "Это устройство принимает файлы от {name} без вопросов",
+  "devices.allowPeerClipboard": "{name} принимает буфер обмена этого устройства без вопросов",
+  "devices.allowPeerFiles": "{name} принимает файлы от этого устройства без вопросов",
   "devices.allowRemote": "Разрешить {name} менять эти настройки",
   "devices.allowRemoteHint":
     "Устройство сможет менять флаги подтверждения этого устройства через сессию. Переключатель в настройках действует на все устройства.",
+  "devices.automaticClipboardUpdate": "Автоматически обновлять буфер обмена на этом устройстве",
+  "devices.automaticClipboardUpdateHint":
+    "Копии, отправленные на {name}, сразу заменяют его буфер обмена. Если выключено, они остаются только в истории.",
+  "devices.automaticClipboardUpdateFailed":
+    "Не удалось изменить настройку автоматического обновления буфера обмена.",
+  "devices.restricted": "Ограничено",
+  "devices.restrictedTitle": "Автоматический обмен ограничен",
+  "devices.restrictedHint":
+    "Автоматический обмен буфером обмена, историей и файлами с {name} приостановлен после долгой неактивности. Входящие элементы ждут вашего подтверждения. Восстановите доверие, чтобы возобновить обмен с сохраненными настройками.",
+  "devices.restore": "Восстановить доверие",
+  "devices.restored":
+    "Доверие для {name} восстановлено. Автоматический обмен возобновляется с сохраненными настройками.",
+  "devices.restoreFailed": "Не удалось восстановить доверие.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Познакомить с другим устройством...",
@@ -284,6 +305,14 @@ export const ru: { [K in MessageKey]: Message } = {
     "{name} поддерживает более новую версию протокола, чем это приложение.",
   "network.deviceProtocolNewerHint":
     "Обновите Unison на этом устройстве, чтобы подключиться к нему.",
+  "network.deviceProtocolOlder":
+    "{name} поддерживает более старую версию протокола, чем это приложение.",
+  "network.deviceProtocolOlderHint":
+    "Обновите Unison на том устройстве, чтобы подключиться к нему.",
+  "network.pairingProtocolNewer":
+    "Другое устройство поддерживает более новую версию протокола, чем это приложение.",
+  "network.pairingProtocolOlder":
+    "Другое устройство поддерживает более старую версию протокола, чем это приложение.",
   "network.noAnnouncement": {
     one: "Нет объявления о сопряжении уже {count} секунду.",
     few: "Нет объявления о сопряжении уже {count} секунды.",
@@ -320,6 +349,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "history.previewAria": "Просмотр изображения",
   "history.closePreviewAria": "Закрыть просмотр",
   "history.showImageAria": "Показать изображение",
+  "history.dragFailed": "Не удалось перетащить элемент.",
+  "history.dragHint": "Перетащите элемент из окна, чтобы передать его другому приложению.",
   "history.loadFailed": "Не удалось загрузить историю.",
   "history.onClipboard": "Элемент в буфере обмена.",
   "history.copyFailed": "Не удалось скопировать элемент.",
@@ -344,10 +375,12 @@ export const ru: { [K in MessageKey]: Message } = {
 
   // Dashboard screen and store.
   "dashboard.tabsAria": "Недавние элементы",
+  "dashboard.tabScreenshots": "Скриншоты",
   "dashboard.tabImages": "Изображения",
   "dashboard.tabFiles": "Файлы",
   "dashboard.tabText": "Текст",
   "dashboard.loading": "Загрузка недавних элементов...",
+  "dashboard.emptyScreenshots": "Скриншотов пока нет.",
   "dashboard.emptyImages": "Изображений пока нет.",
   "dashboard.emptyFiles": "Файлов пока нет.",
   "dashboard.emptyText": "Текста пока нет.",
@@ -356,11 +389,15 @@ export const ru: { [K in MessageKey]: Message } = {
   "dashboard.copyFailed": "Не удалось скопировать элемент.",
   "dashboard.downloading": "Скачивание...",
   "dashboard.downloadFailed": "Не удалось скачать элемент.",
+  "dashboard.showInFolder": "Показать в папке",
+  "dashboard.showInFolderFailed": "Не удалось показать элемент в папке.",
   "dashboard.dragFailed": "Не удалось перетащить элемент.",
   "dashboard.dragHint": "Перетащите элемент из окна, чтобы передать его другому приложению.",
   "dashboard.previewAria": "Просмотр элемента",
   "dashboard.closePreviewAria": "Закрыть просмотр",
   "dashboard.previewUnavailable": "Предпросмотр недоступен",
+  "gallery.previous": "Предыдущее изображение",
+  "gallery.next": "Следующее изображение",
   "dashboard.menuAria": "Действия с элементом",
   "dashboard.closeMenuAria": "Закрыть меню",
   "dashboard.menuSend": "Отправить",
@@ -380,6 +417,7 @@ export const ru: { [K in MessageKey]: Message } = {
   "format.platform.unknown": "Неизвестная система",
   "format.path.lan": "LAN",
   "format.path.relay": "Ретранслятор",
+  "format.path.bluetooth": "Bluetooth",
   "format.kind.text": "Текст",
   "format.kind.image": "Изображение",
   "format.kind.files": "Файлы",
@@ -440,6 +478,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "relay.stateConnected": "Подключено к ретранслятору.",
   "relay.protocolNewer":
     "Ретранслятор поддерживает более новую версию протокола, чем это приложение. Обновите Unison на этом устройстве, чтобы пользоваться им.",
+  "relay.protocolOlder":
+    "Ретранслятор поддерживает более старую версию протокола, чем это приложение. Обновите ретранслятор.",
   "relay.tokenStored":
     "На этом устройстве сохранен токен доступа. Введите новый, чтобы заменить его.",
   "relay.tokenHint": "Токен доступа группового ретранслятора.",
@@ -564,15 +604,24 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.keystoreFile":
     "Связка ключей этого рабочего стола недоступна, поэтому ключи устройства хранятся в файлах, которые может прочитать только ваш пользователь. Установите и разблокируйте связку ключей, чтобы защитить их.",
   "settings.deviceName": "Имя устройства",
-  "settings.askClipboard": "Спрашивать перед применением буфера обмена новых устройств",
-  "settings.askClipboardHint":
-    "Элементы ждут в истории, а запрос спрашивает, применять ли их. Это значение по умолчанию для устройств, которые вы сопрягаете с этого момента; изменить его можно для отдельного устройства на экране Устройства.",
-  "settings.askFiles": "Спрашивать перед приемом файлов от новых устройств",
-  "settings.askFilesHint":
-    "Ничего не скачивается, пока вы не примете файлы в запросе или на экране Запросы.",
+  "settings.allowClipboard": "Разрешать буфер обмена новых устройств без подтверждения",
+  "settings.allowClipboardHint":
+    "Когда переключатель выключен, элементы ждут в истории, а запрос спрашивает, применять ли их. Это значение по умолчанию для устройств, которые вы сопрягаете с этого момента; изменить его можно для отдельного устройства на экране Устройства.",
+  "settings.allowFiles": "Разрешать файлы от новых устройств без подтверждения",
+  "settings.allowFilesHint":
+    "Когда переключатель выключен, ничего не скачивается, пока вы не примете файлы в запросе или на экране Запросы.",
   "settings.allowRemote": "Разрешить сопряженным устройствам менять эти настройки",
   "settings.allowRemoteHint":
     "Разрешение для отдельного устройства можно изменить на его карточке на экране Устройства.",
+  "settings.inactivityThreshold": "Ограничивать неактивные личные устройства через",
+  "settings.inactivityThresholdAria": "Порог неактивности в днях",
+  "settings.inactivityThresholdHint":
+    "Личное устройство, которое вернулось после стольких дней без контакта, ограничивается, пока вы не восстановите доверие на экране Устройства. Новое значение действует для следующих подключений; существующие ограничения сохраняются.",
+  "settings.inactivityThresholdUnit": "дней",
+  "settings.badInactivityThreshold": "Укажите целое число дней от 1 до 106751.",
+  "settings.inactivityThresholdSaved": "Порог неактивности сохранен.",
+  "settings.inactivityThresholdFailed": "Не удалось сохранить порог неактивности.",
+  "settings.saveInactivityThreshold": "Сохранить порог неактивности",
   "settings.nameFooter":
     "Сопряженные устройства видят это имя. Они узнают его при следующем подключении.",
   "settings.receivedFiles": "Полученные файлы",
@@ -581,6 +630,32 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.chooseFolder": "Выбрать папку",
   "settings.receivedFooter":
     "Файлы, которые отправляют другие устройства, сохраняются в этой папке.",
+  "settings.bluetooth": "Bluetooth",
+  "settings.bluetoothEnable": "Передавать текст по Bluetooth",
+  "settings.bluetoothPreferText": "Предпочитать Bluetooth ретранслятору для текста",
+  "settings.bluetoothPreferTextHint":
+    "Если выключено, текст остаётся на ретрансляторе, пока у устройств нет общей локальной сети.",
+  "settings.bluetoothTextOnly":
+    "По Bluetooth передаётся только текст из буфера обмена. Изображения и файлы всегда идут через локальную сеть или ретранслятор.",
+  "settings.bluetoothState.on": "Включено",
+  "settings.bluetoothState.off": "Выключено",
+  "settings.bluetoothState.unsupported": "Недоступно",
+  "settings.bluetoothState.permission": "Нужно разрешение",
+  "settings.bluetoothState.adapterOff": "Bluetooth выключен",
+  "settings.bluetoothState.unavailable": "Не работает",
+  "settings.bluetoothHint.on": "Текст идёт по Bluetooth, когда локальная сеть недоступна.",
+  "settings.bluetoothHint.off": "Текст идёт через локальную сеть или ретранслятор.",
+  "settings.bluetoothHint.unsupported":
+    "В этой сборке нет поддержки Bluetooth для этой системы, поэтому текст идёт через локальную сеть или ретранслятор.",
+  "settings.bluetoothHint.permission":
+    "Разрешите Unison использовать Bluetooth в настройках приватности системы.",
+  "settings.bluetoothHint.permissionMac":
+    "Разрешите Unison использовать Bluetooth в Системных настройках, раздел Конфиденциальность и безопасность > Bluetooth.",
+  "settings.bluetoothHint.permissionWindows":
+    "Разрешите Unison использовать Bluetooth в Параметрах, раздел Конфиденциальность и безопасность > Bluetooth.",
+  "settings.bluetoothHint.adapterOff": "Включите Bluetooth в настройках компьютера.",
+  "settings.bluetoothHint.unavailable": "Служба Bluetooth в демоне сообщила об ошибке.",
+  "settings.bluetoothFailed": "Не удалось изменить настройку Bluetooth.",
   "settings.findFriends": "Искать друзей",
   "settings.searchingFor":
     "Поиск: {time}. Включите его и на другом устройстве; поиск остановится сам.",
@@ -631,6 +706,13 @@ export const ru: { [K in MessageKey]: Message } = {
   "settings.stripTrackingHint":
     "Из ссылок в буфере обмена удаляются utm, fbclid, gclid и подобные параметры.",
   "settings.stripTrackingFailed": "Не удалось изменить настройку параметров отслеживания.",
+  "settings.maskSensitive": "Скрывать конфиденциальные данные",
+  "settings.maskSensitiveHint":
+    "API-токены и пароли показываются в истории точками, пока вы по ним не нажмёте.",
+  "sensitive.revealAria": "Показать конфиденциальное значение",
+  "sensitive.hideAria": "Скрыть конфиденциальное значение",
+  "sensitive.revealTitle": "Конфиденциальное значение. Нажмите, чтобы показать.",
+  "sensitive.hideTitle": "Конфиденциальное значение. Нажмите, чтобы скрыть.",
   "settings.applicationLog": "Журнал приложения",
   "settings.applicationLogHint": "Записи, которые помогают поддержке найти проблему.",
   "settings.settingsFile": "Файл настроек",
@@ -747,6 +829,8 @@ export const ru: { [K in MessageKey]: Message } = {
   "daemon.connecting": "Подключение...",
   "daemon.offline": "Служба не запущена",
   "daemon.devicesOnline": "В сети: {online} из {total}",
+  "daemon.bluetoothReady": "Bluetooth: готов",
+  "daemon.bluetoothConnected": "Bluetooth: подключено {count}",
   "daemon.pauseActive": "Буфер обмена активен",
   "daemon.pausePaused": "Буфер обмена на паузе",
   "daemon.pauseUntil": "Буфер обмена на паузе до {time}",

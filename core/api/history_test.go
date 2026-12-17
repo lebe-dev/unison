@@ -342,3 +342,65 @@ func TestGetHistoryThumbnailMaxSize(t *testing.T) {
 		t.Fatalf("thumbnail holds %d bytes, want %d", len(thumb.Msg.GetRgba()), wantBytes)
 	}
 }
+
+func TestListHistoryScreenshotFilter(t *testing.T) {
+	client, n := historyClient(t)
+	ctx := callTimeout(t)
+
+	encode := func(c color.NRGBA) []byte {
+		img := image.NewNRGBA(image.Rect(0, 0, 4, 4))
+		img.SetNRGBA(0, 0, c)
+		var buf bytes.Buffer
+		if err := png.Encode(&buf, img); err != nil {
+			t.Fatalf("encode png: %v", err)
+		}
+		return buf.Bytes()
+	}
+
+	emitImage := func(data []byte, screenshot bool, want int) {
+		n.clipboard.Emit(ports.Snapshot{Content: ports.Content{
+			Representations: []ports.Representation{{MIME: clip.MIMEImagePNG, Data: data}},
+			Screenshot:      screenshot,
+		}})
+		deadline := time.Now().Add(testTimeout)
+		for time.Now().Before(deadline) {
+			resp, err := client.ListHistory(ctx, connect.NewRequest(&localv1.ListHistoryRequest{
+				Kind: localv1.Kind_KIND_IMAGE,
+			}))
+			if err != nil {
+				t.Fatalf("list history: %v", err)
+			}
+			if len(resp.Msg.GetItems()) >= want {
+				return
+			}
+			n.clock.Advance(clip.DefaultDebounce)
+			time.Sleep(5 * time.Millisecond)
+		}
+		t.Fatalf("image history did not reach %d items", want)
+	}
+
+	emitImage(encode(color.NRGBA{R: 0xFF, A: 0xFF}), true, 1)
+	emitImage(encode(color.NRGBA{B: 0xFF, A: 0xFF}), false, 2)
+
+	only, err := client.ListHistory(ctx, connect.NewRequest(&localv1.ListHistoryRequest{
+		Kind:             localv1.Kind_KIND_IMAGE,
+		ScreenshotFilter: localv1.ScreenshotFilter_SCREENSHOT_FILTER_ONLY,
+	}))
+	if err != nil {
+		t.Fatalf("list screenshots: %v", err)
+	}
+	if len(only.Msg.GetItems()) != 1 || !only.Msg.GetItems()[0].GetItem().GetScreenshot() {
+		t.Fatalf("only screenshots returned %d items", len(only.Msg.GetItems()))
+	}
+
+	excluded, err := client.ListHistory(ctx, connect.NewRequest(&localv1.ListHistoryRequest{
+		Kind:             localv1.Kind_KIND_IMAGE,
+		ScreenshotFilter: localv1.ScreenshotFilter_SCREENSHOT_FILTER_EXCLUDE,
+	}))
+	if err != nil {
+		t.Fatalf("list non-screenshot images: %v", err)
+	}
+	if len(excluded.Msg.GetItems()) != 1 || excluded.Msg.GetItems()[0].GetItem().GetScreenshot() {
+		t.Fatalf("excluded screenshots returned %d items", len(excluded.Msg.GetItems()))
+	}
+}

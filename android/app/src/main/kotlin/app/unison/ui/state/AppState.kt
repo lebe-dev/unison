@@ -13,6 +13,7 @@ import app.unison.history.HistorySaver
 import app.unison.history.HistorySender
 import app.unison.pairing.PairingLink
 import app.unison.service.IncomingFiles
+import app.unison.share.FileShareRecipients
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,7 +48,10 @@ class AppState(
     private val localAddresses: () -> List<String> = { emptyList() },
     private val held: HeldItems = HeldItems.shared,
     dashboardLimit: Int = DashboardLimit.DEFAULT,
+    private val openDownloadsFolder: () -> Boolean = { false },
+    private val fileShareRecipients: FileShareRecipients? = null,
 ) {
+    private val savedHistoryIds = mutableSetOf<String>()
     private val mutableState = MutableStateFlow(CoreState())
 
     /** What the devices screen renders. */
@@ -159,7 +163,11 @@ class AppState(
             scope.launch {
                 mutableState.update { it.copy(loading = it.status == null, failure = null) }
                 try {
+                    val recipientToken = fileShareRecipients?.beginStatusRead()
                     val status = core.status()
+                    if (status.running && fileShareRecipients != null && recipientToken != null) {
+                        fileShareRecipients.reconcile(recipientToken, status)
+                    }
                     val settings = loadSettings()
                     val relay = loadRelay()
                     val mediated = loadMediated()
@@ -214,13 +222,25 @@ class AppState(
             scope.launch {
                 mutableDashboard.update { it.copy(loading = true, failure = null) }
                 try {
-                    val images = core.listHistory(Local.Kind.KIND_IMAGE, limit = limit)
+                    val screenshots =
+                        core.listHistory(
+                            Local.Kind.KIND_IMAGE,
+                            limit = limit,
+                            screenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY,
+                        )
+                    val images =
+                        core.listHistory(
+                            Local.Kind.KIND_IMAGE,
+                            limit = limit,
+                            screenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE,
+                        )
                     val files = core.listHistory(Local.Kind.KIND_FILES, limit = limit)
                     val text = core.listHistory(Local.Kind.KIND_TEXT, limit = limit)
                     mutableDashboard.update {
                         it.copy(
                             loading = false,
                             loaded = true,
+                            screenshots = screenshots.itemsList.take(limit),
                             images = images.itemsList.take(limit),
                             files = files.itemsList.take(limit),
                             text = text.itemsList.take(limit),
@@ -284,9 +304,25 @@ class AppState(
             if (saver.save(itemId) <= 0) {
                 throw IllegalStateException("nothing was saved")
             }
+            savedHistoryIds.add(itemId)
             mutableNotices.tryEmit(R.string.history_downloaded)
             refreshHistory()
             refreshDashboard()
+        }
+
+    /** Ensures the payloads are saved to Downloads and opens the downloads folder. */
+    fun showHistoryItemInFolder(itemId: String) =
+        runHistoryAction(
+            itemId = itemId,
+            failure = R.string.dashboard_show_in_folder_failed,
+        ) {
+            if (itemId !in savedHistoryIds) {
+                check(saver.save(itemId) > 0) { "nothing was saved" }
+                savedHistoryIds.add(itemId)
+                refreshHistory()
+                refreshDashboard()
+            }
+            check(openDownloadsFolder()) { "cannot open the downloads folder" }
         }
 
     /** Offers the payloads of an entry to one device as files. */
@@ -309,6 +345,7 @@ class AppState(
             failure = R.string.history_delete_failed,
         ) {
             core.deleteHistoryItem(itemId)
+            savedHistoryIds.remove(itemId)
             mutableNotices.tryEmit(R.string.history_deleted)
             refreshHistory()
             refreshDashboard()
@@ -648,12 +685,50 @@ class AppState(
         scope.launch {
             try {
                 core.revokeDevice(deviceId)
+                val localDeviceId =
+                    mutableState.value.status
+                        ?.deviceId
+                        .orEmpty()
+                fileShareRecipients?.remove(localDeviceId, deviceId)
                 mutableNotices.tryEmit(R.string.devices_removed)
                 refresh()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 mutableNotices.tryEmit(R.string.devices_remove_failed)
+            }
+        }
+    }
+
+    /**
+     * Clears the inactivity restriction of a paired Personal device. The local
+     * device state changes only after the core confirms the restore.
+     */
+    fun restoreDevice(deviceId: String) {
+        if (deviceId.isEmpty()) {
+            return
+        }
+        scope.launch {
+            try {
+                val restored = core.restoreDevice(deviceId)
+                mutableState.update { state ->
+                    val status = state.status ?: return@update state
+                    val devices = status.devicesList.map { if (it.deviceId == deviceId) restored else it }
+                    state.copy(
+                        status =
+                            status
+                                .toBuilder()
+                                .clearDevices()
+                                .addAllDevices(devices)
+                                .build(),
+                    )
+                }
+                mutableNotices.tryEmit(R.string.devices_restored)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.devices_restore_failed)
             }
         }
     }
@@ -769,6 +844,25 @@ class AppState(
         }
     }
 
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    fun setInactivityThresholdDays(days: Long) {
+        if (days !in 1..InactivityThreshold.MAX_DAYS) {
+            return
+        }
+        scope.launch {
+            try {
+                val settings = core.setInactivityThresholdDays(days)
+                mutableState.update { it.copy(settings = settings) }
+                mutableNotices.tryEmit(R.string.settings_inactivity_threshold_saved)
+                refresh()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.settings_inactivity_threshold_failed)
+            }
+        }
+    }
+
     /** Stores the name this device announces to the peers. */
     fun setDeviceName(name: String) {
         scope.launch {
@@ -823,6 +917,33 @@ class AppState(
             } catch (e: Exception) {
                 mutableNotices.tryEmit(R.string.settings_strip_tracking_failed)
             }
+        }
+    }
+
+    /** Turns the Bluetooth path on or off; the stored value drives the switch. */
+    fun setBluetoothEnabled(enabled: Boolean) {
+        storeBluetoothSetting { core.setBluetoothEnabled(enabled) }
+    }
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    fun setBluetoothPreferText(preferText: Boolean) {
+        storeBluetoothSetting { core.setBluetoothPreferText(preferText) }
+    }
+
+    /**
+     * Stores one Bluetooth preference and reads the state of the path again. The
+     * screen shows what the core reports after the write, never a local guess.
+     */
+    private fun storeBluetoothSetting(write: suspend () -> Local.Settings) {
+        scope.launch {
+            try {
+                write()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                mutableNotices.tryEmit(R.string.settings_bluetooth_failed)
+            }
+            refresh()
         }
     }
 
@@ -1234,6 +1355,24 @@ class AppState(
         }
     }
 
+    /**
+     * Closes the window once a device joined, so the add screen returns to the
+     * devices. The core may have closed the window itself, which is not a
+     * failure of the screen.
+     */
+    private fun closePairingWindowAfterPair() {
+        closePairingState()
+        scope.launch {
+            try {
+                core.closePairingWindow()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The window may already be closed.
+            }
+        }
+    }
+
     /** Tells the user about a peer that speaks another protocol version. */
     private fun onPeerCompatibilityEvent(event: Mobile.Event) {
         if (!event.hasEvent() || event.event.kind != Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE) {
@@ -1303,10 +1442,7 @@ class AppState(
                     )
                 }
                 mutableNotices.tryEmit(R.string.pairing_paired_notice)
-                scope.launch {
-                    loadPairingQr()
-                    loadPairingCandidates()
-                }
+                closePairingWindowAfterPair()
             }
             Local.EventKind.EVENT_KIND_PAIRING_FAILED ->
                 mutablePairing.update {
@@ -1319,6 +1455,12 @@ class AppState(
                                 paired = false,
                                 error = payload.error,
                                 unreachable = payload.failureReason == Local.FailureReason.FAILURE_REASON_UNREACHABLE,
+                                protocolNewer =
+                                    payload.failureReason == Local.FailureReason.FAILURE_REASON_INCOMPATIBLE_PROTOCOL &&
+                                        payload.protocolNewer,
+                                protocolOlder =
+                                    payload.failureReason == Local.FailureReason.FAILURE_REASON_INCOMPATIBLE_PROTOCOL &&
+                                        payload.protocolOlder,
                             ),
                     )
                 }
@@ -1358,7 +1500,8 @@ class AppState(
                     (
                         event.kind == Local.EventKind.EVENT_KIND_DEVICE_UPDATED ||
                             event.kind == Local.EventKind.EVENT_KIND_PEER_UNREACHABLE ||
-                            event.kind == Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE
+                            event.kind == Local.EventKind.EVENT_KIND_PEER_INCOMPATIBLE ||
+                            event.kind == Local.EventKind.EVENT_KIND_BLUETOOTH
                     )
         }
 

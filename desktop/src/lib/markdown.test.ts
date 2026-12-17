@@ -65,6 +65,16 @@ describe("parseInline", () => {
     ]);
   });
 
+  it("keeps a link target with parentheses whole", () => {
+    expect(parseInline("[the docs](https://example.com/guide_(en))")).toEqual([
+      {
+        type: "link",
+        href: "https://example.com/guide_(en)",
+        children: [{ type: "text", text: "the docs" }],
+      },
+    ]);
+  });
+
   it("drops a link scheme that could run code", () => {
     expect(parseInline("[click](javascript:alert(1))")).toEqual([{ type: "text", text: "click" }]);
     expect(parseInline("[data](data:text/html,hello)")).toEqual([{ type: "text", text: "data" }]);
@@ -80,9 +90,12 @@ describe("safeHref", () => {
   it("accepts only http and https", () => {
     expect(safeHref("https://github.com")).toBe(true);
     expect(safeHref("http://example.com")).toBe(true);
+    expect(safeHref("HTTPS://EXAMPLE.COM/path")).toBe(true);
     expect(safeHref("javascript:alert(1)")).toBe(false);
+    expect(safeHref("JAVASCRIPT:alert(1)")).toBe(false);
     expect(safeHref("data:text/html,hello")).toBe(false);
     expect(safeHref("file:///etc/passwd")).toBe(false);
+    expect(safeHref("mailto:user@example.com")).toBe(false);
     expect(safeHref("not a url")).toBe(false);
   });
 });

@@ -73,6 +73,15 @@ func (p *fakePlatform) Announce(info []byte) {
 	p.announces <- info
 }
 
+// Bluetooth callbacks are unused unless a test provides its own platform.
+func (p *fakePlatform) BluetoothStart([]byte)          {}
+func (p *fakePlatform) BluetoothUpdateMetadata([]byte) {}
+func (p *fakePlatform) BluetoothScan([]byte)           {}
+func (p *fakePlatform) BluetoothConnect([]byte)        {}
+func (p *fakePlatform) BluetoothSend([]byte)           {}
+func (p *fakePlatform) BluetoothClose([]byte)          {}
+func (p *fakePlatform) BluetoothStop([]byte)           {}
+
 // nextAnnouncement returns the next announcement.
 func (p *fakePlatform) nextAnnouncement(t *testing.T) *mobilev1.Announcement {
 	t.Helper()

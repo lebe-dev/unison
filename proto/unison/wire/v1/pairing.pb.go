@@ -38,9 +38,12 @@ type PairRequest struct {
 	MldsaSig   []byte `protobuf:"bytes,7,opt,name=mldsa_sig,json=mldsaSig,proto3" json:"mldsa_sig,omitempty"`
 	// Role the initiating device proposes for the pair. The other side confirms
 	// it, both devices store the same role.
-	Role          Role `protobuf:"varint,8,opt,name=role,proto3,enum=unison.wire.v1.Role" json:"role,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Role Role `protobuf:"varint,8,opt,name=role,proto3,enum=unison.wire.v1.Role" json:"role,omitempty"`
+	// Protocol version of the initiating device. An unset field is read as
+	// version 1.
+	ProtocolVersion uint32 `protobuf:"varint,9,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PairRequest) Reset() {
@@ -129,6 +132,13 @@ func (x *PairRequest) GetRole() Role {
 	return Role_ROLE_UNSPECIFIED
 }
 
+func (x *PairRequest) GetProtocolVersion() uint32 {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return 0
+}
+
 // Sent by the device that accepted a pairing connection, in reply to
 // PairRequest. It is authenticated by the SAS, not by a signature.
 type PairResponse struct {
@@ -140,9 +150,12 @@ type PairResponse struct {
 	DeviceName string   `protobuf:"bytes,3,opt,name=device_name,json=deviceName,proto3" json:"device_name,omitempty"`
 	Platform   Platform `protobuf:"varint,4,opt,name=platform,proto3,enum=unison.wire.v1.Platform" json:"platform,omitempty"`
 	// Role the accepting device will store for the initiator.
-	Role          Role `protobuf:"varint,5,opt,name=role,proto3,enum=unison.wire.v1.Role" json:"role,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	Role Role `protobuf:"varint,5,opt,name=role,proto3,enum=unison.wire.v1.Role" json:"role,omitempty"`
+	// Protocol version of the accepting device. An unset field is read as
+	// version 1.
+	ProtocolVersion uint32 `protobuf:"varint,6,opt,name=protocol_version,json=protocolVersion,proto3" json:"protocol_version,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *PairResponse) Reset() {
@@ -208,6 +221,13 @@ func (x *PairResponse) GetRole() Role {
 		return x.Role
 	}
 	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *PairResponse) GetProtocolVersion() uint32 {
+	if x != nil {
+		return x.ProtocolVersion
+	}
+	return 0
 }
 
 // Sent by both devices in the SAS flow once their user compared the short
@@ -386,7 +406,7 @@ var File_unison_wire_v1_pairing_proto protoreflect.FileDescriptor
 
 const file_unison_wire_v1_pairing_proto_rawDesc = "" +
 	"\n" +
-	"\x1cunison/wire/v1/pairing.proto\x12\x0eunison.wire.v1\x1a\x1aunison/wire/v1/types.proto\x1a\x1aunison/wire/v1/trust.proto\"\xa0\x02\n" +
+	"\x1cunison/wire/v1/pairing.proto\x12\x0eunison.wire.v1\x1a\x1aunison/wire/v1/types.proto\x1a\x1aunison/wire/v1/trust.proto\"\xcb\x02\n" +
 	"\vPairRequest\x12\x14\n" +
 	"\x05token\x18\x01 \x01(\fR\x05token\x12\x1f\n" +
 	"\ved25519_pub\x18\x02 \x01(\fR\n" +
@@ -398,7 +418,8 @@ const file_unison_wire_v1_pairing_proto_rawDesc = "" +
 	"\ved25519_sig\x18\x06 \x01(\fR\n" +
 	"ed25519Sig\x12\x1b\n" +
 	"\tmldsa_sig\x18\a \x01(\fR\bmldsaSig\x12(\n" +
-	"\x04role\x18\b \x01(\x0e2\x14.unison.wire.v1.RoleR\x04role\"\xcd\x01\n" +
+	"\x04role\x18\b \x01(\x0e2\x14.unison.wire.v1.RoleR\x04role\x12)\n" +
+	"\x10protocol_version\x18\t \x01(\rR\x0fprotocolVersion\"\xf8\x01\n" +
 	"\fPairResponse\x12\x1f\n" +
 	"\ved25519_pub\x18\x01 \x01(\fR\n" +
 	"ed25519Pub\x12\x1b\n" +
@@ -406,7 +427,8 @@ const file_unison_wire_v1_pairing_proto_rawDesc = "" +
 	"\vdevice_name\x18\x03 \x01(\tR\n" +
 	"deviceName\x124\n" +
 	"\bplatform\x18\x04 \x01(\x0e2\x18.unison.wire.v1.PlatformR\bplatform\x12(\n" +
-	"\x04role\x18\x05 \x01(\x0e2\x14.unison.wire.v1.RoleR\x04role\"*\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x14.unison.wire.v1.RoleR\x04role\x12)\n" +
+	"\x10protocol_version\x18\x06 \x01(\rR\x0fprotocolVersion\"*\n" +
 	"\fPairDecision\x12\x1a\n" +
 	"\baccepted\x18\x01 \x01(\bR\baccepted\"\x99\x03\n" +
 	"\n" +

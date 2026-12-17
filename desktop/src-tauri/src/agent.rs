@@ -108,6 +108,14 @@ pub fn register_binary(binary: &std::path::Path) -> Result<(), String> {
     platform::write_entry(binary)
 }
 
+/// autostart_disabled reports whether the user turned the startup entry off in
+/// the settings. The marker keeps the app from offering the daemon installation
+/// again while the installation is still in place.
+#[cfg(windows)]
+pub fn autostart_disabled() -> bool {
+    platform::autostart_disabled()
+}
+
 /// register_at_launch registers the login item on the first launch of the
 /// packaged app. It leaves a login item that the user has to approve alone. The
 /// autostart entry of Windows belongs to the installer, so the toggle of the
@@ -492,7 +500,7 @@ mod platform {
 #[cfg(windows)]
 mod platform {
     use std::os::windows::ffi::OsStrExt;
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
 
     use windows_sys::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
     use windows_sys::Win32::System::Registry::{
@@ -504,6 +512,43 @@ mod platform {
     use crate::winutil::wide;
 
     use super::LoginItemStatus;
+
+    /// AUTOSTART_MARKER is the file that records that the user turned the
+    /// startup entry off.
+    const AUTOSTART_MARKER: &str = "autostart-disabled";
+
+    /// marker_path returns the marker file of the user data directory.
+    fn marker_path() -> Option<PathBuf> {
+        crate::daemon::data_dir()
+            .ok()
+            .map(|dir| dir.join(AUTOSTART_MARKER))
+    }
+
+    /// autostart_disabled reports whether the marker is present.
+    pub fn autostart_disabled() -> bool {
+        marker_path().is_some_and(|path| path.is_file())
+    }
+
+    /// set_disabled_marker writes or removes the marker.
+    fn set_disabled_marker(disabled: bool) -> Result<(), String> {
+        let Some(path) = marker_path() else {
+            return Ok(());
+        };
+        if !disabled {
+            if let Err(err) = std::fs::remove_file(&path)
+                && err.kind() != std::io::ErrorKind::NotFound
+            {
+                return Err(format!("the autostart marker cannot be removed: {err}"));
+            }
+            return Ok(());
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|err| format!("cannot create the data directory: {err}"))?;
+        }
+        std::fs::write(&path, b"off\n")
+            .map_err(|err| format!("the autostart marker cannot be written: {err}"))
+    }
 
     /// Key closes its handle when it leaves the scope.
     struct Key(HKEY);
@@ -532,7 +577,8 @@ mod platform {
     /// set writes or removes the `Run` entry of the daemon.
     pub fn set(enabled: bool) -> Result<(), String> {
         if !enabled {
-            return remove();
+            remove()?;
+            return set_disabled_marker(true);
         }
         let binary = crate::daemon::binary()
             .ok_or_else(|| "the daemon is not installed next to the app".to_string())?;
@@ -548,7 +594,8 @@ mod platform {
             .chain(std::iter::once(u16::from(b'"')))
             .chain(std::iter::once(0))
             .collect();
-        write(&command)
+        write(&command)?;
+        set_disabled_marker(false)
     }
 
     /// read returns the command of the `Run` entry, or None when the entry does

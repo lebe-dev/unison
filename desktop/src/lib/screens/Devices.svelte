@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Path,
     Platform,
     Role,
     type Device,
@@ -11,6 +12,7 @@
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
   import { errorText } from "../errors";
+  import { forgetShareRecipient } from "../fileShareRecipients";
   import { t } from "../i18n";
   import { mediated } from "../mediated.svelte";
   import NetworkIssue from "../NetworkIssue.svelte";
@@ -144,13 +146,18 @@
     const name = device.name || t("common.theDevice");
     const fromName = device.name || t("common.theDeviceGenitive");
     if (side === "local") {
-      return t(scope === "clipboard" ? "devices.flagLocalClipboard" : "devices.flagLocalFiles", {
+      return t(scope === "clipboard" ? "devices.allowLocalClipboard" : "devices.allowLocalFiles", {
         name: fromName,
       });
     }
-    return t(scope === "clipboard" ? "devices.flagPeerClipboard" : "devices.flagPeerFiles", {
+    return t(scope === "clipboard" ? "devices.allowPeerClipboard" : "devices.allowPeerFiles", {
       name,
     });
+  }
+
+  /** allowed reports a switch that lets an item through without confirmation. */
+  function allowed(device: Device, scope: Scope, side: Side): boolean {
+    return !confirmation.require(device, scope, side);
   }
 
   async function setConfirmation(
@@ -181,6 +188,53 @@
     notice = { kind: "error", text: failure };
   }
 
+  let automaticBusy = $state<string[]>([]);
+  let automaticChanged = $state<Record<string, boolean>>({});
+
+  /** automaticUpdateEnabled reports the switch the user set last, or the device one. */
+  function automaticUpdateEnabled(device: Device): boolean {
+    const changed = automaticChanged[device.deviceId];
+    return changed !== undefined ? changed : device.automaticClipboardUpdateEnabled;
+  }
+
+  function clearAutomaticChanged(id: string): void {
+    if (!(id in automaticChanged)) {
+      return;
+    }
+    const rest = { ...automaticChanged };
+    delete rest[id];
+    automaticChanged = rest;
+  }
+
+  async function setAutomaticUpdate(device: Device, enabled: boolean): Promise<void> {
+    const id = device.deviceId;
+    if (automaticBusy.includes(id)) {
+      return;
+    }
+    notice = null;
+    automaticBusy = [...automaticBusy, id];
+    automaticChanged = { ...automaticChanged, [id]: enabled };
+    try {
+      await client.setDeviceAutomaticClipboardUpdate({ deviceId: id, enabled });
+    } catch (error) {
+      clearAutomaticChanged(id);
+      automaticBusy = automaticBusy.filter((current) => current !== id);
+      notice = {
+        kind: "error",
+        text: errorText(error, t("devices.automaticClipboardUpdateFailed")),
+      };
+      return;
+    }
+    // The new value shows while the status reloads; then the status is the
+    // source again, so a change made elsewhere shows too.
+    try {
+      await daemon.refresh();
+    } finally {
+      clearAutomaticChanged(id);
+      automaticBusy = automaticBusy.filter((current) => current !== id);
+    }
+  }
+
   /** reconnect asks the daemon to dial an offline device again. */
   async function reconnect(device: Device): Promise<void> {
     await runBusy(t("devices.reconnectFailed"), async () => {
@@ -192,9 +246,19 @@
   async function revoke(device: Device): Promise<void> {
     await runBusy(t("devices.revokeFailed"), async () => {
       await client.revokeDevice({ deviceId: device.deviceId });
+      forgetShareRecipient(daemon.deviceID, device.deviceId);
       revoking = null;
       await daemon.refresh();
       return t("devices.revoked", { name: device.name || t("common.theDeviceGenitive") });
+    });
+  }
+
+  /** restore clears the inactivity restriction and reloads the device state. */
+  async function restore(device: Device): Promise<void> {
+    await runBusy(t("devices.restoreFailed"), async () => {
+      await client.restoreDevice({ deviceId: device.deviceId });
+      await daemon.refresh();
+      return t("devices.restored", { name: device.name || t("common.theDeviceGenitive") });
     });
   }
 
@@ -324,12 +388,17 @@
                           })}{/if}
                       </span>
                     </span>
-                    <span
-                      class="status"
-                      class:online={device.online}
-                      class:unreachable={device.unreachable && !device.online}
-                    >
-                      {statusText(device)}
+                    <span class="entry-side">
+                      {#if device.restricted}
+                        <span class="badge confirm">{t("devices.restricted")}</span>
+                      {/if}
+                      <span
+                        class="status"
+                        class:online={device.online}
+                        class:unreachable={device.unreachable && !device.online}
+                      >
+                        {statusText(device)}
+                      </span>
                     </span>
                   </button>
                 </li>
@@ -406,11 +475,32 @@
           {/if}
         {/if}
 
-        {#if device.protocolNewer}
+        {#if device.protocolNewer || device.protocolOlder}
           {@const protocolIssue = deviceProtocolIssue(device)}
           {#if protocolIssue}
             <NetworkIssue summary={protocolIssue.summary} hint={protocolIssue.hint} />
           {/if}
+        {/if}
+
+        {#if device.restricted}
+          <div class="panel restricted">
+            <h3>{t("devices.restrictedTitle")}</h3>
+            <p>
+              {t("devices.restrictedHint", {
+                name: device.name || t("common.theDevice"),
+              })}
+            </p>
+            <div class="toolbar">
+              <button
+                class="button primary"
+                type="button"
+                onclick={() => void restore(device)}
+                disabled={busy}
+              >
+                {t("devices.restore")}
+              </button>
+            </div>
+          </div>
         {/if}
 
         {#if introducing && introducingDevice}
@@ -424,8 +514,8 @@
         {/if}
 
         {#if device.role === Role.PERSONAL}
-          <div class="section" role="group" aria-label={t("devices.askBeforeTaking")}>
-            <h3 class="section-title">{t("devices.askBeforeTaking")}</h3>
+          <div class="section" role="group" aria-label={t("devices.allowWithoutAsking")}>
+            <h3 class="section-title">{t("devices.allowWithoutAsking")}</h3>
             <div class="list">
               {#each ["local", "peer"] as const as side (side)}
                 {@const name = device.name || t("common.theDevice")}
@@ -441,6 +531,7 @@
                     {/if}
                   </span>
                   {#each flags.filter((flag) => flag.side === side) as flag (`${flag.side}:${flag.scope}`)}
+                    {@const isAllowed = allowed(device, flag.scope, flag.side)}
                     <label class="switch-cell">
                       <span>
                         {flag.scope === "clipboard"
@@ -452,7 +543,7 @@
                         type="checkbox"
                         aria-label={flagLabel(device, flag.side, flag.scope)}
                         title={flagLabel(device, flag.side, flag.scope)}
-                        checked={confirmation.require(device, flag.scope, flag.side)}
+                        checked={isAllowed}
                         disabled={confirmation.isBusy(device.deviceId, flag.scope, flag.side) ||
                           (flag.side === "peer" && !device.online)}
                         onchange={(event) =>
@@ -460,9 +551,12 @@
                             device,
                             flag.scope,
                             flag.side,
-                            event.currentTarget.checked,
+                            !event.currentTarget.checked,
                           )}
                       />
+                      <small class="switch-state">
+                        {isAllowed ? t("devices.allowed") : t("devices.asks")}
+                      </small>
                     </label>
                   {/each}
                 </div>
@@ -484,6 +578,31 @@
             </div>
             <p class="section-footer">{t("devices.promptFooter")}</p>
           </div>
+
+          <div class="section">
+            <h3 class="section-title">{t("common.clipboard")}</h3>
+            <div class="list">
+              <div class="form-row">
+                <span class="label">
+                  {t("devices.automaticClipboardUpdate")}
+                  <small>
+                    {t("devices.automaticClipboardUpdateHint", {
+                      name: device.name || t("common.theDevice"),
+                    })}
+                  </small>
+                </span>
+                <input
+                  class="switch"
+                  type="checkbox"
+                  aria-label={t("devices.automaticClipboardUpdate")}
+                  title={t("devices.automaticClipboardUpdate")}
+                  checked={automaticUpdateEnabled(device)}
+                  disabled={automaticBusy.includes(device.deviceId)}
+                  onchange={(event) => void setAutomaticUpdate(device, event.currentTarget.checked)}
+                />
+              </div>
+            </div>
+          </div>
         {/if}
 
         <div class="section">
@@ -497,6 +616,12 @@
               <dt class="label">{t("devices.system")}</dt>
               <dd>{platformLabel(device.platform)}</dd>
             </div>
+            {#if device.online && pathLabel(device.path)}
+              <div class="form-row">
+                <dt class="label">{t("devices.path")}</dt>
+                <dd>{pathLabel(device.path)}</dd>
+              </div>
+            {/if}
             <div class="form-row">
               <dt class="label">{t("devices.deviceID")}</dt>
               <dd class="mono">{shortDeviceID(device.deviceId)}</dd>
@@ -514,6 +639,9 @@
               </div>
             {/if}
           </dl>
+          {#if device.online && device.path === Path.BLUETOOTH}
+            <p class="section-footer">{t("devices.bluetoothTextOnly")}</p>
+          {/if}
         </div>
 
         {#if revoking === device.deviceId}
@@ -711,6 +839,14 @@
     white-space: nowrap;
   }
 
+  .entry-side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 3px;
+  }
+
   .status {
     flex: none;
     font-size: 11px;
@@ -795,6 +931,12 @@
     gap: 6px;
     font-size: 12px;
     color: var(--secondary);
+    white-space: nowrap;
+  }
+
+  .section .form-row {
+    flex-wrap: wrap;
+    row-gap: 6px;
   }
 
   .switch-cell + .switch-cell {
@@ -812,5 +954,14 @@
 
   .revoke p {
     margin: 0;
+  }
+
+  .restricted h3 {
+    color: var(--warn);
+  }
+
+  .restricted p {
+    margin: 0;
+    color: var(--secondary);
   }
 </style>

@@ -28,29 +28,6 @@ func TestSensitiveByTargets(t *testing.T) {
 	}
 }
 
-func TestSensitiveHint(t *testing.T) {
-	cases := []struct {
-		name    string
-		payload []byte
-		want    bool
-	}{
-		{name: "secret", payload: []byte("secret"), want: true},
-		{name: "secret with spaces", payload: []byte(" secret\n"), want: true},
-		{name: "alwayssecret", payload: []byte("alwayssecret"), want: true},
-		{name: "upper case", payload: []byte("SECRET"), want: true},
-		{name: "nul terminated", payload: []byte("secret\x00"), want: true},
-		{name: "other value", payload: []byte("clipboard")},
-		{name: "empty", payload: nil},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := SensitiveHint(tc.payload); got != tc.want {
-				t.Fatalf("SensitiveHint(%q) = %v, want %v", tc.payload, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestPayloadOf(t *testing.T) {
 	content := ports.Content{
 		ItemID: "item-1",

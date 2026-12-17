@@ -37,6 +37,10 @@ type Policy interface {
 	DecideShare(ctx context.Context, peer model.DeviceID, size int64) (trust.Decision, error)
 }
 
+// SendGuard reports whether the live path of a peer can carry a file offer. A
+// non-nil error refuses the offer to that peer.
+type SendGuard func(ctx context.Context, peer model.DeviceID) error
+
 // Sink writes an incoming file. The service reads the payload from the blob
 // store and hands the reader over; the file name is already sanitized.
 type Sink interface {
@@ -63,6 +67,10 @@ type Options struct {
 	// Policy applies the network policy to the offers of a peer the trust
 	// store accepts at once. Such offers are accepted when nil.
 	Policy Policy
+	// SendGuard reports whether the live path of a peer cannot carry the files
+	// of an offer, for example a bearer that carries clipboard text only. The
+	// offer to that peer is refused with the returned error.
+	SendGuard SendGuard
 	// Settings holds the downloads directory. The user downloads directory is
 	// used when nil.
 	Settings *store.Settings
@@ -89,6 +97,7 @@ type Service struct {
 	trust     Trust
 	fetcher   *transfer.Fetcher
 	policy    Policy
+	guard     SendGuard
 	settings  *store.Settings
 	downloads string
 	sink      Sink
@@ -161,6 +170,7 @@ func New(opts Options) (*Service, error) {
 		trust:      opts.Trust,
 		fetcher:    opts.Fetcher,
 		policy:     opts.Policy,
+		guard:      opts.SendGuard,
 		settings:   opts.Settings,
 		downloads:  opts.Downloads,
 		sink:       opts.Sink,

@@ -226,6 +226,8 @@ func (s *Session) ready() error {
 		return ErrClosed
 	case !s.opened:
 		return ErrNotOpen
+	case !s.admitted:
+		return ErrNotAdmitted
 	}
 	return nil
 }
@@ -272,6 +274,9 @@ func (s *Session) acceptTransfers() {
 func (s *Session) serveRequest(stream *quic.Stream) {
 	defer observability.Recover()
 	defer s.requestLoad.Add(-1)
+	if !s.isAdmitted() {
+		return
+	}
 	// Both directions have to end for the stream to release its slot of the
 	// connection: the handler is done with the request, so the rest of the read
 	// side is dropped.
@@ -312,6 +317,9 @@ func (s *Session) serveTransfer(stream *quic.ReceiveStream) {
 	defer observability.Recover()
 	defer s.transferLoad.Add(-1)
 	defer stream.CancelRead(quic.StreamErrorCode(0))
+	if !s.isAdmitted() {
+		return
+	}
 
 	frames := newFrameReader(stream)
 	header, err := s.readHeader(stream, frames)

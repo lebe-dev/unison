@@ -1,6 +1,6 @@
 # Keyboard bridge
 
-The Unison Android app can serve as the transport of a keyboard that is built by the same vendor.
+The Unison Android app can serve as the transport of a trusted keyboard such as V-Board.
 The keyboard hands the local clipboard to the app and receives the items that arrive from the other
 devices of the user. The whole contract is a small AIDL interface in the `app.unison.bridge`
 package: the keyboard never talks to the network, never opens the database and never sees a key.
@@ -28,8 +28,8 @@ tile and its own screen.
 
 ## What the integration does not do
 
-- It does not transfer anything by itself. Both parts have to be installed and signed with the same
-  key.
+- It does not transfer anything by itself. Both parts must be installed and trust each other's
+  signing certificate.
 - It does not carry files out of the phone. The app publishes text, HTML and images; an item that
   carries files can be received and opened, file by file.
 - It does not read the clipboard for the keyboard. Android lets an app read the clipboard only while
@@ -46,32 +46,34 @@ tile and its own screen.
 
 | Requirement | Detail |
 |-------------|--------|
-| Unison | Installed, package `app.unison`, version 0.1.0 or newer |
-| Signing key | The keyboard and Unison signed with the same certificate |
+| Unison | Installed as `app.unison`; independent signing keys require a build with the bridge allowlist |
+| Signing key | Same key as Unison, or a package and SHA-256 signing certificate on Unison's allowlist |
 | Android | API 29 or newer for the keyboard |
 | Pairing | At least one Personal device of the user, otherwise nothing arrives and nothing leaves |
 | Synchronization | Not paused; see the pause section |
 
-The permission of the service is declared with `protectionLevel="signature"`. A keyboard signed with
-another certificate is refused by the system at bind time, and a keyboard that gets past the
-permission is checked again by the app on every call.
+Binding does not authorize the keyboard. Unison checks the calling UID on every AIDL call. It
+accepts its own UID, a package signed with its own key, or a package whose name and certificate
+SHA-256 match an allowlist entry. The allowlist includes the release V-Board package
+(`ru.tinyops.android.vboard`). The keyboard must also verify the signing certificate of `app.unison`
+before binding, using a pinned Unison release certificate or a matching key for local builds.
 
 ### Checking the signing key
 
-Both APKs have to be signed with the same certificate. Compare the SHA-256 digest of the signer:
+Inspect the SHA-256 digest of each APK's signer:
 
 ```sh
 apksigner verify --print-certs path/to/unison.apk
 apksigner verify --print-certs path/to/keyboard.apk
 ```
 
-The line `Signer #1 certificate SHA-256 digest` has to be the same. Debug builds taken from the same
-machine already match, because Gradle signs every debug build with `~/.android/debug.keystore`. A
-build from another machine, another user account or a release keystore needs the same key as the
-Unison build it talks to.
+The `Signer #1 certificate SHA-256 digest` values can match (for example, when both debug builds use
+`~/.android/debug.keystore`). For independently signed release builds, check them against these pins:
 
-`app.unison` is the only package name that matters. A debug build and a release build of Unison
-replace each other, because both use that package, and the bridge always talks to the installed one.
+- Unison (`app.unison`): `bf2d2d45bde27de295f551ffdab0be7a474342c9aaecf89b274c1c4738a768c0`
+- V-Board (`ru.tinyops.android.vboard`): `27b68e6435698b4f7b93e683532c5f4664972e4534f01315ae8088edd141b25b`
+
+Keep both release keys unchanged so users can update each app in place.
 
 ## The contract artifact
 
@@ -147,29 +149,23 @@ contract the copy describes, so update the copy when the app starts to serve a n
 
 ## Manifest
 
-The keyboard needs the permission of the service and a package visibility declaration:
+The keyboard only needs a package visibility declaration directly under `<manifest>`:
 
 ```xml
-<uses-permission android:name="app.unison.permission.BRIDGE" />
-
 <queries>
     <package android:name="app.unison" />
 </queries>
 ```
 
-The permission is declared by Unison. A keyboard that declares it while Unison is absent installs
-normally and simply never gets the permission. The `<queries>` element makes Unison visible to
-`PackageManager` and to the service resolution from API 30; without it the keyboard cannot tell
-whether Unison is installed or open its settings page. Both elements are children of `<manifest>`,
-next to `<application>`.
+The `<queries>` element makes Unison visible for signer verification and service resolution on
+Android 11 and newer. The legacy `app.unison.permission.BRIDGE` is no longer required.
 
 No `INTERNET` permission and no foreground service of the keyboard are involved.
 
 ## Connecting
 
-The service is `app.unison.service.BridgeService` in the package `app.unison`, with the action
-`app.unison.bridge.BIND`. Bind with an explicit component, never with the action alone, so the
-intent cannot be answered by another app:
+After verifying the signer of `app.unison`, bind to `app.unison.service.BridgeService` with the action
+`app.unison.bridge.BIND`. Always use an explicit component so another package cannot answer:
 
 ```kotlin
 val intent = Intent(BridgeContract.ACTION_BIND)
@@ -178,8 +174,8 @@ val bound = bindService(intent, connection, Context.BIND_AUTO_CREATE)
 ```
 
 `bindService` returns `false` when the system cannot find the service, which is the usual outcome
-when Unison is not installed or not visible to the keyboard. It throws `SecurityException` when
-Unison is installed but the keyboard does not hold the signature permission.
+when Unison is not installed or not visible to the keyboard. Older Unison builds still require the
+legacy signature permission and can throw `SecurityException` during binding.
 
 Use `Context.BIND_AUTO_CREATE` alone. Do not add `BIND_ABOVE_CLIENT`, `BIND_WAIVE_PRIORITY` or a
 foreground binding: the app starts its own foreground service when it needs one, and the bridge
@@ -194,9 +190,8 @@ The service connection has to deal with four things:
   service instance: the listener has to be registered again.
 - **An update.** `onBindingDied` means the binding is dead for good, which happens when the app is
   updated. Unbind and bind again.
-- **A refusal.** `SecurityException` from the version check or from a call means the signatures
-  differ, or the permission was revoked by a reinstall with another key. There is nothing to retry
-  until the app is reinstalled.
+- **A refusal.** `SecurityException` from the version check or a call means Unison did not trust
+  the caller. Check its package and signing certificate against the trust rules above.
 
 ```kotlin
 private val connection = object : ServiceConnection {
@@ -931,7 +926,7 @@ files by default. Past it, the item disappears.
 | No device online | `onlinePeers` is 0, publishes are accepted | Nothing; the item reaches the device when it connects |
 | Paused | `paused` is true, publishes are refused with `PUBLISH_PAUSED` | Skip the capture, show the pause in the UI |
 | Core stopped | `onlinePeers` is 0, `recentRemoteItems` is empty | Register a listener, publish or set a pause; the app starts its core on demand |
-| Refused | `SecurityException` | The signatures differ, see the requirements |
+| Refused | `SecurityException` | The caller is not trusted, see the requirements |
 
 Publishing with no device online is not an error: the item is recorded in the history of the phone
 and is synchronized when a Personal device connects, within the lifetime of the item. The desktop
@@ -942,7 +937,7 @@ clipboard is not touched on the way, only the history travels.
 - The bridge carries content, not metadata about a person. Do not log the text, the file names or the
   preview: an id, a kind and a size are enough for a debug line.
 - The keyboard is the trusted peer of the app. It reads the clipboard and decides what to publish;
-  the signature permission and the caller check only make sure that no other app takes its place.
+  both apps verify signing certificates so another app cannot take their place.
 - The app checks the signature of the caller by uid on every call, not only at bind time, because a
   package can be replaced while a binding is alive.
 - Do not keep a copy of an item after the user committed it. Write the bytes for `commitContent` into
@@ -1512,8 +1507,8 @@ client.setPaused(-1L)                                        // until resumed
 
 ### Building and installing both apps
 
-Both APKs have to be signed with the same certificate, which is automatic when both are built on the
-same machine with the default debug keystore.
+For local testing, build both APKs on the same machine with the default debug keystore. For release
+testing, install the two independently signed APKs and compare their certificates with the pins.
 
 ```sh
 # Unison, from its checkout.
@@ -1525,7 +1520,7 @@ adb install -r android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ```sh
-# Both signers have to print the same digest.
+# Local debug builds should print the same digest.
 apksigner verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk
 apksigner verify --print-certs app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -1578,8 +1573,8 @@ working bridge without a restart of the keyboard.
 | Symptom | Likely cause | What to do |
 |---------|--------------|------------|
 | `bindService` returns false | Unison is not installed, or the `<queries>` element is missing | Install Unison, add the package to `<queries>`, retry on a package broadcast |
-| `SecurityException` from `bindService` | The permission is not granted: another signing key or a revoked permission | Compare the signer digests, reinstall both with the same key |
-| `SecurityException` from a call | The app refuses the uid, which means the signatures differ | Same check as above; a package replaced under a live binding has to be rebound |
+| `SecurityException` from `bindService` | An older Unison build still requires the signature permission | Update Unison before using a keyboard signed with a different key |
+| `SecurityException` from a call | Unison does not trust the calling UID's packages and signers | Check the keyboard package and digest; rebind after a package update |
 | `onServiceConnected` is never called | The binding was not made, or the component name is wrong | Use `ComponentName(BridgeContract.PACKAGE, BridgeContract.SERVICE_CLASS)` and `BIND_AUTO_CREATE` |
 | No callbacks at all | No listener registered, or it was registered before the app was ready | Register in `onServiceConnected` after the version check, and register again on every reconnect |
 | Callbacks stop after an update of Unison | The old binder is dead | Rebind in `onBindingDied`, and register the listener again |

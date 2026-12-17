@@ -98,6 +98,25 @@ func (s *Service) UpdateSettings(ctx context.Context, req *connect.Request[local
 			return nil, errorOf(err)
 		}
 	}
+	if value := req.Msg.BluetoothEnabled; value != nil {
+		if err := s.node.SetBluetoothEnabled(ctx, *value); err != nil {
+			return nil, errorOf(err)
+		}
+	}
+	if value := req.Msg.BluetoothPreferText; value != nil {
+		if err := s.node.SetBluetoothPreferText(ctx, *value); err != nil {
+			return nil, errorOf(err)
+		}
+	}
+	if value := req.Msg.InactivityThresholdDays; value != nil {
+		if *value <= 0 || *value > trust.MaxInactivityThresholdDays {
+			return nil, connect.NewError(connect.CodeInvalidArgument,
+				fmt.Errorf("inactivity threshold must be between 1 and %d days", trust.MaxInactivityThresholdDays))
+		}
+		if err := s.node.SetInactivityThresholdDays(ctx, int(*value)); err != nil {
+			return nil, errorOf(err)
+		}
+	}
 	if err := s.applyPolicy(ctx, req.Msg); err != nil {
 		return nil, errorOf(err)
 	}
@@ -150,6 +169,18 @@ func (s *Service) settings(ctx context.Context) (*localv1.Settings, error) {
 	if err != nil {
 		return nil, err
 	}
+	bluetoothEnabled, err := s.node.BluetoothEnabled(ctx)
+	if err != nil {
+		return nil, err
+	}
+	bluetoothPreferText, err := s.node.BluetoothPreferText(ctx)
+	if err != nil {
+		return nil, err
+	}
+	inactivityThresholdDays, err := s.node.InactivityThresholdDays(ctx)
+	if err != nil {
+		return nil, err
+	}
 	settings := &localv1.Settings{
 		DeviceName:              stored,
 		RequireConfirmation:     self.Clipboard,
@@ -160,6 +191,9 @@ func (s *Service) settings(ctx context.Context) (*localv1.Settings, error) {
 		StripTracking:           stripTracking,
 		JournalEnabled:          s.journal.Enabled(),
 		AllowRemoteSettings:     allowRemote,
+		BluetoothEnabled:        bluetoothEnabled,
+		BluetoothPreferText:     bluetoothPreferText,
+		InactivityThresholdDays: int64(inactivityThresholdDays),
 	}
 	fillPolicy(settings, s.node.Policy().Config())
 	fillHistoryTTLs(settings, s.node.TTLs())

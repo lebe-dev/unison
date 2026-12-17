@@ -55,6 +55,7 @@ func (a *app) policy(ctx context.Context, args []string) error {
 		return err
 	}
 	a.field("relay limit", sizeText(uint64(settings.GetRelayMaxSizeBytes())))
+	a.field("bluetooth limit", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
 	return nil
 }
 

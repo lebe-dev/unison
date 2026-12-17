@@ -65,7 +65,7 @@ The facade keeps one core per process: a second `Start` fails, and `Stop` waits 
 
 ## Ports on Android
 
-The facade supplies all four ports, so the core does not know that it runs in an app:
+The facade supplies all four required ports, so the core does not know that it runs in an app:
 
 - **Clipboard.** The core cannot watch the clipboard in the background, so `Watch` reports nothing
   and never fails. The app reads the clipboard when it has focus and calls `SubmitClip`; incoming
@@ -82,13 +82,50 @@ The facade supplies all four ports, so the core does not know that it runs in an
   a copy of the app directory cannot be read.
 - **Clock.** The system clock.
 
+The optional `Bluetooth` port is implemented by the app as well. The core only starts a radio
+session when the setting is on, and a device without BLE hardware or with a denied permission
+reports that state instead of failing.
+
+## Bluetooth
+
+The BLE backend lives in `app.unison.bluetooth` and implements the `ports.Bluetooth` contract over
+the gomobile bridge. One Bluetooth thread decodes every bridge message and answers every send once,
+and the backend is created before `Mobile.start`, reports its state right after it and is released
+with the foreground service. The peripheral publishes the service UUID in a connectable legacy
+advertisement, without a device name or transmit power, negotiates the ATT MTU and applies the `0x04`
+report. The central scans by service UUID, reads the metadata of a candidate, requests the MTU,
+subscribes the downlink and reports the payload before it sends a fragment. The advertisement
+restarts 300 ms after a disconnect.
+
+The app runs from Android 10 (API 29). On Android 12 and newer the three Nearby devices permissions
+`BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE` and `BLUETOOTH_CONNECT` are requested after the user turns
+the switch on, and the scan is declared `neverForLocation`. Before Android 12 the install time
+Bluetooth permissions and `ACCESS_FINE_LOCATION` are used, because scanning requires the location
+permission there. BLE is an optional hardware feature of the manifest. A permission change has no
+system callback, so the backend reads the state at service start, on adapter broadcasts and when the
+app calls `UnisonService.refreshBluetooth` after returning from a system screen.
+
+The first run screen has a Bluetooth opt-in that starts off. Settings has a Bluetooth page after
+Network and the relay with the master switch, the prefer text switch, a live state line and the
+recovery action: allow the permission or open the app settings after a permanent denial, open the
+system Bluetooth settings when the adapter is off, and show the backend detail when the session
+cannot start. The switches only mirror the core settings, so an existing install stays off. The path
+label "Bluetooth" appears on the devices screen, in the history row of the origin device and in the
+share screen, and the page states that the path carries text only. See [Bluetooth](bluetooth.md) for
+the states, the limits and the troubleshooting.
+
+
 ## Dashboard
 
 The app opens on the dashboard, the first destination of the bottom bar. It shows the newest items
-of the history in three tabs: images as a grid of thumbnails, files as a list with names and sizes,
-and text as snippets. Each tab asks the local API for at most the configured number of items, and
-the pixels arrive through `GetHistoryThumbnail`; the core decodes the image in pure Go, so no image
-payload of a peer reaches a platform decoder.
+of the history in four tabs: screenshots first, other images as a grid of thumbnails, files as a
+list with names and sizes, and text as snippets. Each tab asks the local API for at most the
+configured number of items. Screenshot and image requests use opposite screenshot filters, so an
+entry belongs to exactly one of them. Pixels arrive through `GetHistoryThumbnail`; the core decodes
+the image in pure Go, so no image payload of a peer reaches a platform decoder.
+
+Android marks a shared image as a screenshot from its display name or MediaStore relative path and
+passes the flag to the mobile core separately from the file bytes.
 
 A tap on an image opens a fullscreen viewer with pinch zoom, drag to pan and a double tap that
 toggles between 1x and 2.5x; the close button and the system back return to the grid. A tap on a file
@@ -106,6 +143,14 @@ the settings file. A thumbnail is requested at 256 px for a tile and 1024 px for
 viewer; `GetHistoryThumbnail` answers up to 8 MiB, while every other response stays at 1 MiB.
 
 Android has no drag and drop out of an application, so the dashboard does not offer it.
+
+## Bottom bar
+
+The bar always keeps the dashboard, the devices and the settings. The inbox and the history are
+optional: the user hides them on the This device page of the settings, and the choice lives in the
+`unison.settings` shared preferences under `navigation.hidden`. A hidden inbox comes back while
+requests wait for an answer, so the bar shows the badge with their number. The open screen stays in
+the bar even when the user hid it, so the bar never loses the selected item.
 
 ## Updates
 
@@ -142,6 +187,7 @@ lifetime of the app:
 
 - it starts the core with the files directory and the device name of the settings, and stops a
   leftover core before a new one starts;
+- it creates the Bluetooth backend before the core and releases it with the service;
 - it stops the core when the service is destroyed;
 - it shows the device name and the number of online devices in an ongoing notification on the
   `service` channel;
@@ -167,6 +213,19 @@ the device name under `device.name`. The core reads the network conditions from 
 | `requests` | high | an offer that waits for a decision |
 | `confirmations` | high | a held clipboard item |
 | `clipboard` | low, silent | an item that only arrived as metadata |
+
+## Inactivity restriction
+
+Settings > Clipboard has the inactivity threshold of Personal devices, a positive whole number of
+days with a default of 7. The screen reads it with `GetSettings` and saves it with
+`UpdateSettings`; the field shows the value returned by the core, refuses empty, fractional,
+negative and zero input before a call, and a failed save keeps the stored value and shows a notice.
+
+The Devices screen marks restricted Personal devices, and the device page explains the restriction
+and offers `Restore trust`, which calls `RestoreDevice`. The restriction shown always comes from the
+local `Device.restricted` state of the core. The app changes it only after a successful response,
+then reloads the status; a failed restore keeps the device marked as restricted. A device update
+event reloads the list.
 
 ## Clipboard
 
@@ -208,9 +267,32 @@ cancels its notification.
 ## Share target
 
 `ShareActivity` is the share target of other apps. It accepts streams from `content://` URIs and
-text, lists the online Personal devices for both and the Friends devices for files, and hands every
+text, lists the paired devices for files and the online Personal devices for text, and hands every
 file to the core with `SubmitFile`. It reads its content again when another share arrives while it
 is open, and the devices again when it comes back to the front. The limit is 32 files.
+
+For file shares the confirmed recipient checkboxes are remembered per local device ID in the
+app-private `unison.settings` SharedPreferences under `share.file_recipients.<localDeviceId>` as a
+set of peer device IDs. An absent record gives the first-share defaults: online Personal devices are
+checked and Friends stay unchecked. A saved selection, including an empty one, is restored after a
+successful running core status and is intersected with paired non-revoked devices; saved offline
+devices stay checked as disabled rows. Active checkbox edits survive status refreshes and activity
+recreation. A replacement share intent resets the draft and initializes a fresh one, and stale loads
+are ignored. Canceling, clearing, or replacing an unconfirmed draft keeps the last confirmed
+selection.
+
+Pressing Send with at least one checked online eligible device saves the checked paired non-revoked
+IDs, including offline ones, off the UI thread before dispatch, then passes only the checked online
+IDs to `ShareSender` and closes the screen. A send failure or partial result does not change the
+saved selection, and nothing is saved or sent when no checked online device is eligible. Text shares
+never read or write the file-share preference and keep sending to every online Personal device.
+
+A successful local revoke and every successful running core status refresh, in the app state and in
+the share target, remove saved IDs that are no longer paired or are revoked, including while the
+picker is closed, and drop them from the active draft. Paired offline devices are kept. Pruning the
+last ID keeps a saved empty set instead of returning to the first-share defaults. Failed, loading,
+and stopped status reads leave the saved selection untouched; a running status with an empty paired
+list clears every saved ID.
 
 ## Pairing
 
@@ -220,7 +302,7 @@ never pairs on its own: the app asks once more and names the role the other devi
 
 ## Keyboard bridge
 
-The app serves an AIDL interface to keyboard apps that are signed with the same key. The contract
+The app serves an AIDL interface to trusted keyboard apps. The contract
 lives in `android/bridge-aidl` and is frozen: new methods are only appended, and a caller reads
 `protocolVersion()` before it uses methods it does not know.
 
@@ -229,11 +311,12 @@ lives in `android/bridge-aidl` and is frozen: new methods are only appended, and
 | Package | `app.unison` |
 | Bind action | `app.unison.bridge.BIND` |
 | Service | `app.unison.service.BridgeService` |
-| Permission | `app.unison.permission.BRIDGE` (signature) |
+| Authorization | Calling UID and signer checked on every AIDL call |
 | Protocol version | 2 |
 
-The service checks on every call that the caller is this app or a package signed with one of its
-certificates. Text and HTML travel as parcels; a binary is passed as a pipe, up to 16 MiB. A publish
+The caller must be Unison itself, a package signed with its key, or a package whose name and
+SHA-256 signing certificate match the allowlist (which includes release V-Board). Text and HTML
+travel as parcels; a binary is passed as a pipe, up to 16 MiB. A publish
 reports its outcome through `IPublishCallback`, and a registered listener receives incoming items and
 the pause state.
 

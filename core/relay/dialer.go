@@ -594,7 +594,7 @@ func (d *Dialer) logProtocol(transport Transport, version uint32) {
 			"client_protocol_version", protocol.Version,
 		)
 	case protocol.PeerOlder:
-		d.log.Debug("relay runs an older protocol version",
+		d.log.Warn("relay runs an older protocol version and needs an update",
 			"transport", transport,
 			"relay_protocol_version", version,
 			"client_protocol_version", protocol.Version,

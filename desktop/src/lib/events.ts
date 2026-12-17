@@ -1,7 +1,7 @@
 import { EventKind } from "./api/gen/unison/local/v1/local_pb";
 import { translate, type MessageKey } from "./i18n";
 
-const LABELS: Record<number, MessageKey> = {
+const LABELS: Partial<Record<number, MessageKey>> = {
   [EventKind.PEER_ONLINE]: "events.peerOnline",
   [EventKind.PEER_OFFLINE]: "events.peerOffline",
   [EventKind.CLIPBOARD]: "events.clipboard",

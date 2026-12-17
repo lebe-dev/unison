@@ -10,8 +10,10 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.unison.R
 import app.unison.history.HistoryText
@@ -41,7 +43,7 @@ class DashboardScreenTest {
         setContent(dashboard = DashboardState(loaded = true))
 
         DashboardTab.entries.forEach { tab ->
-            compose.onNodeWithTag(tabTag(tab)).assertIsDisplayed()
+            compose.onNodeWithTag(tabTag(tab)).performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -52,7 +54,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images =
+                    screenshots =
                         listOf(
                             entry(id = "1", kind = Local.Kind.KIND_IMAGE),
                             entry(id = "2", kind = Local.Kind.KIND_IMAGE),
@@ -75,7 +77,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
                 ),
         )
 
@@ -92,7 +94,7 @@ class DashboardScreenTest {
                 ),
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
 
         compose.onNodeWithText("notes.txt").assertIsDisplayed()
         compose
@@ -110,21 +112,40 @@ class DashboardScreenTest {
                 ),
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithText("hello world").assertIsDisplayed()
+    }
+
+    @Test
+    fun textEntriesHideTheirSecrets() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    text = listOf(entry(id = "1", kind = Local.Kind.KIND_TEXT, text = "password=hunter2")),
+                ),
+        )
+
+        selectTab(DashboardTab.TEXT)
+
+        compose.onNodeWithText("password=••••••").assertIsDisplayed()
+        compose.onNodeWithText("hunter2", substring = true).assertDoesNotExist()
     }
 
     @Test
     fun emptyTabsAreExplained() {
         setContent(dashboard = DashboardState(loaded = true))
 
+        compose.onNodeWithText(testString(R.string.dashboard_empty_screenshots)).assertIsDisplayed()
+
+        selectTab(DashboardTab.IMAGES)
         compose.onNodeWithText(testString(R.string.dashboard_empty_images)).assertIsDisplayed()
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
         compose.onNodeWithText(testString(R.string.dashboard_empty_files)).assertIsDisplayed()
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithText(testString(R.string.dashboard_empty_text)).assertIsDisplayed()
     }
 
@@ -140,7 +161,7 @@ class DashboardScreenTest {
             onCopy = { copied = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
 
         compose.onNodeWithTag(PREVIEW_TAG).assertIsDisplayed()
@@ -155,7 +176,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
             thumbnail = { _, _ -> Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap() },
         )
@@ -174,7 +195,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE, complete = false)),
                 ),
             onDownload = { downloaded = it },
         )
@@ -191,7 +212,7 @@ class DashboardScreenTest {
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
             thumbnail = { _, _ -> Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap() },
         )
@@ -213,12 +234,60 @@ class DashboardScreenTest {
     }
 
     @Test
+    fun fullscreenViewerMovesBetweenImagesWithTheButtons() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    screenshots =
+                        listOf(
+                            entry(id = "1", kind = Local.Kind.KIND_IMAGE),
+                            entry(id = "2", kind = Local.Kind.KIND_IMAGE),
+                        ),
+                ),
+            thumbnail = { _, _ ->
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
+            },
+        )
+        compose.onNodeWithTag(itemTag(image(id = "1"))).performClick()
+
+        compose.onNodeWithText(counter(1, 2)).assertIsDisplayed()
+        compose.onNodeWithTag(FULLSCREEN_NEXT_TAG).performClick()
+        compose.onNodeWithText(counter(2, 2)).assertIsDisplayed()
+        compose.onNodeWithTag(FULLSCREEN_PREVIOUS_TAG).performClick()
+        compose.onNodeWithText(counter(1, 2)).assertIsDisplayed()
+    }
+
+    @Test
+    fun fullscreenViewerSwipesBetweenImages() {
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    screenshots =
+                        listOf(
+                            entry(id = "1", kind = Local.Kind.KIND_IMAGE),
+                            entry(id = "2", kind = Local.Kind.KIND_IMAGE),
+                        ),
+                ),
+            thumbnail = { _, _ ->
+                Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888).asImageBitmap()
+            },
+        )
+        compose.onNodeWithTag(itemTag(image(id = "1"))).performClick()
+
+        compose.onNodeWithTag(FULLSCREEN_TAG).performTouchInput { swipeLeft() }
+
+        compose.onNodeWithText(counter(2, 2)).assertIsDisplayed()
+    }
+
+    @Test
     fun imageLongPressOpensTheMenuInsteadOfTheViewer() {
         setContent(
             dashboard =
                 DashboardState(
                     loaded = true,
-                    images = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
+                    screenshots = listOf(entry(id = "1", kind = Local.Kind.KIND_IMAGE)),
                 ),
         )
 
@@ -238,7 +307,7 @@ class DashboardScreenTest {
                 ),
             devices = listOf(device(id = "mac", name = "Mac")),
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
 
@@ -259,7 +328,7 @@ class DashboardScreenTest {
                 ),
             onCopy = { copied = it },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_COPY_TAG).performClick()
@@ -279,7 +348,7 @@ class DashboardScreenTest {
             devices = listOf(device(id = "mac", name = "Mac")),
             onSend = { item, deviceId -> sent = item.item.id to deviceId },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_SEND_TAG).performClick()
@@ -298,7 +367,7 @@ class DashboardScreenTest {
                     text = listOf(entry(id = "1", kind = Local.Kind.KIND_TEXT)),
                 ),
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_SEND_TAG).performClick()
@@ -317,7 +386,7 @@ class DashboardScreenTest {
                 ),
             onDelete = { deleted = it },
         )
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
 
         compose.onNodeWithTag(itemTag(text(id = "1"))).performTouchInput { longClick() }
         compose.onNodeWithTag(MENU_DELETE_TAG).performClick()
@@ -342,11 +411,55 @@ class DashboardScreenTest {
             onDownload = { downloaded = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.FILES)).performClick()
+        selectTab(DashboardTab.FILES)
         compose.onNodeWithTag(itemTag(file(id = "1"))).performClick()
         compose.onNodeWithTag(PREVIEW_DOWNLOAD_TAG).performClick()
 
         assertEquals("1", downloaded?.item?.id)
+    }
+
+    @Test
+    fun filePreviewOffersShowInFolder() {
+        var revealed: Local.HistoryItem? = null
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    files = listOf(entry(id = "1", kind = Local.Kind.KIND_FILES)),
+                ),
+            onShowInFolder = { revealed = it },
+        )
+
+        selectTab(DashboardTab.FILES)
+        compose.onNodeWithTag(itemTag(file(id = "1"))).performClick()
+        compose.onNodeWithTag(PREVIEW_SHOW_IN_FOLDER_TAG).performClick()
+
+        assertEquals("1", revealed?.item?.id)
+    }
+
+    @Test
+    fun contextMenuOffersShowInFolderForFilesOnly() {
+        var revealed: Local.HistoryItem? = null
+        setContent(
+            dashboard =
+                DashboardState(
+                    loaded = true,
+                    files = listOf(entry(id = "file-1", kind = Local.Kind.KIND_FILES)),
+                    text = listOf(entry(id = "text-1", kind = Local.Kind.KIND_TEXT)),
+                ),
+            onShowInFolder = { revealed = it },
+        )
+
+        selectTab(DashboardTab.TEXT)
+        compose.onNodeWithTag(itemTag(text(id = "text-1"))).performTouchInput { longClick() }
+        compose.onNodeWithTag(MENU_SHOW_IN_FOLDER_TAG).assertDoesNotExist()
+        compose.onNodeWithTag(MENU_COPY_TAG).performClick()
+
+        selectTab(DashboardTab.FILES)
+        compose.onNodeWithTag(itemTag(file(id = "file-1"))).performTouchInput { longClick() }
+        compose.onNodeWithTag(MENU_SHOW_IN_FOLDER_TAG).performClick()
+
+        assertEquals("file-1", revealed?.item?.id)
     }
 
     @Test
@@ -362,7 +475,7 @@ class DashboardScreenTest {
             onApply = { applied = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
         compose.onNodeWithTag(PREVIEW_APPLY_TAG).performClick()
 
@@ -381,7 +494,7 @@ class DashboardScreenTest {
             onDelete = { deleted = it },
         )
 
-        compose.onNodeWithTag(tabTag(DashboardTab.TEXT)).performClick()
+        selectTab(DashboardTab.TEXT)
         compose.onNodeWithTag(itemTag(entry(id = "1", kind = Local.Kind.KIND_TEXT).item)).performClick()
         compose.onNodeWithText(testString(R.string.action_delete)).performClick()
 
@@ -425,6 +538,7 @@ class DashboardScreenTest {
         onSend: (Local.HistoryItem, String) -> Unit = { _, _ -> },
         onApply: (Local.HistoryItem) -> Unit = {},
         onDownload: (Local.HistoryItem) -> Unit = {},
+        onShowInFolder: (Local.HistoryItem) -> Unit = {},
         onDelete: (Local.HistoryItem) -> Unit = {},
     ) {
         compose.setContent {
@@ -440,6 +554,7 @@ class DashboardScreenTest {
                             onSend = onSend,
                             onApply = onApply,
                             onDownload = onDownload,
+                            onShowInFolder = onShowInFolder,
                             onDelete = onDelete,
                         ),
                     held = held,
@@ -449,11 +564,17 @@ class DashboardScreenTest {
         }
     }
 
+    /** Opens a tab, scrolling the row sideways when the label is out of view. */
+    private fun selectTab(tab: DashboardTab) {
+        compose.onNodeWithTag(tabTag(tab)).performScrollTo().performClick()
+    }
+
     private fun entry(
         id: String,
         kind: Local.Kind,
         size: Long = 11,
         complete: Boolean = true,
+        text: String = "hello world",
     ): Local.HistoryItem {
         val representation =
             when (kind) {
@@ -462,7 +583,7 @@ class DashboardScreenTest {
                         .newBuilder()
                         .setMimeType("text/plain")
                         .setSize(size)
-                        .setInlineBytes(ByteString.copyFromUtf8("hello world"))
+                        .setInlineBytes(ByteString.copyFromUtf8(text))
                         .build()
                 Local.Kind.KIND_FILES ->
                     Local.Representation
@@ -492,6 +613,11 @@ class DashboardScreenTest {
     }
 
     private fun image(id: String): Local.ClipItem = entry(id = id, kind = Local.Kind.KIND_IMAGE).item
+
+    private fun counter(
+        index: Int,
+        total: Int,
+    ): String = testContext.getString(R.string.dashboard_image_counter, index, total)
 
     private fun file(id: String): Local.ClipItem = entry(id = id, kind = Local.Kind.KIND_FILES).item
 

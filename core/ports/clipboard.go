@@ -20,6 +20,8 @@ type Content struct {
 	// for content read from the clipboard. A platform may tag the clipboard
 	// with it so other apps can tell the write from a copy of the user.
 	ItemID string
+	// Screenshot marks an image identified as a screenshot by the platform.
+	Screenshot bool
 }
 
 // Snapshot is an observed state of the local clipboard.

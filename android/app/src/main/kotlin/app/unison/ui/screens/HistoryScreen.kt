@@ -45,12 +45,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.unison.R
 import app.unison.history.HistoryText
+import app.unison.privacy.SensitiveText
 import app.unison.ui.ConfirmDialog
 import app.unison.ui.ErrorCard
 import app.unison.ui.IconTile
 import app.unison.ui.ScreenTitle
 import app.unison.ui.groupItemColor
 import app.unison.ui.groupShape
+import app.unison.ui.pathLabel
 import app.unison.ui.sizeUnits
 import app.unison.ui.state.HistoryState
 import unison.local.v1.Local
@@ -61,6 +63,7 @@ fun HistoryScreen(
     history: HistoryState,
     status: Local.GetStatusResponse?,
     held: Set<String>,
+    maskSensitive: Boolean = true,
     onRefresh: () -> Unit,
     onKindChange: (Local.Kind) -> Unit,
     onDeviceChange: (String) -> Unit,
@@ -152,8 +155,10 @@ fun HistoryScreen(
                         entry = entry,
                         shape = groupShape(index, history.items.size),
                         device = deviceName(status, entry.item.origin),
+                        path = devicePath(status, entry.item.origin),
                         busy = entry.item.id in history.busy,
                         held = entry.item.id in held,
+                        maskSensitive = maskSensitive,
                         onCopy = { onCopy(entry) },
                         onApply = { onApply(entry) },
                         onDownload = { onDownload(entry) },
@@ -256,8 +261,10 @@ private fun HistoryRow(
     entry: Local.HistoryItem,
     shape: Shape,
     device: String,
+    path: String?,
     busy: Boolean,
     held: Boolean,
+    maskSensitive: Boolean,
     onCopy: () -> Unit,
     onApply: () -> Unit,
     onDownload: () -> Unit,
@@ -307,7 +314,7 @@ private fun HistoryRow(
                     }
                 }
 
-                val preview = previewOf(item)
+                val preview = previewOf(item, maskSensitive)
                 if (preview.isNotEmpty()) {
                     Text(
                         text = preview,
@@ -322,8 +329,9 @@ private fun HistoryRow(
                 Text(
                     text =
                         stringResource(
-                            if (entry.complete) R.string.history_item_detail else R.string.history_item_detail_incomplete,
+                            detailText(entry.complete, path != null),
                             device,
+                            path ?: "",
                             size,
                         ),
                     style = MaterialTheme.typography.bodyMedium,
@@ -420,6 +428,31 @@ private fun deviceName(
     return deviceId.take(SHORT_ID_LENGTH)
 }
 
+/** Label of the current path to the device that captured an entry, null when it is unknown. */
+@Composable
+private fun devicePath(
+    status: Local.GetStatusResponse?,
+    deviceId: String,
+): String? {
+    if (deviceId.isEmpty()) {
+        return null
+    }
+    val device = status?.devicesList?.firstOrNull { it.deviceId == deviceId } ?: return null
+    return pathLabel(device.path)
+}
+
+/** Detail line of an entry, with the path of its origin device when that one is known. */
+private fun detailText(
+    complete: Boolean,
+    withPath: Boolean,
+): Int =
+    when {
+        withPath && complete -> R.string.history_item_detail_path
+        withPath -> R.string.history_item_detail_path_incomplete
+        complete -> R.string.history_item_detail
+        else -> R.string.history_item_detail_incomplete
+    }
+
 /** Devices of the filter menu: this device first, then the paired ones. */
 private fun devicesOf(
     status: Local.GetStatusResponse?,
@@ -443,9 +476,15 @@ private fun devicesOf(
 
 /** Short preview of the item content. */
 @Composable
-private fun previewOf(item: Local.ClipItem): String =
+private fun previewOf(
+    item: Local.ClipItem,
+    maskSensitive: Boolean,
+): String =
     when (item.kind) {
-        Local.Kind.KIND_TEXT -> HistoryText.text(item)
+        Local.Kind.KIND_TEXT -> {
+            val text = HistoryText.fullText(item)
+            HistoryText.preview(if (maskSensitive) SensitiveText.mask(text) else text)
+        }
         Local.Kind.KIND_FILES -> {
             val names = HistoryText.fileNames(item)
             if (names.rest > 0) {

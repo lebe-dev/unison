@@ -6,7 +6,10 @@ import android.os.ParcelFileDescriptor
 import android.os.RemoteCallbackList
 import android.os.SystemClock
 import android.util.Log
+import app.unison.clipboard.ClipboardDraft
 import app.unison.core.coreEvents
+import app.unison.diagnostics.Journal
+import app.unison.service.UnisonSettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -102,7 +105,7 @@ class UnisonBridge(
         if (listener == null) {
             return
         }
-        listeners.register(listener)
+        if (listeners.register(listener)) Journal.debug("bridge listener registered")
         // The cached state answers at once; the refreshed one follows once the core is up.
         sendState(listener)
         startPolling()
@@ -122,7 +125,7 @@ class UnisonBridge(
         if (listener == null) {
             return
         }
-        listeners.unregister(listener)
+        if (listeners.unregister(listener)) Journal.debug("bridge listener unregistered")
         if (listeners.registeredCallbackCount == 0) {
             stopPolling()
         }
@@ -185,19 +188,16 @@ class UnisonBridge(
         source: ClipPayload?,
         callback: IPublishCallback?,
     ) {
-        val payload = source?.let(::textPayload)
-        if (payload == null) {
+        val draft = ClipboardDraft(source?.text, source?.html)
+        if (draft.isEmpty) {
             Log.d(TAG, "publish refused: no text")
             report(callback, BridgeContract.PUBLISH_EMPTY, source?.mime.orEmpty())
             return
         }
-        val mime =
-            payload.partsList
-                .firstOrNull()
-                ?.mimeType
-                .orEmpty()
+        val payload = draft.payload()
         scope.launch {
-            report(callback, codeOf(submit(payload)), mime)
+            val outcome = submit(payload) { UnisonSettings.setLastClipHash(appContext, draft.contentHash()) }
+            report(callback, codeOf(outcome), payload.getParts(0).mimeType)
         }
     }
 
@@ -213,7 +213,7 @@ class UnisonBridge(
             return
         }
         if (!BridgeContract.isSupportedMime(mime)) {
-            Log.w(TAG, "publish refused: unsupported type $mime")
+            Journal.warn("bridge binary publish refused", "reason" to "unsupported MIME")
             // Closing the read end makes the write of the caller fail instead of blocking it.
             data.closeQuietly(TAG)
             report(callback, BridgeContract.PUBLISH_UNSUPPORTED_TYPE, mime)
@@ -231,11 +231,12 @@ class UnisonBridge(
                         binaryPayload(mime, result.bytes)
                     }
                     ReadResult.TooLarge -> {
-                        Log.w(TAG, "publish refused: content is larger than $MAX_BINARY_BYTES bytes")
+                        Journal.warn("bridge binary publish refused", "mime" to mime, "reason" to "too large")
                         report(callback, BridgeContract.PUBLISH_TOO_LARGE, mime)
                         return@launch
                     }
                     ReadResult.Failed -> {
+                        Journal.warn("bridge binary publish refused", "mime" to mime, "reason" to "read failed")
                         report(callback, BridgeContract.PUBLISH_READ_FAILED, mime)
                         return@launch
                     }
@@ -267,7 +268,10 @@ class UnisonBridge(
     }
 
     /** Hands the content to the core, refreshes the cache and logs a refusal. */
-    private suspend fun submit(payload: MobileProto.ClipPayload): SubmitOutcome {
+    private suspend fun submit(
+        payload: MobileProto.ClipPayload,
+        onAccepted: () -> Unit = {},
+    ): SubmitOutcome {
         val outcome =
             try {
                 core.submit(payload)
@@ -277,6 +281,12 @@ class UnisonBridge(
                 Log.w(TAG, "submit failed: ${e.message}")
                 SubmitOutcome.FAILED
             }
+        if (outcome == SubmitOutcome.ACCEPTED) {
+            onAccepted()
+            Journal.debug("bridge publish accepted")
+        } else {
+            Journal.warn("bridge publish refused", "outcome" to outcome.name)
+        }
         when (outcome) {
             SubmitOutcome.ACCEPTED -> refreshAfterAction()
             SubmitOutcome.PAUSED -> Log.w(TAG, "publish refused: the synchronization is paused")
@@ -320,23 +330,6 @@ class UnisonBridge(
         }
         lastRefreshMs = now
         refreshAll()
-    }
-
-    /** Text and HTML parts of a payload, null when it carries no text. */
-    private fun textPayload(source: ClipPayload): MobileProto.ClipPayload? {
-        val builder = MobileProto.ClipPayload.newBuilder()
-        var present = false
-        val text = source.text
-        if (!text.isNullOrEmpty()) {
-            builder.addParts(part(MIME_TEXT_PLAIN, text.toByteArray()))
-            present = true
-        }
-        val html = source.html
-        if (!html.isNullOrEmpty()) {
-            builder.addParts(part(MIME_TEXT_HTML, html.toByteArray()))
-            present = true
-        }
-        return if (present) builder.build() else null
     }
 
     private fun binaryPayload(
@@ -587,8 +580,5 @@ class UnisonBridge(
 
         /** Shortest gap between two cache refreshes caused by a user action. */
         private const val ACTION_REFRESH_MS = 5_000L
-
-        private const val MIME_TEXT_PLAIN = "text/plain"
-        private const val MIME_TEXT_HTML = "text/html"
     }
 }

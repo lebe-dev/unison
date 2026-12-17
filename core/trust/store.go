@@ -35,7 +35,7 @@ const (
 )
 
 // peerColumns lists the columns of a peer row in the scan order.
-const peerColumns = "device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, profile, addrs"
+const peerColumns = "device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, last_contact_at, restricted, profile, addrs"
 
 // Queries that read one peer by its unique keys.
 const (
@@ -76,8 +76,40 @@ func Open(db *store.Store) (*Store, error) {
 // rejected. A zero AddedAt becomes the current time and a zero LastSeenAt
 // becomes AddedAt.
 func (s *Store) Add(ctx context.Context, peer Peer) error {
+	if err := s.preparePeer(ctx, &peer, "added"); err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		if err := checkDenyList(ctx, tx, peer); err != nil {
+			return err
+		}
+		return insertPeer(ctx, tx, s.db.Sealer(), peer)
+	})
+}
+
+// Restore reactivates a revoked peer with fresh identity metadata and policy.
+// An unknown peer returns ErrPeerNotFound and an active peer returns
+// ErrPeerExists.
+func (s *Store) Restore(ctx context.Context, peer Peer) error {
+	if err := s.preparePeer(ctx, &peer, "restored"); err != nil {
+		return err
+	}
+	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		existing, err := readPeer(ctx, tx, s.db.Sealer(), peerByIDQuery, peer.Public.DeviceID.Bytes())
+		if err != nil {
+			return err
+		}
+		if !existing.Revoked {
+			return ErrPeerExists
+		}
+		return restorePeerRow(ctx, tx, s.db.Sealer(), peer)
+	})
+}
+
+// preparePeer validates peer fields and fills default timestamps and flags.
+func (s *Store) preparePeer(ctx context.Context, peer *Peer, verb string) error {
 	if peer.Revoked {
-		return fmt.Errorf("%w: a revoked peer cannot be added", ErrInvalidPeer)
+		return fmt.Errorf("%w: a revoked peer cannot be %s", ErrInvalidPeer, verb)
 	}
 	if err := peer.Validate(); err != nil {
 		return err
@@ -88,6 +120,9 @@ func (s *Store) Add(ctx context.Context, peer Peer) error {
 	if peer.LastSeenAt.IsZero() {
 		peer.LastSeenAt = peer.AddedAt
 	}
+	if peer.LastContactAt.IsZero() {
+		peer.LastContactAt = peer.LastSeenAt
+	}
 	if peer.Role == model.RolePersonal && !peer.Confirm.Any() {
 		defaults, err := s.SelfConfirmations(ctx)
 		if err != nil {
@@ -95,18 +130,68 @@ func (s *Store) Add(ctx context.Context, peer Peer) error {
 		}
 		peer.Confirm = defaults
 	}
+	return nil
+}
 
-	return s.db.WithTx(ctx, func(tx *sql.Tx) error {
-		if err := checkDenyList(ctx, tx, peer); err != nil {
-			return err
+// restorePeerRow replaces a revoked peer row with an active record and drops
+// any stale introduction or rendezvous secret.
+func restorePeerRow(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer) error {
+	revTs, hasRev, err := revocationTime(ctx, tx, peer.Public.DeviceID)
+	if err != nil {
+		return err
+	}
+	if hasRev && unixMilli(peer.AddedAt) <= revTs {
+		peer.AddedAt = time.UnixMilli(revTs + 1)
+		if peer.LastSeenAt.Before(peer.AddedAt) {
+			peer.LastSeenAt = peer.AddedAt
 		}
-		return insertPeer(ctx, tx, s.db.Sealer(), peer)
-	})
+	}
+	if err := dropIntroduction(ctx, tx, peer.Public.DeviceID); err != nil {
+		return err
+	}
+	if err := dropRendezvousKey(ctx, tx, peer.Public.DeviceID); err != nil {
+		return err
+	}
+
+	peer.Revoked = false
+	peer.LastAddrs = boundAddrs(peer.LastAddrs)
+	normalizeContact(&peer)
+	sealedProfile, err := sealPeerProfile(sealer, peer)
+	if err != nil {
+		return err
+	}
+	sealedAddrs, err := sealPeerAddrs(sealer, peer)
+	if err != nil {
+		return err
+	}
+
+	const query = `UPDATE peers SET
+		ed25519_pub = ?, mldsa_pub = ?, role = ?, revoked = 0,
+		added_at = ?, last_seen_at = ?, last_contact_at = ?, restricted = ?,
+		profile = ?, addrs = ?
+		WHERE device_id = ?`
+	args := []any{
+		peer.Public.Ed25519,
+		peer.Public.MLDSABytes(),
+		int(peer.Role),
+		unixMilli(peer.AddedAt),
+		unixMilli(peer.LastSeenAt),
+		unixMilli(peer.LastContactAt),
+		peer.Restricted,
+		sealedProfile,
+		sealedAddrs,
+		peer.Public.DeviceID.Bytes(),
+	}
+	if _, err := tx.ExecContext(ctx, query, args...); err != nil {
+		return fmt.Errorf("trust: restore peer: %w", err)
+	}
+	return nil
 }
 
 // insertPeer stores a validated peer that passed the deny-list check.
 func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer) error {
 	peer.LastAddrs = boundAddrs(peer.LastAddrs)
+	normalizeContact(&peer)
 
 	sealedProfile, err := sealPeerProfile(sealer, peer)
 	if err != nil {
@@ -118,8 +203,9 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 	}
 
 	const query = `INSERT INTO peers
-		(device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at, profile, addrs)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+		(device_id, ed25519_pub, mldsa_pub, role, revoked, added_at, last_seen_at,
+		 last_contact_at, restricted, profile, addrs)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
 	args := []any{
 		peer.Public.DeviceID.Bytes(),
 		peer.Public.Ed25519,
@@ -128,6 +214,8 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 		peer.Revoked,
 		unixMilli(peer.AddedAt),
 		unixMilli(peer.LastSeenAt),
+		unixMilli(peer.LastContactAt),
+		peer.Restricted,
 		sealedProfile,
 		sealedAddrs,
 	}
@@ -135,6 +223,21 @@ func insertPeer(ctx context.Context, tx *sql.Tx, sealer *store.Sealer, peer Peer
 		return fmt.Errorf("trust: add peer: %w", err)
 	}
 	return nil
+}
+
+// normalizeContact gives a peer without a confirmed contact a starting point
+// from the other local timestamps of the record.
+func normalizeContact(peer *Peer) {
+	if !peer.LastContactAt.IsZero() {
+		return
+	}
+	if !peer.LastSeenAt.IsZero() {
+		peer.LastContactAt = peer.LastSeenAt
+		return
+	}
+	if !peer.AddedAt.IsZero() {
+		peer.LastContactAt = peer.AddedAt
+	}
 }
 
 // Get returns the peer with the given device ID, including a revoked one.
@@ -276,6 +379,32 @@ func (s *Store) SetRequireConfirmation(ctx context.Context, id model.DeviceID, s
 		return s.writeProfile(ctx, tx, peer)
 	})
 	return changed, err
+}
+
+// SetClipboardAutoApplyDisabled stores whether this device withholds automatic
+// clipboard updates from a Personal peer. It reports whether the preference
+// changed.
+func (s *Store) SetClipboardAutoApplyDisabled(ctx context.Context, id model.DeviceID, disabled bool) (bool, error) {
+	changed := false
+	err := s.db.WithTx(ctx, func(tx *sql.Tx) error {
+		peer, err := s.activePeer(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if peer.Role != model.RolePersonal {
+			return fmt.Errorf("%w: automatic clipboard update applies to personal peers only", ErrInvalidPeer)
+		}
+		if peer.ClipboardAutoApplyDisabled == disabled {
+			return nil
+		}
+		peer.ClipboardAutoApplyDisabled = disabled
+		changed = true
+		return s.writeProfile(ctx, tx, peer)
+	})
+	if err != nil {
+		return false, fmt.Errorf("trust: set automatic clipboard update: %w", err)
+	}
+	return changed, nil
 }
 
 // SetConfirmRemote records the confirmation flags the peer reported for this
@@ -426,9 +555,12 @@ func scanPeer(scanner rowScanner, sealer *store.Sealer) (Peer, error) {
 		role                       int64
 		revoked                    bool
 		addedAt, lastSeenAt        int64
+		lastContactAt              int64
+		restricted                 bool
 		sealedProfile, sealedAddrs []byte
 	)
-	if err := scanner.Scan(&deviceID, &edPub, &mldsaPub, &role, &revoked, &addedAt, &lastSeenAt, &sealedProfile, &sealedAddrs); err != nil {
+	if err := scanner.Scan(&deviceID, &edPub, &mldsaPub, &role, &revoked, &addedAt, &lastSeenAt,
+		&lastContactAt, &restricted, &sealedProfile, &sealedAddrs); err != nil {
 		return Peer{}, err
 	}
 
@@ -466,11 +598,14 @@ func scanPeer(scanner rowScanner, sealer *store.Sealer) (Peer, error) {
 			Clipboard: profile.RequireConfirmationRemote,
 			Files:     profile.RequireFileConfirmationRemote,
 		},
-		RemoteSettingsDenied: profile.RemoteSettingsDenied,
-		AddedAt:              timeFromMilli(addedAt),
-		LastSeenAt:           timeFromMilli(lastSeenAt),
-		LastAddrs:            addrs,
-		Revoked:              revoked,
+		RemoteSettingsDenied:       profile.RemoteSettingsDenied,
+		ClipboardAutoApplyDisabled: profile.ClipboardAutoApplyDisabled,
+		Restricted:                 restricted,
+		AddedAt:                    timeFromMilli(addedAt),
+		LastSeenAt:                 timeFromMilli(lastSeenAt),
+		LastContactAt:              timeFromMilli(lastContactAt),
+		LastAddrs:                  addrs,
+		Revoked:                    revoked,
 	}
 	if profile.IntroducedBy != "" {
 		peer.IntroducedBy, err = model.ParseDeviceID(profile.IntroducedBy)
@@ -547,8 +682,11 @@ type peerProfile struct {
 	RequireFileConfirmationRemote bool `json:"require_file_confirmation_remote,omitempty"`
 	// RemoteSettingsDenied reports a refused permission to change the
 	// confirmation flags of this device remotely.
-	RemoteSettingsDenied bool   `json:"remote_settings_denied,omitempty"`
-	IntroducedBy         string `json:"introduced_by,omitempty"`
+	RemoteSettingsDenied bool `json:"remote_settings_denied,omitempty"`
+	// ClipboardAutoApplyDisabled withholds automatic clipboard updates from
+	// the peer. An absent flag allows them.
+	ClipboardAutoApplyDisabled bool   `json:"clipboard_auto_apply_disabled,omitempty"`
+	IntroducedBy               string `json:"introduced_by,omitempty"`
 }
 
 // sealPeerProfile encodes and seals the profile of the peer.
@@ -563,6 +701,7 @@ func sealPeerProfile(sealer *store.Sealer, peer Peer) ([]byte, error) {
 		RequireFileConfirmation:       peer.Confirm.Files,
 		RequireFileConfirmationRemote: peer.ConfirmRemote.Files,
 		RemoteSettingsDenied:          peer.RemoteSettingsDenied,
+		ClipboardAutoApplyDisabled:    peer.ClipboardAutoApplyDisabled,
 	}
 	if !peer.IntroducedBy.IsZero() {
 		profile.IntroducedBy = peer.IntroducedBy.String()

@@ -10,6 +10,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/history"
 	"github.com/lebe-dev/unison/core/policy"
+	"github.com/lebe-dev/unison/core/trust"
 )
 
 const (
@@ -57,6 +58,15 @@ type Core struct {
 	JournalEnabled *bool `json:"journal_enabled,omitempty"`
 	// Lifetimes of the history items.
 	HistoryTTL *HistoryTTL `json:"history_ttl,omitempty"`
+	// The Bluetooth path may be used.
+	BluetoothEnabled *bool `json:"bluetooth_enabled,omitempty"`
+	// Text uses Bluetooth instead of the relay when no local network is
+	// available.
+	BluetoothPreferText *bool `json:"bluetooth_prefer_text,omitempty"`
+	// Largest text item transferred over Bluetooth, in bytes.
+	BluetoothMaxSizeBytes *int64 `json:"bluetooth_max_size_bytes,omitempty"`
+	// Inactivity threshold of Personal devices in positive whole days.
+	InactivityThresholdDays *int64 `json:"inactivity_threshold_days,omitempty"`
 	// Network policy of the device.
 	Policy *Policy `json:"policy,omitempty"`
 }
@@ -216,6 +226,13 @@ func (c *Core) validate() error {
 	}
 	errs = append(errs, c.HistoryTTL.validate()...)
 	errs = append(errs, c.Policy.validate()...)
+	if c.BluetoothMaxSizeBytes != nil && *c.BluetoothMaxSizeBytes <= 0 {
+		errs = append(errs, errors.New("bluetooth_max_size_bytes must be positive"))
+	}
+	if c.InactivityThresholdDays != nil &&
+		(*c.InactivityThresholdDays <= 0 || *c.InactivityThresholdDays > trust.MaxInactivityThresholdDays) {
+		errs = append(errs, errors.New("inactivity_threshold_days is outside the accepted range"))
+	}
 	return errors.Join(errs...)
 }
 
@@ -364,6 +381,10 @@ func documentNode() *node {
 		"sentry_enabled":            {},
 		"journal_enabled":           {},
 		"history_ttl":               ttl,
+		"bluetooth_enabled":         {},
+		"bluetooth_prefer_text":     {},
+		"bluetooth_max_size_bytes":  {},
+		"inactivity_threshold_days": {},
 		"policy":                    network,
 	}}
 	return &node{children: map[string]*node{

@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -88,6 +89,45 @@ func TestSendStdin(t *testing.T) {
 	}
 	if saved := waitSaved(t, b, data); filepath.Base(saved) != "piped.txt" {
 		t.Fatalf("the file was saved as %q", saved)
+	}
+}
+
+// TestSendTargetKeepsComma checks that a device name with a comma stays one
+// target.
+func TestSendTargetKeepsComma(t *testing.T) {
+	var list stringList
+	if err := list.Set(" Mom, phone "); err != nil {
+		t.Fatalf("set the target: %v", err)
+	}
+	if err := list.Set("work"); err != nil {
+		t.Fatalf("set the target: %v", err)
+	}
+	if want := []string{"Mom, phone", "work"}; !slices.Equal([]string(list), want) {
+		t.Errorf("the targets are %q, want %q", list, want)
+	}
+}
+
+// TestWriteStdinName checks that an explicit name that the download sanitizer
+// also uses as fallback is preserved.
+func TestWriteStdinName(t *testing.T) {
+	a := &app{stdin: strings.NewReader("payload")}
+	path, cleanup, err := a.writeStdin("file")
+	if err != nil {
+		t.Fatalf("write stdin: %v", err)
+	}
+	defer cleanup()
+	if got := filepath.Base(path); got != "file" {
+		t.Errorf("the payload is named %q, want file", got)
+	}
+
+	path, cleanup, err = a.writeStdin("")
+	if err != nil {
+		t.Fatalf("write stdin without a name: %v", err)
+	}
+	base := filepath.Base(path)
+	cleanup()
+	if base != stdinName {
+		t.Errorf("the unnamed payload is %q, want %q", base, stdinName)
 	}
 }
 

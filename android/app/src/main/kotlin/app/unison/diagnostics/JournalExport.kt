@@ -128,7 +128,7 @@ object JournalExport {
         buildString {
             append(header(info))
             for (record in records) {
-                append(record.text)
+                append(redactIdentifiers(record.text))
                 append('\n')
             }
         }

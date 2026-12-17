@@ -154,6 +154,8 @@ android {
         buildConfigField("String", "RELEASE", quoted("unison@$appVersion"))
         buildConfigField("String", "UPDATE_PUBLIC_KEY", quoted(updatePublicKey))
         buildConfigField("String", "UPDATE_API_URL", quoted(updateApiUrl))
+        // The Bluetooth spike runs only in the spike build type.
+        buildConfigField("boolean", "BTSPIKE", "false")
     }
 
     signingConfigs {
@@ -183,7 +185,26 @@ android {
             }
             buildConfigField("String", "ENVIRONMENT", quoted("release"))
         }
+        /**
+         * Bluetooth spike build. It adds the Bluetooth permissions through its
+         * own manifest and enables the instrumentation spike; debug and release
+         * do not see any of it.
+         */
+        create("spike") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".btspike"
+            versionNameSuffix = "-btspike"
+            matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "BTSPIKE", "true")
+        }
     }
+
+    /*
+     * Instrumentation tests run against one build type. The spike type is
+     * selected only when it is asked for, so connectedDebugAndroidTest keeps
+     * testing the production debug variant.
+     */
+    testBuildType = if (providers.gradleProperty("btspikeTest").orNull == "true") "spike" else "debug"
 
     buildFeatures {
         buildConfig = true

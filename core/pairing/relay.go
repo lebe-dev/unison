@@ -206,9 +206,10 @@ func (w *Window) handleRelayDatagram(pc net.PacketConn, data []byte) {
 				w.sendRelayBeacon(pc)
 			}
 			w.emit(Event{
-				Kind: EventCandidate,
-				Addr: FormatRelayAddr(sender),
-				TXT:  map[string]string{"transport": "relay"},
+				Kind:   EventCandidate,
+				Bearer: BearerRelay,
+				Addr:   FormatRelayAddr(sender),
+				TXT:    map[string]string{"transport": "relay"},
 			})
 		}
 	case relayMsgInvite:

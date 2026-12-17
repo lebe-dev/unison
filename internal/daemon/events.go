@@ -68,6 +68,9 @@ func logEvent(log *slog.Logger, event node.Event) {
 		log.Info("pairing finished", "peer", deviceID(event.Peer), "name", event.Name, "role", event.Role.String())
 	case node.EventPairingFailed:
 		attrs := []any{"peer", deviceID(event.Peer)}
+		if event.Version > 0 {
+			attrs = append(attrs, "version", event.Version)
+		}
 		attrs = append(attrs, errorAttr(event.Err)...)
 		log.Warn("pairing failed", attrs...)
 	case node.EventPairingClosed:

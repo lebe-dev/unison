@@ -117,16 +117,17 @@ func TestClipItemRoundTrip(t *testing.T) {
 		Seq:       42,
 		CreatedAt: created,
 		ExpiresAt: created.Add(7 * 24 * time.Hour),
-		Kind:      model.KindFiles,
+		Kind:      model.KindImage,
 		Representations: []model.Representation{{
-			MIME:     "application/x-unison-file",
+			MIME:     "image/png",
 			Size:     1024,
 			Hash:     hash,
-			FileName: "notes.txt",
+			FileName: "capture.png",
 			MTime:    created,
 		}},
-		Source:  model.SourceShare,
-		Deleted: true,
+		Source:     model.SourceShare,
+		Screenshot: true,
+		Deleted:    true,
 	}
 
 	got, err := ClipItemFromProto(ClipItemToProto(item))
@@ -139,14 +140,14 @@ func TestClipItemRoundTrip(t *testing.T) {
 	if !got.CreatedAt.Equal(item.CreatedAt) || !got.ExpiresAt.Equal(item.ExpiresAt) {
 		t.Fatalf("times: got %v - %v, want %v - %v", got.CreatedAt, got.ExpiresAt, item.CreatedAt, item.ExpiresAt)
 	}
-	if got.Kind != item.Kind || got.Source != item.Source || got.Deleted != item.Deleted {
+	if got.Kind != item.Kind || got.Source != item.Source || got.Screenshot != item.Screenshot || got.Deleted != item.Deleted {
 		t.Fatalf("metadata: got %+v, want %+v", got, item)
 	}
 	if len(got.Representations) != 1 {
 		t.Fatalf("representations: got %d, want 1", len(got.Representations))
 	}
 	rep := got.Representations[0]
-	if rep.MIME != "application/x-unison-file" || rep.Size != 1024 || rep.Hash != hash || rep.FileName != "notes.txt" {
+	if rep.MIME != "image/png" || rep.Size != 1024 || rep.Hash != hash || rep.FileName != "capture.png" {
 		t.Fatalf("representation: got %+v", rep)
 	}
 	if !rep.MTime.Equal(item.Representations[0].MTime) {

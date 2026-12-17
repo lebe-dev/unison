@@ -65,4 +65,26 @@ class NetworkIssuesTest {
         assertFalse(NetworkIssues.isNewerProtocol(Local.Relay.getDefaultInstance()))
         assertFalse(NetworkIssues.isNewerProtocol(null))
     }
+
+    @Test
+    fun olderProtocolIsReportedForADeviceAndForTheRelay() {
+        val device =
+            Local.Device
+                .newBuilder()
+                .setProtocolOlder(true)
+                .build()
+        assertTrue(NetworkIssues.isOlderProtocol(device))
+        assertTrue(NetworkIssues.hasProtocolMismatch(device))
+        assertFalse(NetworkIssues.isOlderProtocol(Local.Device.getDefaultInstance()))
+        assertFalse(NetworkIssues.hasProtocolMismatch(Local.Device.getDefaultInstance()))
+
+        val relay =
+            Local.Relay
+                .newBuilder()
+                .setProtocolOlder(true)
+                .build()
+        assertTrue(NetworkIssues.isOlderProtocol(relay))
+        assertFalse(NetworkIssues.isOlderProtocol(Local.Relay.getDefaultInstance()))
+        assertFalse(NetworkIssues.isOlderProtocol(null))
+    }
 }

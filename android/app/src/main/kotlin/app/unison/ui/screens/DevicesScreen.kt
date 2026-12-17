@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.unison.R
+import app.unison.bluetooth.BluetoothPathState
+import app.unison.bluetooth.BluetoothSettingsState
 import app.unison.clipboard.ClipboardDraft
 import app.unison.clipboard.PauseOption
 import app.unison.clipboard.PauseRequest
@@ -98,6 +100,7 @@ fun DevicesScreen(
     onRename: (Local.Device, String) -> Unit,
     onRevoke: (Local.Device) -> Unit,
     modifier: Modifier = Modifier,
+    onRestore: (Local.Device) -> Unit = {},
     onPause: (PauseRequest) -> Unit = {},
     onAdd: () -> Unit = {},
     mediated: MediatedState = MediatedState(),
@@ -125,6 +128,7 @@ fun DevicesScreen(
             onRename = startRename,
             onRemove = { revokeTarget = it },
             onIntroduce = { introduceTarget = it },
+            onRestore = onRestore,
             modifier = modifier,
         )
     } else {
@@ -299,6 +303,42 @@ private fun DeviceList(
     }
 }
 
+/** Live Bluetooth status line shown under this device when the path is enabled. */
+@Composable
+private fun BluetoothStatusLine(status: Local.GetStatusResponse) {
+    val bt = BluetoothSettingsState.of(status.bluetooth)
+    val connected = status.devicesList.count { it.online && it.path == Local.Path.PATH_BLUETOOTH }
+    val label =
+        when (bt.path) {
+            BluetoothPathState.READY ->
+                if (connected > 0) {
+                    stringResource(R.string.device_bluetooth_connected, connected)
+                } else {
+                    stringResource(R.string.device_bluetooth_ready)
+                }
+            BluetoothPathState.PERMISSION ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_state_permission))
+            BluetoothPathState.ADAPTER_OFF ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_state_adapter_off))
+            BluetoothPathState.BACKEND ->
+                stringResource(R.string.device_bluetooth_blocked, bt.detail)
+            BluetoothPathState.UNSUPPORTED ->
+                stringResource(R.string.device_bluetooth_blocked, stringResource(R.string.settings_bluetooth_unsupported))
+            BluetoothPathState.OFF -> return
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_bluetooth),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+        )
+        Text(text = label, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
 /** Name, network and clipboard state of this device with its two quick actions. */
 @Composable
 private fun ThisDevice(
@@ -341,6 +381,9 @@ private fun ThisDevice(
                             ),
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    if (status.hasBluetooth() && status.bluetooth.enabled) {
+                        BluetoothStatusLine(status = status)
+                    }
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -469,9 +512,10 @@ private fun ClipboardOffer(
     }
 }
 
-/** Warning inside a device row when the device speaks a newer protocol. */
+/** Warning inside a device row when the device speaks another protocol. */
 @Composable
 private fun InlineProtocolWarning(device: Local.Device) {
+    val newer = NetworkIssues.isNewerProtocol(device)
     Column(
         modifier =
             Modifier
@@ -482,12 +526,19 @@ private fun InlineProtocolWarning(device: Local.Device) {
                 .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Text(
-            text = stringResource(R.string.device_protocol_newer_summary, displayName(device)),
+            text =
+                stringResource(
+                    if (newer) R.string.device_protocol_newer_summary else R.string.device_protocol_older_summary,
+                    displayName(device),
+                ),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
         )
         Text(
-            text = stringResource(R.string.device_protocol_newer_hint),
+            text =
+                stringResource(
+                    if (newer) R.string.device_protocol_newer_hint else R.string.device_protocol_older_hint,
+                ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onErrorContainer,
             modifier = Modifier.padding(top = 2.dp),
@@ -524,7 +575,14 @@ private fun DeviceSection(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (NetworkIssues.isNewerProtocol(device)) {
+                    if (device.restricted) {
+                        Text(
+                            text = stringResource(R.string.devices_restricted),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (NetworkIssues.hasProtocolMismatch(device)) {
                         InlineProtocolWarning(device = device)
                     }
                 }
@@ -548,6 +606,7 @@ private fun DeviceDetail(
     onRename: (Local.Device) -> Unit,
     onRemove: (Local.Device) -> Unit,
     onIntroduce: (Local.Device) -> Unit,
+    onRestore: (Local.Device) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -595,7 +654,15 @@ private fun DeviceDetail(
                 DetailChip(text = statusLabel(device), dot = statusColor(device), highlighted = true)
                 roleLabel(device.role)?.let { DetailChip(text = it) }
                 DetailChip(text = detailLabel(device))
+                if (device.restricted) {
+                    DetailChip(text = stringResource(R.string.devices_restricted))
+                }
             }
+        }
+
+        if (device.restricted) {
+            Spacer(modifier = Modifier.height(16.dp))
+            RestrictedCard(name = displayName(device), onRestore = { onRestore(device) })
         }
 
         if (NetworkIssues.isUnreachable(device)) {
@@ -613,11 +680,19 @@ private fun DeviceDetail(
             )
         }
 
-        if (NetworkIssues.isNewerProtocol(device)) {
+        if (NetworkIssues.hasProtocolMismatch(device)) {
+            val newer = NetworkIssues.isNewerProtocol(device)
             Spacer(modifier = Modifier.height(16.dp))
             NetworkIssueCard(
-                summary = stringResource(R.string.device_protocol_newer_summary, displayName(device)),
-                hint = stringResource(R.string.device_protocol_newer_hint),
+                summary =
+                    stringResource(
+                        if (newer) R.string.device_protocol_newer_summary else R.string.device_protocol_older_summary,
+                        displayName(device),
+                    ),
+                hint =
+                    stringResource(
+                        if (newer) R.string.device_protocol_newer_hint else R.string.device_protocol_older_hint,
+                    ),
                 details = "",
             )
         }
@@ -676,6 +751,40 @@ private fun DeviceDetail(
             }
         }
         Spacer(modifier = Modifier.height(24.dp))
+    }
+}
+
+/** Explains the inactivity restriction of a Personal device and restores trust. */
+@Composable
+private fun RestrictedCard(
+    name: String,
+    onRestore: () -> Unit,
+) {
+    Column(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clip(MaterialTheme.shapes.large)
+                .background(MaterialTheme.colorScheme.errorContainer)
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.devices_restricted_title, name),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        Text(
+            text = stringResource(R.string.devices_restricted_body, name),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onErrorContainer,
+        )
+        FilledTonalButton(
+            onClick = onRestore,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(text = stringResource(R.string.devices_restore_action))
+        }
     }
 }
 

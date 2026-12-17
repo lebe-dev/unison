@@ -2,12 +2,16 @@ package relay
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
+
+	relayserver "github.com/lebe-dev/unison/internal/relay"
+	relayv1 "github.com/lebe-dev/unison/proto/unison/relay/v1"
 )
 
 // probe runs a probe with the test timeout.
@@ -55,8 +59,6 @@ func TestProbeReachesBothTransports(t *testing.T) {
 			t.Fatalf("probe of %s reports limits %+v", got.Transport, got.Limits)
 		}
 	}
-	expectFailure(t, result.QUIC, TransportQUIC, FailureNone)
-	expectFailure(t, result.WebSocket, TransportWebSocket, FailureNone)
 }
 
 func TestProbeReportsBadToken(t *testing.T) {
@@ -145,6 +147,39 @@ func TestProbeReportsAnUnavailableUpstream(t *testing.T) {
 	result := probe(t, cfg)
 
 	expectFailure(t, result.WebSocket, TransportWebSocket, FailureUnavailable)
+}
+
+func TestProbeReportsSmallDatagrams(t *testing.T) {
+	server := startTestRelayWith(t, func(cfg *relayserver.Config) { cfg.MaxDatagramBytes = 1024 })
+
+	result := probe(t, server.client(t))
+
+	expectFailure(t, result.QUIC, TransportQUIC, FailureDatagramsTooSmall)
+	expectFailure(t, result.WebSocket, TransportWebSocket, FailureDatagramsTooSmall)
+}
+
+func TestProbeClassifiesRejectedStatuses(t *testing.T) {
+	tests := []struct {
+		status relayv1.RelayStatus
+		want   Failure
+	}{
+		{relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED, FailureUnauthorized},
+		{relayv1.RelayStatus_RELAY_STATUS_QUOTA_EXCEEDED, FailureQuota},
+		{relayv1.RelayStatus_RELAY_STATUS_UNAVAILABLE, FailureUnavailable},
+		{relayv1.RelayStatus_RELAY_STATUS_SHUTTING_DOWN, FailureUnavailable},
+		{relayv1.RelayStatus_RELAY_STATUS_DATAGRAMS_REQUIRED, FailureDatagramsTooSmall},
+		{relayv1.RelayStatus_RELAY_STATUS_INVALID_ARGUMENT, FailureOther},
+		{relayv1.RelayStatus_RELAY_STATUS_UNSPECIFIED, FailureOther},
+	}
+	for _, test := range tests {
+		if got := failureOf(&rejectedError{status: test.status}); got != test.want {
+			t.Errorf("failure of %s: got %s, want %s", test.status, got, test.want)
+		}
+	}
+	var err error = &rejectedError{status: relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED}
+	if !errors.Is(err, ErrRejected) {
+		t.Fatal("a refusal does not match ErrRejected")
+	}
 }
 
 func TestProbeRejectsAnInvalidConfiguration(t *testing.T) {

@@ -3,6 +3,7 @@ package clipboard
 import (
 	"bytes"
 	"encoding/binary"
+	"strings"
 	"testing"
 	"unicode/utf16"
 )
@@ -68,14 +69,49 @@ func TestEncodeDropFilesLayout(t *testing.T) {
 	}
 }
 
+func TestIsAbsolutePath(t *testing.T) {
+	absolute := []string{`C:\a.txt`, `c:/a.txt`, `\\server\share\a.txt`, `/tmp/a.txt`, `\a.txt`}
+	for _, path := range absolute {
+		if !isAbsolutePath(path) {
+			t.Errorf("isAbsolutePath(%q) = false, want true", path)
+		}
+	}
+	relative := []string{"", `a.txt`, `..\secret`, `C:secret`, `1:\secret`, `C:`}
+	for _, path := range relative {
+		if isAbsolutePath(path) {
+			t.Errorf("isAbsolutePath(%q) = true, want false", path)
+		}
+	}
+}
+
+func TestEncodeDropFilesAcceptsLimit(t *testing.T) {
+	path := `C:\` + strings.Repeat("a", maxDropPath-3)
+	if len(path) != maxDropPath {
+		t.Fatalf("test path is %d bytes, want %d", len(path), maxDropPath)
+	}
+	payload, err := encodeDropFiles([]string{path})
+	if err != nil {
+		t.Fatalf("encodeDropFiles: %v", err)
+	}
+	got, err := decodeDropFiles(payload)
+	if err != nil {
+		t.Fatalf("decodeDropFiles: %v", err)
+	}
+	if len(got) != 1 || got[0] != path {
+		t.Fatalf("decoded path of length %d does not match", len(got))
+	}
+}
+
 func TestEncodeDropFilesRejectsInvalidPaths(t *testing.T) {
 	tests := map[string][]string{
-		"empty list":    nil,
-		"empty path":    {""},
-		"path with nul": {`C:\a.txt`, "C:\\b\x00.txt"},
-		"invalid utf-8": {"C:\\\xff.txt"},
-		"too long":      {string(bytes.Repeat([]byte("a"), maxDropPath+1))},
-		"too many":      make([]string, maxDropFiles+1),
+		"empty list":     nil,
+		"empty path":     {""},
+		"relative path":  {`..\secret`},
+		"drive relative": {`C:secret`},
+		"path with nul":  {`C:\a.txt`, "C:\\b\x00.txt"},
+		"invalid utf-8":  {"C:\\\xff.txt"},
+		"too long":       {string(bytes.Repeat([]byte("a"), maxDropPath+1))},
+		"too many":       make([]string, maxDropFiles+1),
 	}
 	for name, paths := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -88,15 +124,17 @@ func TestEncodeDropFilesRejectsInvalidPaths(t *testing.T) {
 
 func TestDecodeDropFilesRejectsBrokenPayloads(t *testing.T) {
 	tests := map[string][]byte{
-		"empty":             nil,
-		"short header":      make([]byte, dropFilesSize-1),
-		"offset inside":     dropPayload(dropFilesSize-1, true, wideList(`C:\a.txt`)),
-		"offset beyond":     dropPayload(uint32(dropFilesSize+len(`C:\a.txt`)+16), true, wideList(`C:\a.txt`)),
-		"missing end":       dropPayload(dropFilesSize, true, wideList(`C:\a.txt`)[:2*len(`C:\a.txt`)+2]),
-		"no terminator":     dropPayload(dropFilesSize, true, []byte(`C:\a.txt`)),
-		"odd byte list":     dropPayload(dropFilesSize, true, []byte{0x43}),
-		"invalid byte list": dropPayload(dropFilesSize, false, []byte("C:\\\xff.txt\x00\x00")),
-		"byte list endless": dropPayload(dropFilesSize, false, []byte("C:\\a.txt")),
+		"empty":              nil,
+		"short header":       make([]byte, dropFilesSize-1),
+		"offset inside":      dropPayload(dropFilesSize-1, true, wideList(`C:\a.txt`)),
+		"offset beyond":      dropPayload(uint32(dropFilesSize+len(`C:\a.txt`)+16), true, wideList(`C:\a.txt`)),
+		"missing end":        dropPayload(dropFilesSize, true, wideList(`C:\a.txt`)[:2*len(`C:\a.txt`)+2]),
+		"no terminator":      dropPayload(dropFilesSize, true, []byte(`C:\a.txt`)),
+		"odd byte list":      dropPayload(dropFilesSize, true, []byte{0x43}),
+		"invalid byte list":  dropPayload(dropFilesSize, false, []byte("C:\\\xff.txt\x00\x00")),
+		"byte list endless":  dropPayload(dropFilesSize, false, []byte("C:\\a.txt")),
+		"relative wide path": dropPayload(dropFilesSize, true, wideList(`..\secret`)),
+		"relative byte path": dropPayload(dropFilesSize, false, []byte("..\\secret\x00\x00")),
 	}
 	for name, payload := range tests {
 		t.Run(name, func(t *testing.T) {

@@ -27,10 +27,14 @@ func (n *Node) relayAllowed() bool {
 
 // relayDue reports whether the link should open the relay path: the peer stayed
 // off the local network for the relay delay, the group has relay access and the
-// policy allows relay.
+// policy allows relay. A Bluetooth session asks for the relay as soon as an item
+// that Bluetooth cannot carry needs a bearer.
 func (n *Node) relayDue(l *link) bool {
 	if !n.relayOn.Load() || !n.relayAllowed() {
 		return false
+	}
+	if l.pathIs(model.PathBluetooth) {
+		return l.trafficKind() != model.KindText
 	}
 	offline := l.offlineAt()
 	if offline.IsZero() {

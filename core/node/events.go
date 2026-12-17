@@ -49,8 +49,8 @@ const (
 	// EventHistory reports a change of the history: an entry was recorded,
 	// deleted or expired, whoever produced it.
 	EventHistory
-	// EventDeviceUpdated reports changed confirmation flags of a paired
-	// device, on this device or on that one.
+	// EventDeviceUpdated reports changed confirmation flags or restriction
+	// state of a paired device, on this device or on that one.
 	EventDeviceUpdated
 	// EventPeerUnreachable reports an offline paired device that stopped
 	// answering on its known addresses. Err lists the addresses and the
@@ -66,6 +66,9 @@ const (
 	// EventMediatedPairCanceled reports an exchange that ended without a new
 	// device.
 	EventMediatedPairCanceled
+	// EventBluetoothState reports a change of the Bluetooth path: the stored
+	// setting, the permission, the adapter or the explanation.
+	EventBluetoothState
 )
 
 // String returns the name of the event kind.
@@ -109,6 +112,8 @@ func (k EventKind) String() string {
 		return "mediated-pair-completed"
 	case EventMediatedPairCanceled:
 		return "mediated-pair-canceled"
+	case EventBluetoothState:
+		return "bluetooth"
 	default:
 		return "unknown"
 	}
@@ -143,16 +148,23 @@ type Event struct {
 	// of an exchange.
 	Method pairing.Method
 	// Version is the protocol version of the peer, set on
-	// EventPeerIncompatible.
+	// EventPeerIncompatible and on EventPairingFailed when the protocol
+	// versions differ.
 	Version uint32
-	// ProtocolNewer reports that the peer of EventPeerIncompatible speaks a
-	// newer protocol version, so this device needs an update.
+	// ProtocolNewer reports that the peer speaks a newer protocol version, so
+	// this device needs an update.
 	ProtocolNewer bool
+	// ProtocolOlder reports that the peer speaks an older protocol version, so
+	// that device needs an update.
+	ProtocolOlder bool
 	// Transfer is the file transfer, set on EventTransfer.
 	Transfer share.Transfer
 	// Mediated is the mediated pairing exchange, set on the mediated pair
 	// events.
 	Mediated *mediate.Exchange
+	// Bluetooth is the state of the Bluetooth path, set on
+	// EventBluetoothState.
+	Bluetooth *BluetoothStatus
 	// Err reports a failure.
 	Err error
 	// At is when the event happened.

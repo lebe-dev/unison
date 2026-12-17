@@ -52,7 +52,8 @@
     }
     event.preventDefault();
     onSelect(items[next].id);
-    const list = (event.currentTarget as HTMLElement).parentElement;
+    const list =
+      event.currentTarget instanceof HTMLElement ? event.currentTarget.parentElement : null;
     list?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus();
   }
 </script>

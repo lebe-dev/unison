@@ -55,6 +55,7 @@ func Listen(path string) (net.Listener, error) {
 	if err := os.MkdirAll(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("localconn: create the endpoint directory: %w", err)
 	}
+	//nolint:gosec // The endpoint directory needs the owner execute bit to reach the socket.
 	if err := os.Chmod(dir, dirMode); err != nil {
 		return nil, fmt.Errorf("localconn: secure the endpoint directory: %w", err)
 	}

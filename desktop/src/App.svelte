@@ -70,6 +70,17 @@
     }
   });
 
+  // A completed pairing leaves the pairing screen for the device list.
+  let pairedCount = 0;
+  $effect(() => {
+    if (pairing.pairedCount === pairedCount) {
+      return;
+    }
+    pairedCount = pairing.pairedCount;
+    pairing.result = null;
+    active = "devices";
+  });
+
   onMount(() => {
     pairing.start();
     dashboard.start();
@@ -132,6 +143,10 @@
       case "send_files":
         void transfers.send(action.paths, [action.deviceId]);
         break;
+      default: {
+        const _exhaustive: never = action;
+        void _exhaustive;
+      }
     }
   }
 
@@ -216,6 +231,12 @@
       {#if daemon.protocolUpdateNeeded}
         <div class="banner" role="alert">
           <p>{t("app.protocolNewerBanner")}</p>
+        </div>
+      {/if}
+
+      {#if daemon.peerProtocolOlder}
+        <div class="banner" role="alert">
+          <p>{t("app.protocolOlderBanner")}</p>
         </div>
       {/if}
 

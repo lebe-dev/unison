@@ -12,7 +12,7 @@ public final class BridgeContract {
     /** Class of the bridge service in {@link #PACKAGE}. */
     public static final String SERVICE_CLASS = "app.unison.service.BridgeService";
 
-    /** Signature permission that the bridge service requires from its callers. */
+    /** Legacy signature permission, retained for contract compatibility. */
     public static final String PERMISSION = "app.unison.permission.BRIDGE";
 
     /**

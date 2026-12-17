@@ -8,6 +8,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/lebe-dev/unison/core/history"
 	"github.com/lebe-dev/unison/core/model"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
 	"github.com/lebe-dev/unison/proto/unison/local/v1/localv1connect"
@@ -18,7 +19,7 @@ const historyLimit = 20
 
 // maxItemReference is the number of items a reference of an item is looked up
 // in.
-const maxItemReference = 1000
+const maxItemReference = history.MaxListLimit
 
 // history runs the history subcommands. Without a subcommand it lists the
 // history, so the type and limit filters work without it.
@@ -52,6 +53,9 @@ func (a *app) historyList(ctx context.Context, args []string) error {
 	itemKind, err := kindOf(*kind)
 	if err != nil {
 		return a.usageError("%v", err)
+	}
+	if *limit == 0 {
+		return a.usageError("--limit must be at least 1")
 	}
 	client, err := a.api()
 	if err != nil {

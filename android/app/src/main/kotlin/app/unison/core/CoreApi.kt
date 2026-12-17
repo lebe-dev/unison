@@ -15,6 +15,9 @@ interface CoreApi {
     /** Current settings of the core. */
     suspend fun settings(): Local.Settings
 
+    /** Stores the inactivity threshold of Personal devices in positive whole days. */
+    suspend fun setInactivityThresholdDays(days: Long): Local.Settings
+
     /** Mirrors the consent to report errors to the developer. */
     suspend fun setSentryEnabled(enabled: Boolean): Local.Settings
 
@@ -23,6 +26,12 @@ interface CoreApi {
 
     /** Removes the tracking parameters from the links of the clipboard text. */
     suspend fun setStripTracking(enabled: Boolean): Local.Settings
+
+    /** Turns the Bluetooth path on or off; the switch follows the stored value. */
+    suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings
+
+    /** Keeps the text on Bluetooth instead of the relay when no local network is available. */
+    suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings
 
     /** Relay access of the group and the state of its client. */
     suspend fun relay(): Local.Relay
@@ -89,6 +98,9 @@ interface CoreApi {
     /** Removes a device from the group; the ID of this device leaves the group. */
     suspend fun revokeDevice(deviceId: String)
 
+    /** Clears the inactivity restriction of a Personal device and resumes exchange. */
+    suspend fun restoreDevice(deviceId: String): Local.Device
+
     /** Changes the local name of a device, or the name this device announces. */
     suspend fun renameDevice(
         deviceId: String,
@@ -106,6 +118,7 @@ interface CoreApi {
         kind: Local.Kind = Local.Kind.KIND_UNSPECIFIED,
         deviceId: String = "",
         limit: Int = 0,
+        screenshotFilter: Local.ScreenshotFilter = Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
     ): Local.ListHistoryResponse
 
     /** Scaled down pixels of an image entry, decoded by the core. */
@@ -136,6 +149,7 @@ interface CoreApi {
     suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean = false,
     ): Local.SendFilesResponse
 
     /** Every file transfer of this device, newest first. */
@@ -226,6 +240,11 @@ class RunningCore(
         return client.settings()
     }
 
+    override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+        ensureRunning()
+        return client.setInactivityThresholdDays(days)
+    }
+
     suspend fun exportSettings(appSettings: String): Local.ExportSettingsResponse {
         ensureRunning()
         return client.exportSettings(appSettings)
@@ -249,6 +268,16 @@ class RunningCore(
     override suspend fun setStripTracking(enabled: Boolean): Local.Settings {
         ensureRunning()
         return client.setStripTracking(enabled)
+    }
+
+    override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+        ensureRunning()
+        return client.setBluetoothEnabled(enabled)
+    }
+
+    override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+        ensureRunning()
+        return client.setBluetoothPreferText(preferText)
     }
 
     override suspend fun relay(): Local.Relay {
@@ -314,6 +343,11 @@ class RunningCore(
         client.revokeDevice(deviceId)
     }
 
+    override suspend fun restoreDevice(deviceId: String): Local.Device {
+        ensureRunning()
+        return client.restoreDevice(deviceId)
+    }
+
     override suspend fun renameDevice(
         deviceId: String,
         name: String,
@@ -334,9 +368,10 @@ class RunningCore(
         kind: Local.Kind,
         deviceId: String,
         limit: Int,
+        screenshotFilter: Local.ScreenshotFilter,
     ): Local.ListHistoryResponse {
         ensureRunning()
-        return client.listHistory(kind, deviceId, limit)
+        return client.listHistory(kind, deviceId, limit, screenshotFilter)
     }
 
     override suspend fun historyThumbnail(
@@ -378,9 +413,10 @@ class RunningCore(
     override suspend fun sendFiles(
         paths: List<String>,
         deviceIds: List<String>,
+        screenshot: Boolean,
     ): Local.SendFilesResponse {
         ensureRunning()
-        return client.sendFiles(paths, deviceIds)
+        return client.sendFiles(paths, deviceIds, screenshot)
     }
 
     override suspend fun listTransfers(): Local.ListTransfersResponse {

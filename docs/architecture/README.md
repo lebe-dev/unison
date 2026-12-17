@@ -13,6 +13,7 @@ covers one area in depth.
 | [Overview](overview.md) | the processes, the layers, the data directory and the trust boundaries |
 | [Core](core.md) | the Go packages, the node composition, storage, identity, trust and the domains |
 | [Protocol](protocol.md) | the wire format, transport, sessions, discovery, pairing and the domain messages |
+| [Bluetooth](bluetooth.md) | the BLE bearer, its formats, limits and platform backends |
 
 ## Processes
 

@@ -26,8 +26,9 @@
   ${EndIf}
 
   ; A running daemon locks unisond.exe, so an upgrade over a running
-  ; installation cannot replace it.
-  nsExec::Exec 'taskkill /F /IM unisond.exe'
+  ; installation cannot replace it. The tools come from the system directory,
+  ; so the working directory cannot shadow them.
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM unisond.exe'
   Pop $0
   Sleep 500
 !macroend
@@ -36,9 +37,9 @@
   WriteRegStr HKCU "${UNISON_RUN_KEY}" "${UNISON_RUN_VALUE}" '"$INSTDIR\unisond.exe"'
 
   ; A reinstall adds the rule again, so the old one goes first.
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${UNISON_FIREWALL_RULE}"'
+  nsExec::ExecToLog '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="${UNISON_FIREWALL_RULE}"'
   Pop $0
-  nsExec::ExecToLog 'netsh advfirewall firewall add rule name="${UNISON_FIREWALL_RULE}" dir=in action=allow program="$INSTDIR\unisond.exe" enable=yes profile=private,domain protocol=UDP'
+  nsExec::ExecToLog '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="${UNISON_FIREWALL_RULE}" dir=in action=allow program="$INSTDIR\unisond.exe" enable=yes profile=private,domain protocol=UDP'
   Pop $0
   DetailPrint "Firewall rule of the daemon, exit code $0"
 !macroend
@@ -46,16 +47,16 @@
 !macro NSIS_HOOK_PREUNINSTALL
   ; A running executable cannot be replaced or deleted, and the installer does
   ; not ask the daemon to stop.
-  nsExec::Exec 'taskkill /F /IM unisond.exe'
-  Pop $0
-
-  DeleteRegValue HKCU "${UNISON_RUN_KEY}" "${UNISON_RUN_VALUE}"
-
-  nsExec::ExecToLog 'netsh advfirewall firewall delete rule name="${UNISON_FIREWALL_RULE}"'
+  nsExec::Exec '"$SYSDIR\taskkill.exe" /F /IM unisond.exe'
   Pop $0
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  DeleteRegValue HKCU "${UNISON_RUN_KEY}" "${UNISON_RUN_VALUE}"
+
+  nsExec::ExecToLog '"$SYSDIR\netsh.exe" advfirewall firewall delete rule name="${UNISON_FIREWALL_RULE}"'
+  Pop $0
+
   ; The keys, the database and the logs of the daemon stay with the user unless
   ; the uninstaller is asked to delete the application data.
   ${If} $DeleteAppDataCheckboxState = 1

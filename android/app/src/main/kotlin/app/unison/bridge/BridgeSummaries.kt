@@ -3,6 +3,8 @@ package app.unison.bridge
 import android.content.Context
 import app.unison.R
 import app.unison.history.HistoryText
+import app.unison.privacy.SensitiveText
+import app.unison.service.UnisonSettings
 import unison.local.v1.Local
 
 /** Turns history entries into the items the keyboard shows. */
@@ -39,7 +41,11 @@ object BridgeSummaries {
                         }
                     HistoryText.preview(summary)
                 }
-                else -> HistoryText.text(item)
+                else -> {
+                    val text = HistoryText.fullText(item)
+                    val mask = UnisonSettings.maskSensitive(context)
+                    HistoryText.preview(if (mask) SensitiveText.mask(text) else text)
+                }
             }
         val mimeTypes =
             item.representationsList

@@ -100,6 +100,7 @@ func TestListFilters(t *testing.T) {
 
 	text := textItem(testID(1), f.origin, 1, "text", testTime, time.Hour)
 	image := blobItem(testID(2), other, 1, []byte("png"), testTime.Add(time.Minute), time.Hour)
+	image.Screenshot = true
 	localImage := blobItem(testID(3), f.origin, 2, []byte("png"), testTime.Add(2*time.Minute), time.Hour)
 	for _, item := range []model.ClipItem{text, image, localImage} {
 		f.append(item)
@@ -112,6 +113,24 @@ func TestListFilters(t *testing.T) {
 	}
 	if len(byKind) != 2 {
 		t.Fatalf("listed %d images, want 2", len(byKind))
+	}
+
+	value := true
+	screenshots, err := f.store.List(ctx, ListFilter{Kind: model.KindImage, Screenshot: &value})
+	if err != nil {
+		t.Fatalf("list screenshots: %v", err)
+	}
+	if len(screenshots) != 1 || screenshots[0].ID != image.ID || !screenshots[0].Screenshot {
+		t.Fatalf("listed %v as screenshots, want %s", ids(screenshots), image.ID)
+	}
+
+	value = false
+	photos, err := f.store.List(ctx, ListFilter{Kind: model.KindImage, Screenshot: &value})
+	if err != nil {
+		t.Fatalf("list images without screenshots: %v", err)
+	}
+	if len(photos) != 1 || photos[0].ID != localImage.ID {
+		t.Fatalf("listed %v as images without screenshots, want %s", ids(photos), localImage.ID)
 	}
 
 	byOrigin, err := f.store.List(ctx, ListFilter{Origin: other})
@@ -305,6 +324,7 @@ func TestValidate(t *testing.T) {
 		"zero sequence":     func(item model.ClipItem) model.ClipItem { item.Seq = 0; return item },
 		"zero created time": func(item model.ClipItem) model.ClipItem { item.CreatedAt = time.Time{}; return item },
 		"expiry before":     func(item model.ClipItem) model.ClipItem { item.ExpiresAt = item.CreatedAt; return item },
+		"screenshot text":   func(item model.ClipItem) model.ClipItem { item.Screenshot = true; return item },
 		"no hash": func(item model.ClipItem) model.ClipItem {
 			item.Representations[0].Hash = [32]byte{}
 			return item

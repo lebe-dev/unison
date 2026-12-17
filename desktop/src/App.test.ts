@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { create } from "@bufbuild/protobuf";
-import { render, screen, within } from "@testing-library/svelte";
+import { render, screen, waitFor, within } from "@testing-library/svelte";
 import {
   DeviceSchema,
   EventKind,
@@ -10,6 +10,8 @@ import {
   Role,
 } from "./lib/api/gen/unison/local/v1/local_pb";
 import { daemon } from "./lib/daemon.svelte";
+import { onSharedFiles } from "./lib/share";
+import { transfers } from "./lib/transfers.svelte";
 import App from "./App.svelte";
 
 vi.mock("./lib/notifications.svelte", () => ({
@@ -50,7 +52,7 @@ vi.mock("./lib/dashboard.svelte", () => ({
     start: vi.fn(),
     stop: vi.fn(),
     limit: 12,
-    items: { images: [], files: [], text: [] },
+    items: { screenshots: [], images: [], files: [], text: [] },
     loading: [],
     error: null,
     notice: null,
@@ -73,11 +75,19 @@ vi.mock("./lib/pairing.svelte", () => ({
     confirm: vi.fn(),
     reject: vi.fn(),
     error: null,
+    result: null,
+    pairedCount: 0,
   },
 }));
 
 vi.mock("./lib/transfers.svelte", () => ({
-  transfers: { start: vi.fn(), stop: vi.fn(), offer: vi.fn(), send: vi.fn() },
+  transfers: {
+    start: vi.fn(),
+    stop: vi.fn(),
+    refresh: vi.fn(),
+    offer: vi.fn(),
+    send: vi.fn(),
+  },
 }));
 
 vi.mock("./lib/requests.svelte", () => ({
@@ -102,6 +112,21 @@ describe("startup screen", () => {
     const navigation = screen.getByRole("navigation", { name: "Sections" });
     expect(within(navigation).getAllByRole("button")[0].textContent).toContain("Dashboard");
     expect(screen.getByRole("heading", { name: "Dashboard" })).toBeTruthy();
+  });
+});
+
+describe("shared files", () => {
+  it("offers the files of a macOS share through the transfers flow", async () => {
+    vi.mocked(transfers.offer).mockClear();
+    vi.mocked(onSharedFiles).mockImplementationOnce((handler) => {
+      handler(["/tmp/shared.bin"]);
+      return Promise.resolve(() => {});
+    });
+
+    render(App);
+
+    await waitFor(() => expect(transfers.offer).toHaveBeenCalledWith(["/tmp/shared.bin"]));
+    expect(screen.getByRole("heading", { name: "Transfers" })).toBeTruthy();
   });
 });
 
@@ -152,18 +177,19 @@ describe("protocol banner", () => {
     expect(screen.getByText(/speaks a newer protocol than this app/)).toBeTruthy();
   });
 
-  it("stays quiet when the other side speaks an older protocol", () => {
+  it("warns when the other side speaks an older protocol", () => {
     daemon.status = create(GetStatusResponseSchema, {
       running: true,
       devices: [create(DeviceSchema, { deviceId: "device-1", name: "Pixel" })],
     });
     daemon.peerIncompatible = create(EventSchema, {
       kind: EventKind.PEER_INCOMPATIBLE,
-      protocolNewer: false,
+      protocolOlder: true,
     });
 
     render(App);
 
     expect(screen.queryByText(/speaks a newer protocol than this app/)).toBeNull();
+    expect(screen.getByText(/speaks an older protocol than this app/)).toBeTruthy();
   });
 });

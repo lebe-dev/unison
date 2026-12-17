@@ -765,7 +765,12 @@ func (c *waylandConn) readValue(ctx context.Context, offer *dcOffer, mime string
 		return nil, false
 	}
 	call, cancel := context.WithTimeout(ctx, c.w.valueTimeout)
-	err = c.do(call, func() error { return offer.receive(mime, int(writer.Fd())) })
+	err = c.do(call, func() error {
+		if err := call.Err(); err != nil {
+			return err
+		}
+		return offer.receive(mime, int(writer.Fd()))
+	})
 	cancel()
 	// The compositor holds its own descriptor now, so the local one only keeps
 	// the pipe from reaching EOF.

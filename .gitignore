@@ -31,3 +31,5 @@ android/.kotlin/
 android/**/build/
 android/local.properties
 android/core/*.aar
+opencode.json
+.agents/plugins/hindsight/

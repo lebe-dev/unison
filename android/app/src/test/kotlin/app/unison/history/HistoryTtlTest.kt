@@ -1,7 +1,9 @@
 package app.unison.history
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import unison.local.v1.Local
 
@@ -39,5 +41,44 @@ class HistoryTtlTest {
         assertEquals(3600L, changed.of(Local.Kind.KIND_FILES))
         assertEquals(HistoryTtlDefaults.TEXT, changed.of(Local.Kind.KIND_TEXT))
         assertEquals(HistoryTtlDefaults.IMAGE, changed.of(Local.Kind.KIND_IMAGE))
+    }
+
+    @Test
+    fun protoValuesReadTheSettings() {
+        val settings =
+            Local.Settings
+                .newBuilder()
+                .setHistoryTtlTextSeconds(10)
+                .setHistoryTtlImageSeconds(20)
+                .setHistoryTtlFilesSeconds(30)
+                .build()
+
+        assertEquals(HistoryTtl(text = 10, image = 20, files = 30), HistoryTtlProto.values(settings))
+    }
+
+    @Test
+    fun protoRequestChangesOnlyTheSelectedKind() {
+        val image = HistoryTtlProto.request(Local.Kind.KIND_IMAGE, 3600)
+        assertTrue(image.hasHistoryTtlImageSeconds())
+        assertEquals(3600L, image.historyTtlImageSeconds)
+        assertFalse(image.hasHistoryTtlTextSeconds())
+        assertFalse(image.hasHistoryTtlFilesSeconds())
+
+        val files = HistoryTtlProto.request(Local.Kind.KIND_FILES, 7200)
+        assertTrue(files.hasHistoryTtlFilesSeconds())
+        assertEquals(7200L, files.historyTtlFilesSeconds)
+        assertFalse(files.hasHistoryTtlTextSeconds())
+        assertFalse(files.hasHistoryTtlImageSeconds())
+
+        val text = HistoryTtlProto.request(Local.Kind.KIND_TEXT, 900)
+        assertTrue(text.hasHistoryTtlTextSeconds())
+        assertEquals(900L, text.historyTtlTextSeconds)
+        assertFalse(text.hasHistoryTtlImageSeconds())
+        assertFalse(text.hasHistoryTtlFilesSeconds())
+    }
+
+    @Test
+    fun protoResetAsksToDropTheOverrides() {
+        assertTrue(HistoryTtlProto.reset().resetHistoryTtl)
     }
 }

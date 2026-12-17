@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -72,6 +73,74 @@ func TestSyncConverges(t *testing.T) {
 	}
 }
 
+func TestSyncDeliversMissedEntriesAfterHigherSequence(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	first := textItem(testID(1), a.origin, 1, "first", testTime, DefaultTextTTL)
+	second := textItem(testID(2), a.origin, 2, "second", testTime.Add(time.Second), DefaultTextTTL)
+	third := textItem(testID(3), a.origin, 3, "third", testTime.Add(2*time.Second), DefaultTextTTL)
+	for _, item := range []model.ClipItem{first, second, third} {
+		a.append(item)
+	}
+
+	// A live announcement records the higher sequence before the reconnect.
+	b.append(third)
+	vector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+	if vector[a.origin] != 0 {
+		t.Fatalf("vector of b is %d for the missed origin, want 0", vector[a.origin])
+	}
+
+	syncBoth(t, a, b)
+
+	if got := b.count(itemsTable); got != 3 {
+		t.Fatalf("device b holds %d entries, want 3", got)
+	}
+	vector, err = b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b after the exchange: %v", err)
+	}
+	if vector[a.origin] != 3 {
+		t.Fatalf("vector of b is %d for the origin, want 3", vector[a.origin])
+	}
+}
+
+func TestSyncAdvancesPastExpiredGap(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	short := textItem(testID(1), a.origin, 1, "short", testTime, time.Minute)
+	shortSecond := textItem(testID(2), a.origin, 2, "short second", testTime, time.Minute)
+	kept := textItem(testID(3), a.origin, 3, "kept", testTime, DefaultTextTTL)
+	a.append(short)
+	a.append(shortSecond)
+	a.append(kept)
+
+	a.clock.Advance(2 * time.Hour)
+	if removed, err := a.store.Cleanup(ctx); err != nil || removed != 2 {
+		t.Fatalf("cleanup removed %d entries with error %v, want 2", removed, err)
+	}
+	b.append(kept)
+
+	syncBoth(t, a, b)
+
+	if got := b.count(itemsTable); got != 1 {
+		t.Fatalf("device b holds %d entries, want 1", got)
+	}
+	vector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+	if vector[a.origin] != 3 {
+		t.Fatalf("vector of b is %d for the origin, want 3", vector[a.origin])
+	}
+}
+
 func TestSyncSecondExchangeSendsNothing(t *testing.T) {
 	a := newFixture(t, testDevice(1))
 	b := newFixture(t, testDevice(2))
@@ -110,6 +179,26 @@ func TestSyncTombstone(t *testing.T) {
 	}
 	if got := a.count(itemsTable); got != 2 {
 		t.Fatalf("device a holds %d entries, want the item and its tombstone", got)
+	}
+}
+
+func TestSyncPreservesScreenshotFlag(t *testing.T) {
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2))
+	ctx := context.Background()
+
+	shot := blobItem(testID(1), a.origin, 1, []byte("png"), testTime, DefaultImageTTL)
+	shot.Screenshot = true
+	a.append(shot)
+
+	syncBoth(t, a, b)
+
+	got, err := b.store.Get(ctx, shot.ID)
+	if err != nil {
+		t.Fatalf("device b did not receive the screenshot: %v", err)
+	}
+	if !got.Screenshot {
+		t.Fatal("screenshot flag was lost during history sync")
 	}
 }
 
@@ -312,5 +401,95 @@ func TestEntriesAfter(t *testing.T) {
 	}
 	if !slices.Equal(got, []uint64{3, 4, 5}) {
 		t.Fatalf("entries after 2 are %v", got)
+	}
+}
+
+// TestSyncRestrictedPausesExchange checks that a restricted peer neither
+// starts an exchange, answers a version vector, sends missing entries nor
+// accepts a batch, while its entries and version vector stay intact. Clearing
+// the restriction resumes the exchange on the same store.
+func TestSyncRestrictedPausesExchange(t *testing.T) {
+	var restricted atomic.Bool
+	restricted.Store(true)
+	a := newFixture(t, testDevice(1))
+	b := newFixture(t, testDevice(2), func(opts *Options) {
+		opts.Restricted = func(_ context.Context, peer model.DeviceID) (bool, error) {
+			if peer != a.origin {
+				t.Errorf("restriction asked about %s, want %s", peer, a.origin)
+			}
+			return restricted.Load(), nil
+		}
+	})
+	ctx := context.Background()
+
+	first := textItem(testID(1), a.origin, 1, "from a", testTime, DefaultTextTTL)
+	second := textItem(testID(2), a.origin, 2, "from a second", testTime.Add(time.Second), DefaultTextTTL)
+	third := textItem(testID(3), a.origin, 3, "from a third", testTime.Add(2*time.Second), DefaultTextTTL)
+	for _, item := range []model.ClipItem{first, second, third} {
+		a.append(item)
+	}
+	own := textItem(testID(10), b.origin, 1, "from b", testTime, DefaultTextTTL)
+	b.append(own)
+
+	beforeVector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b: %v", err)
+	}
+	beforeItems := b.count(itemsTable)
+
+	sent := 0
+	toA := &peer{id: a.origin, role: model.RolePersonal, deliver: func(context.Context, *wirev1.ControlMessage) error {
+		sent++
+		return nil
+	}}
+
+	if err := b.store.Sync(ctx, toA); err != nil {
+		t.Fatalf("paused sync: %v", err)
+	}
+	if err := b.store.handleSync(ctx, toA, &wirev1.HistorySync{Vector: map[string]uint64{a.origin.String(): 0}}); err != nil {
+		t.Fatalf("paused handle sync: %v", err)
+	}
+	if err := b.store.sendMissing(ctx, toA, map[model.DeviceID]uint64{a.origin: 0}); err != nil {
+		t.Fatalf("paused send missing: %v", err)
+	}
+	batch := batchMessage([]*wirev1.ClipItem{protoconv.ClipItemToProto(third)})
+	if err := b.store.handleBatch(ctx, toA, batch.GetHistoryBatch()); err != nil {
+		t.Fatalf("paused handle batch: %v", err)
+	}
+	waitSending(t, b.store)
+	if sent != 0 {
+		t.Fatalf("the restricted store sent %d messages, want none", sent)
+	}
+
+	afterVector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b after the pause: %v", err)
+	}
+	if len(afterVector) != len(beforeVector) {
+		t.Fatalf("vector of b changed from %v to %v", beforeVector, afterVector)
+	}
+	for origin, seq := range beforeVector {
+		if afterVector[origin] != seq {
+			t.Fatalf("vector of b changed from %v to %v", beforeVector, afterVector)
+		}
+	}
+	if got := b.count(itemsTable); got != beforeItems {
+		t.Fatalf("b holds %d entries after the pause, want %d", got, beforeItems)
+	}
+	if _, err := b.store.Get(ctx, third.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("the restricted batch recorded the item: %v", err)
+	}
+
+	restricted.Store(false)
+	syncBoth(t, a, b)
+	if _, err := b.store.Get(ctx, third.ID); err != nil {
+		t.Fatalf("the resumed exchange missed the item: %v", err)
+	}
+	vector, err := b.store.Vector(ctx)
+	if err != nil {
+		t.Fatalf("vector of b after the resume: %v", err)
+	}
+	if vector[a.origin] != 3 {
+		t.Fatalf("vector of b is %d for a, want 3", vector[a.origin])
 	}
 }

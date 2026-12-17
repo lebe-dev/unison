@@ -2,6 +2,7 @@ package main
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -61,6 +62,20 @@ func TestGroupCandidatesStable(t *testing.T) {
 		if forward[i].Port != backward[i].Port || !slices.Equal(forward[i].Addrs, backward[i].Addrs) {
 			t.Fatalf("the order depends on the input: %v and %v", forward, backward)
 		}
+	}
+}
+
+// TestShowCandidatesAddressRange checks that the prompt names the largest
+// number of addresses of any listed device.
+func TestShowCandidatesAddressRange(t *testing.T) {
+	var stdout, stderr safeBuffer
+	a := &app{stdout: &stdout, stderr: &stderr}
+	a.showCandidates([]pairingCandidate{
+		{Port: 54321, Addrs: []string{"192.168.1.7:54321", "127.0.0.1:54321"}},
+		{Relay: true, Addrs: []string{"relay:0123456789abcdef"}},
+	})
+	if got := stderr.String(); !strings.Contains(got, "[1.1-2.2]") {
+		t.Errorf("the prompt does not report the address range: %q", got)
 	}
 }
 

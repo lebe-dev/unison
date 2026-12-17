@@ -1,6 +1,7 @@
 package pairing
 
 import (
+	"encoding/hex"
 	"errors"
 	"slices"
 	"strings"
@@ -19,6 +20,149 @@ func testQR() QR {
 		Addrs:       []string{"192.168.1.5:41234", "[fd00::1]:41234"},
 		Role:        model.RolePersonal,
 	}
+}
+
+// testLocator returns the Bluetooth locator of a code.
+func testLocator() []byte {
+	return []byte{0xde, 0xad, 0xbe, 0xef, 0x01, 0x23, 0x45, 0x67}
+}
+
+// TestQRV1Compatibility checks that a code without a Bluetooth locator is
+// written and read in the version it had before.
+func TestQRV1Compatibility(t *testing.T) {
+	code := testQR()
+	uri := testURI(t, code)
+	if !strings.HasPrefix(uri, "unison://pair?v=1&") {
+		t.Fatalf("code %q is not version 1", uri)
+	}
+	if strings.Contains(uri, "&"+qrParamLocator+"=") {
+		t.Fatalf("code %q carries a Bluetooth locator", uri)
+	}
+	parsed, err := ParseQR(uri)
+	if err != nil {
+		t.Fatalf("parse the code: %v", err)
+	}
+	if parsed.Locator != nil {
+		t.Fatalf("v1 code parsed with locator %x", parsed.Locator)
+	}
+	if again := testURI(t, parsed); again != uri {
+		t.Fatalf("code changed: %q, want %q", again, uri)
+	}
+}
+
+// TestQRV2CanonicalForm checks that a code with a locator is written in version
+// 2 with the locator after the addresses.
+func TestQRV2CanonicalForm(t *testing.T) {
+	code := testQR()
+	code.Locator = testLocator()
+
+	uri := testURI(t, code)
+	if !strings.HasPrefix(uri, "unison://pair?v=2&") {
+		t.Fatalf("code %q is not version 2", uri)
+	}
+	want := strings.Replace(testURI(t, testQR()), "?v=1&", "?v=2&", 1)
+	want = strings.Replace(want, "&"+qrParamRole+"=", "&"+qrParamLocator+"="+hex.EncodeToString(code.Locator)+"&"+qrParamRole+"=", 1)
+	if uri != want {
+		t.Fatalf("code = %q, want %q", uri, want)
+	}
+	if !strings.Contains(uri, "&a=192.168.1.5:41234,[fd00::1]:41234&bt=") {
+		t.Fatalf("code %q does not put the locator after the addresses", uri)
+	}
+
+	parsed, err := ParseQR(uri)
+	if err != nil {
+		t.Fatalf("parse the code: %v", err)
+	}
+	if !slices.Equal(parsed.Locator, code.Locator) {
+		t.Fatalf("locator = %x, want %x", parsed.Locator, code.Locator)
+	}
+}
+
+// TestQRBluetoothOnly checks a code that names only the Bluetooth locator.
+func TestQRBluetoothOnly(t *testing.T) {
+	code := testQR()
+	code.Addrs = nil
+	code.Locator = testLocator()
+
+	uri := testURI(t, code)
+	if strings.Contains(uri, "&"+qrParamAddrs+"=") {
+		t.Fatalf("code %q carries an address", uri)
+	}
+	parsed, err := ParseQR(uri)
+	if err != nil {
+		t.Fatalf("parse the code: %v", err)
+	}
+	if len(parsed.Addrs) != 0 {
+		t.Fatalf("addresses = %v, want none", parsed.Addrs)
+	}
+	if !slices.Equal(parsed.Locator, code.Locator) {
+		t.Fatalf("locator = %x, want %x", parsed.Locator, code.Locator)
+	}
+	if _, err := ParseQR(strings.Replace(uri, "&"+qrParamLocator+"="+hex.EncodeToString(code.Locator), "", 1)); !errors.Is(err, ErrQR) {
+		t.Fatalf("a version 2 code without a route = %v, want %v", err, ErrQR)
+	}
+}
+
+// TestQRLocatorBounds checks the accepted locator values.
+func TestQRLocatorBounds(t *testing.T) {
+	tests := map[string][]byte{
+		"short": testLocator()[:7],
+		"long":  append(testLocator(), 0),
+		"zero":  make([]byte, locatorSize),
+	}
+	for name, locator := range tests {
+		t.Run(name, func(t *testing.T) {
+			code := testQR()
+			code.Locator = locator
+			if _, err := code.URI(); !errors.Is(err, ErrQR) {
+				t.Fatalf("build = %v, want %v", err, ErrQR)
+			}
+		})
+	}
+	if _, err := (QR{Addrs: testQR().Addrs}).URI(); !errors.Is(err, ErrQR) {
+		t.Fatalf("a code without identity fields = %v, want %v", err, ErrQR)
+	}
+}
+
+// TestParseQRV2Rejects checks the strictness of the version 2 parser.
+func TestParseQRV2Rejects(t *testing.T) {
+	code := testQR()
+	code.Locator = testLocator()
+	valid := testURI(t, code)
+	locator := hex.EncodeToString(code.Locator)
+	replace := func(name, value string) string {
+		old := name + "=" + field(t, valid, name)
+		return strings.Replace(valid, old, name+"="+value, 1)
+	}
+
+	tests := map[string]string{
+		"v2 without locator": strings.Replace(valid, "&"+qrParamLocator+"="+locator, "", 1),
+		"v1 with locator":    strings.Replace(valid, "?v=2&", "?v=1&", 1),
+		"short locator":      replace(qrParamLocator, locator[:len(locator)-2]),
+		"long locator":       replace(qrParamLocator, locator+"00"),
+		"upper locator":      replace(qrParamLocator, strings.ToUpper(locator)),
+		"zero locator":       replace(qrParamLocator, strings.Repeat("0", locatorSize*2)),
+		"duplicate locator":  valid + "&" + qrParamLocator + "=" + locator,
+	}
+	for name, uri := range tests {
+		t.Run(name, func(t *testing.T) {
+			if _, err := ParseQR(uri); !errors.Is(err, ErrQR) {
+				t.Fatalf("parse = %v, want %v", err, ErrQR)
+			}
+		})
+	}
+}
+
+// field returns the value of a parameter of a code.
+func field(t *testing.T, uri, name string) string {
+	t.Helper()
+	for _, part := range strings.Split(strings.TrimPrefix(uri, qrPrefix), "&") {
+		if value, ok := strings.CutPrefix(part, name+"="); ok {
+			return value
+		}
+	}
+	t.Fatalf("the code has no %s parameter", name)
+	return ""
 }
 
 // TestQRRoundTrip checks that a code is written and read back unchanged.
@@ -256,6 +400,14 @@ func FuzzParseQR(f *testing.F) {
 	f.Add("unison://pair?v=1")
 	f.Add(strings.Replace(uri, "role=personal", "role=friends", 1))
 	f.Add(uri + "&a=127.0.0.1:1")
+	bluetooth := testQR()
+	bluetooth.Addrs = nil
+	bluetooth.Locator = testLocator()
+	v2, err := bluetooth.URI()
+	if err != nil {
+		f.Fatalf("build the bluetooth code: %v", err)
+	}
+	f.Add(v2)
 
 	f.Fuzz(func(t *testing.T, text string) {
 		code, err := ParseQR(text)
@@ -265,8 +417,14 @@ func FuzzParseQR(f *testing.F) {
 		if len(text) > maxQRLength {
 			t.Fatalf("a code of %d bytes was accepted", len(text))
 		}
-		if len(code.Addrs) == 0 || len(code.Addrs) > maxQRAddresses {
+		if len(code.Addrs) > maxQRAddresses {
 			t.Fatalf("a code with %d addresses was accepted", len(code.Addrs))
+		}
+		if len(code.Addrs) == 0 && len(code.Locator) == 0 {
+			t.Fatalf("a code without a route was accepted: %+v", code)
+		}
+		if len(code.Locator) != 0 && len(code.Locator) != locatorSize {
+			t.Fatalf("a code with a locator of %d bytes was accepted", len(code.Locator))
 		}
 		if code.DeviceID.IsZero() || code.Fingerprint.IsZero() || code.Token.IsZero() {
 			t.Fatalf("a code without identity fields was accepted: %+v", code)
@@ -285,7 +443,7 @@ func FuzzParseQR(f *testing.F) {
 		}
 		if again.DeviceID != code.DeviceID || again.Fingerprint != code.Fingerprint ||
 			again.Token != code.Token || again.Role != code.Role ||
-			!slices.Equal(again.Addrs, code.Addrs) {
+			!slices.Equal(again.Addrs, code.Addrs) || !slices.Equal(again.Locator, code.Locator) {
 			t.Fatalf("the code changed: %+v and %+v", code, again)
 		}
 	})

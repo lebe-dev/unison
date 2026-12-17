@@ -69,6 +69,18 @@ object UnisonSettings {
     /** Number of newest items each tab of the dashboard shows. */
     const val KEY_DASHBOARD_LIMIT = "dashboard.limit"
 
+    /** Names of the optional bottom bar items the user hid. */
+    const val KEY_HIDDEN_NAV_ITEMS = "navigation.hidden"
+
+    /** Prefix of the saved file-share recipient IDs; the full key appends the local device ID. */
+    const val KEY_FILE_SHARE_RECIPIENTS_PREFIX = "share.file_recipients."
+
+    /** Hide the secrets that the screens find in the clipboard texts. */
+    const val KEY_MASK_SENSITIVE = "privacy.mask_sensitive"
+
+    /** Set once the nearby devices permission was requested, so a denial past the prompt is known. */
+    const val KEY_BLUETOOTH_PERMISSION_ASKED = "bluetooth.permission_asked"
+
     /** True when the app looks for a new release in the background. */
     const val KEY_UPDATES_ENABLED = "updates.enabled"
 
@@ -193,5 +205,50 @@ object UnisonSettings {
         context
             .getSharedPreferences(FILE, Context.MODE_PRIVATE)
             .edit { putInt(KEY_DASHBOARD_LIMIT, DashboardLimit.normalize(value)) }
+    }
+
+    /** Names of the optional bottom bar items the user hid. */
+    fun hiddenNavItems(context: Context): Set<String> {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getStringSet(KEY_HIDDEN_NAV_ITEMS, emptySet()).orEmpty().toSet()
+    }
+
+    fun setHiddenNavItems(
+        context: Context,
+        value: Set<String>,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putStringSet(KEY_HIDDEN_NAV_ITEMS, value) }
+    }
+
+    /** True when the screens hide the secrets of the clipboard texts. */
+    fun maskSensitive(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_MASK_SENSITIVE, true)
+    }
+
+    fun setMaskSensitive(
+        context: Context,
+        value: Boolean,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putBoolean(KEY_MASK_SENSITIVE, value) }
+    }
+
+    /** True when the app asked for the nearby devices permission at least once. */
+    fun bluetoothPermissionAsked(context: Context): Boolean {
+        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        return prefs.getBoolean(KEY_BLUETOOTH_PERMISSION_ASKED, false)
+    }
+
+    fun setBluetoothPermissionAsked(
+        context: Context,
+        value: Boolean,
+    ) {
+        context
+            .getSharedPreferences(FILE, Context.MODE_PRIVATE)
+            .edit { putBoolean(KEY_BLUETOOTH_PERMISSION_ASKED, value) }
     }
 }

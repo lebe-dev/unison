@@ -25,9 +25,11 @@ yarn install --frozen-lockfile --non-interactive
 echo "linux-package: building the app and the package"
 yarn tauri build --target "$target" --bundles deb --config "{\"version\":\"$version\"}"
 
-deb="$(find "$bundle" -maxdepth 1 -name '*.deb' -type f -print 2>/dev/null | sort | tail -n 1)"
-if [ -z "$deb" ]; then
-    echo "linux-package: no package in $bundle" >&2
+# The bundle directory keeps the packages of earlier builds, so the one of this
+# version is addressed by name instead of taking the newest file of the directory.
+deb="$bundle/Unison_${version}_amd64.deb"
+if [ ! -f "$deb" ]; then
+    echo "linux-package: no package at $deb" >&2
     exit 1
 fi
 

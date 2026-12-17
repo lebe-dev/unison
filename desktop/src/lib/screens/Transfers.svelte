@@ -7,10 +7,12 @@
   } from "../api/gen/unison/local/v1/local_pb";
   import { daemon } from "../daemon.svelte";
   import DaemonState from "../DaemonState.svelte";
-  import { pickFiles } from "../files";
+  import { errorText } from "../errors";
+  import { pickFiles, showInFolder } from "../files";
   import {
     formatBytes,
     formatDateTime,
+    peerPathLabel,
     progressPercent,
     transferDirectionLabel,
     transferFilesText,
@@ -74,6 +76,23 @@
   function measured(transfer: Transfer): boolean {
     return transfer.state === TransferState.TRANSFERRING && Number(transfer.totalBytes) > 0;
   }
+
+  /** peerPath names how the peer of a transfer is reachable now. A transfer
+   * carries no path of its own. */
+  function peerPath(transfer: Transfer): string {
+    return peerPathLabel(daemon.devices, transfer.deviceId);
+  }
+
+  async function revealPaths(paths: string[]): Promise<void> {
+    try {
+      await showInFolder(paths);
+    } catch (error) {
+      transfers.notice = {
+        kind: "error",
+        text: errorText(error, t("dashboard.showInFolderFailed")),
+      };
+    }
+  }
 </script>
 
 {#if !daemon.connected}
@@ -114,7 +133,7 @@
               class="button primary small"
               type="button"
               onclick={() => void send()}
-              disabled={busy || transfers.targets.length === 0}
+              disabled={busy || transfers.eligibleTargets.length === 0}
             >
               {t("transfers.send")}
             </button>
@@ -175,7 +194,9 @@
                 {transfer.direction === TransferDirection.INCOMING
                   ? t("transfers.from")
                   : t("transfers.to")}
-                {transfer.deviceName || t("common.aDeviceLower")} - {progressText(transfer)}
+                {transfer.deviceName || t("common.aDeviceLower")}
+                {#if peerPath(transfer)}· {peerPath(transfer)}{/if}
+                - {progressText(transfer)}
               </p>
 
               <div class="progress" class:measured={measured(transfer)}>
@@ -249,8 +270,9 @@
                 {transfer.direction === TransferDirection.INCOMING
                   ? t("transfers.from")
                   : t("transfers.to")}
-                {transfer.deviceName || t("common.aDeviceLower")} -
-                {formatBytes(transfer.totalBytes)}
+                {transfer.deviceName || t("common.aDeviceLower")}
+                {#if peerPath(transfer)}· {peerPath(transfer)}{/if}
+                - {formatBytes(transfer.totalBytes)}
               </p>
               {#if transfer.paths.length > 0}
                 <p class="files muted">
@@ -258,6 +280,15 @@
                     <span class="mono">{path}</span>
                   {/each}
                 </p>
+                <div class="toolbar">
+                  <button
+                    class="button small"
+                    type="button"
+                    onclick={() => void revealPaths(transfer.paths)}
+                  >
+                    {t("dashboard.showInFolder")}
+                  </button>
+                </div>
               {/if}
               {#if transfer.error}
                 <Notice kind="error" text={transfer.error} />

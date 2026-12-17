@@ -44,7 +44,9 @@ func (s *Service) SendFiles(ctx context.Context, req *connect.Request[localv1.Se
 		devices = append(devices, device)
 	}
 
-	ids, err := s.node.Share().SendPaths(ctx, paths, devices)
+	ids, err := s.node.Share().SendPathsWithOptions(ctx, paths, devices, share.SendPathsOptions{
+		Screenshot: req.Msg.GetScreenshot(),
+	})
 	if err != nil {
 		return nil, errorOf(err)
 	}
@@ -127,6 +129,7 @@ func TransferToProto(record share.Transfer) *localv1.Transfer {
 			Blake3:      hex.EncodeToString(file.Hash[:]),
 			MtimeUnixMs: unixMilli(file.MTime),
 			MimeType:    file.MIME,
+			Screenshot:  file.Screenshot,
 		})
 	}
 	return out

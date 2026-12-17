@@ -34,21 +34,39 @@ export function pairingFailure(event: Event): PairingFailure {
       details: event.error,
     };
   }
+  if (event.failureReason === FailureReason.INCOMPATIBLE_PROTOCOL) {
+    return {
+      paired: false,
+      message: translate(
+        event.protocolNewer ? "network.pairingProtocolNewer" : "network.pairingProtocolOlder",
+      ),
+      hint: translate(
+        event.protocolNewer ? "network.deviceProtocolNewerHint" : "network.deviceProtocolOlderHint",
+      ),
+      details: event.error,
+    };
+  }
   return {
     paired: false,
     message: cleanError(event.error) || translate("network.pairingFailed"),
   };
 }
 
-/** deviceProtocolIssue describes a paired device that speaks a newer protocol. */
+/** deviceProtocolIssue describes a paired device that speaks another protocol. */
 export function deviceProtocolIssue(device: Device): NetworkIssueText | null {
-  if (!device.protocolNewer) {
+  if (!device.protocolNewer && !device.protocolOlder) {
     return null;
   }
   const name = device.name || translate("common.theDevice");
+  if (device.protocolNewer) {
+    return {
+      summary: translate("network.deviceProtocolNewer", { name }),
+      hint: translate("network.deviceProtocolNewerHint"),
+    };
+  }
   return {
-    summary: translate("network.deviceProtocolNewer", { name }),
-    hint: translate("network.deviceProtocolNewerHint"),
+    summary: translate("network.deviceProtocolOlder", { name }),
+    hint: translate("network.deviceProtocolOlderHint"),
   };
 }
 

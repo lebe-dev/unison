@@ -79,6 +79,8 @@ export const en = {
     "Unison cannot read the clipboard of this desktop, so nothing is copied or applied automatically.",
   "app.protocolNewerBanner":
     "A device speaks a newer protocol than this app. Update Unison on this device to keep working with it.",
+  "app.protocolOlderBanner":
+    "A device speaks an older protocol than this app. Update Unison on that device to keep working with it.",
   "app.openSettings": "Open Settings",
   "app.activity": "Activity",
   "app.noEvents": "No events yet.",
@@ -151,16 +153,22 @@ export const en = {
   "devices.noPaired": "No paired devices yet.",
   "devices.pairHint": "Pair a phone or another computer to share the clipboard and files.",
   "devices.newDeviceNameAria": "New device name",
-  "devices.askBeforeTaking": "Ask before taking",
+  "devices.allowWithoutAsking": "Allow without asking",
   "devices.onThisDeviceFrom": "On this device, from {name}",
   "devices.onDeviceFromThisDevice": "On {name}, from this device",
   "devices.changesWhileOnline": "Changes while {name} is online.",
-  "devices.promptFooter": "What waits for an answer shows up in a prompt.",
+  "devices.allowed": "Allowed",
+  "devices.asks": "Asks",
+  "devices.promptFooter":
+    "A switch that is on lets the items through at once. A switch that is off keeps them in a prompt.",
   "devices.role": "Role",
   "devices.system": "System",
+  "devices.path": "Connection",
   "devices.deviceID": "Device ID",
   "devices.added": "Added",
   "devices.lastSeen": "Last seen",
+  "devices.bluetoothTextOnly":
+    "Bluetooth carries clipboard text only. Images and files go over the local network or the relay.",
   "devices.revokeDialogAria": "Revoke the device",
   "devices.revokeQuestion":
     "Revoke {name}? Every Personal device of the group stops trusting it, and it cannot reconnect until it is paired again.",
@@ -175,13 +183,26 @@ export const en = {
   "devices.renameFailed": "The device could not be renamed.",
   "devices.revoked": "{name} is revoked and cannot reconnect.",
   "devices.revokeFailed": "The device could not be revoked.",
-  "devices.flagLocalClipboard": "This device asks before applying the clipboard of {name}",
-  "devices.flagLocalFiles": "This device asks before accepting files from {name}",
-  "devices.flagPeerClipboard": "{name} asks before applying the clipboard of this device",
-  "devices.flagPeerFiles": "{name} asks before accepting files from this device",
+  "devices.allowLocalClipboard": "This device accepts the clipboard of {name} without asking",
+  "devices.allowLocalFiles": "This device accepts files from {name} without asking",
+  "devices.allowPeerClipboard": "{name} accepts the clipboard of this device without asking",
+  "devices.allowPeerFiles": "{name} accepts files from this device without asking",
   "devices.allowRemote": "Allow {name} to change these settings",
   "devices.allowRemoteHint":
     "The device can change the confirmation flags of this device over the session. The switch in Settings covers every device.",
+  "devices.automaticClipboardUpdate": "Automatically update clipboard on this device",
+  "devices.automaticClipboardUpdateHint":
+    "Copies sent to {name} replace its clipboard automatically. When off, they stay in its history only.",
+  "devices.automaticClipboardUpdateFailed":
+    "The automatic clipboard update setting could not be changed.",
+  "devices.restricted": "Restricted",
+  "devices.restrictedTitle": "Automatic exchange is restricted",
+  "devices.restrictedHint":
+    "Automatic clipboard, history and file exchange with {name} is paused after a long inactivity. Incoming items wait for your confirmation. Restore trust to resume exchange with your saved settings.",
+  "devices.restore": "Restore trust",
+  "devices.restored":
+    "Trust is restored for {name}. Automatic exchange resumes with your saved settings.",
+  "devices.restoreFailed": "The trust could not be restored.",
 
   // Introduction of two devices through a trusted one.
   "mediated.introduce": "Introduce to another device...",
@@ -293,6 +314,10 @@ export const en = {
     "It may be turned off. If it is on, check that both devices are on the same network and that the network does not keep its devices apart.",
   "network.deviceProtocolNewer": "{name} speaks a newer protocol than this app.",
   "network.deviceProtocolNewerHint": "Update Unison on this device to connect to it.",
+  "network.deviceProtocolOlder": "{name} speaks an older protocol than this app.",
+  "network.deviceProtocolOlderHint": "Update Unison on that device to connect to it.",
+  "network.pairingProtocolNewer": "The other device speaks a newer protocol than this app.",
+  "network.pairingProtocolOlder": "The other device speaks an older protocol than this app.",
   "network.noAnnouncement": {
     one: "No pairing announcement arrived in {count} second.",
     other: "No pairing announcement arrived in {count} seconds.",
@@ -325,6 +350,8 @@ export const en = {
   "history.previewAria": "Image preview",
   "history.closePreviewAria": "Close the preview",
   "history.showImageAria": "Show the image",
+  "history.dragFailed": "The item could not be dragged out.",
+  "history.dragHint": "Drag an item out of the window to hand it to another app.",
   "history.loadFailed": "The history could not be loaded.",
   "history.onClipboard": "The item is on the clipboard.",
   "history.copyFailed": "The item could not be copied.",
@@ -347,10 +374,12 @@ export const en = {
 
   // Dashboard screen and store.
   "dashboard.tabsAria": "Recent items",
+  "dashboard.tabScreenshots": "Screenshots",
   "dashboard.tabImages": "Images",
   "dashboard.tabFiles": "Files",
   "dashboard.tabText": "Text",
   "dashboard.loading": "Loading the recent items...",
+  "dashboard.emptyScreenshots": "No screenshots yet.",
   "dashboard.emptyImages": "No images yet.",
   "dashboard.emptyFiles": "No files yet.",
   "dashboard.emptyText": "No text yet.",
@@ -359,11 +388,15 @@ export const en = {
   "dashboard.copyFailed": "The item could not be copied.",
   "dashboard.downloading": "Downloading...",
   "dashboard.downloadFailed": "The item could not be downloaded.",
+  "dashboard.showInFolder": "Show in folder",
+  "dashboard.showInFolderFailed": "The item could not be shown in the folder.",
   "dashboard.dragFailed": "The item could not be dragged out.",
   "dashboard.dragHint": "Drag an item out of the window to hand it to another app.",
   "dashboard.previewAria": "Item preview",
   "dashboard.closePreviewAria": "Close the preview",
   "dashboard.previewUnavailable": "Preview unavailable",
+  "gallery.previous": "Previous image",
+  "gallery.next": "Next image",
   "dashboard.menuAria": "Item actions",
   "dashboard.closeMenuAria": "Close the menu",
   "dashboard.menuSend": "Send",
@@ -384,6 +417,7 @@ export const en = {
   "format.platform.unknown": "Unknown system",
   "format.path.lan": "LAN",
   "format.path.relay": "Relay",
+  "format.path.bluetooth": "Bluetooth",
   "format.kind.text": "Text",
   "format.kind.image": "Image",
   "format.kind.files": "Files",
@@ -440,6 +474,7 @@ export const en = {
   "relay.stateConnected": "Connected to the relay.",
   "relay.protocolNewer":
     "The relay speaks a newer protocol than this app. Update Unison on this device to use it.",
+  "relay.protocolOlder": "The relay speaks an older protocol than this app. Update the relay.",
   "relay.tokenStored": "An access token is stored on this device. Type a new one to replace it.",
   "relay.tokenHint": "The access token of the group relay.",
   "relay.loadFailed": "The relay settings could not be loaded.",
@@ -558,21 +593,56 @@ export const en = {
   "settings.keystoreFile":
     "The keyring of this desktop is not available, so the keys of this device are kept in files that only your user can read. Install and unlock a keyring to protect them.",
   "settings.deviceName": "Device name",
-  "settings.askClipboard": "Ask before applying the clipboard of new devices",
-  "settings.askClipboardHint":
-    "Items wait in the history and a prompt asks whether to apply them. This is the default for devices you pair from now on; change it for a device on the Devices screen.",
-  "settings.askFiles": "Ask before accepting files from new devices",
-  "settings.askFilesHint":
-    "Nothing is downloaded until you accept the files in the prompt or on the Requests screen.",
+  "settings.allowClipboard": "Allow the clipboard of new devices without confirmation",
+  "settings.allowClipboardHint":
+    "When the switch is off, items wait in the history and a prompt asks whether to apply them. This is the default for devices you pair from now on; change it for a device on the Devices screen.",
+  "settings.allowFiles": "Allow files from new devices without confirmation",
+  "settings.allowFilesHint":
+    "When the switch is off, nothing is downloaded until you accept the files in the prompt or on the Requests screen.",
   "settings.allowRemote": "Allow paired devices to change these settings",
   "settings.allowRemoteHint":
     "Each device can also be allowed or refused on its card on the Devices screen.",
+  "settings.inactivityThreshold": "Restrict inactive Personal devices after",
+  "settings.inactivityThresholdAria": "Inactivity threshold in days",
+  "settings.inactivityThresholdHint":
+    "A Personal device that returns after this many days without contact is restricted until you restore trust on the Devices screen. A new value applies to later connections; existing restrictions stay.",
+  "settings.inactivityThresholdUnit": "days",
+  "settings.badInactivityThreshold": "Use a whole number of days from 1 to 106751.",
+  "settings.inactivityThresholdSaved": "The inactivity threshold is saved.",
+  "settings.inactivityThresholdFailed": "The inactivity threshold could not be saved.",
+  "settings.saveInactivityThreshold": "Save inactivity threshold",
   "settings.nameFooter": "Peers see this name. They learn it the next time they connect.",
   "settings.receivedFiles": "Received Files",
   "settings.saveTo": "Save to",
   "settings.useDefaultFolder": "Use default folder",
   "settings.chooseFolder": "Choose folder",
   "settings.receivedFooter": "Files that other devices send are saved in this folder.",
+  "settings.bluetooth": "Bluetooth",
+  "settings.bluetoothEnable": "Send text over Bluetooth",
+  "settings.bluetoothPreferText": "Prefer Bluetooth to the relay for text",
+  "settings.bluetoothPreferTextHint":
+    "When it is off, text stays on the relay unless the devices share a local network.",
+  "settings.bluetoothTextOnly":
+    "Bluetooth carries clipboard text only. Images and files always use the local network or the relay.",
+  "settings.bluetoothState.on": "On",
+  "settings.bluetoothState.off": "Off",
+  "settings.bluetoothState.unsupported": "Not available",
+  "settings.bluetoothState.permission": "Permission needed",
+  "settings.bluetoothState.adapterOff": "Bluetooth is off",
+  "settings.bluetoothState.unavailable": "Not working",
+  "settings.bluetoothHint.on": "Text uses Bluetooth when no local network is available.",
+  "settings.bluetoothHint.off": "Text uses the local network or the relay.",
+  "settings.bluetoothHint.unsupported":
+    "This build has no Bluetooth backend for this system, so text uses the local network or the relay.",
+  "settings.bluetoothHint.permission":
+    "Allow Unison to use Bluetooth in the privacy settings of the system.",
+  "settings.bluetoothHint.permissionMac":
+    "Allow Unison to use Bluetooth in System Settings > Privacy & Security > Bluetooth.",
+  "settings.bluetoothHint.permissionWindows":
+    "Allow Unison to use Bluetooth in Settings > Privacy & security > Bluetooth.",
+  "settings.bluetoothHint.adapterOff": "Turn Bluetooth on in the settings of the computer.",
+  "settings.bluetoothHint.unavailable": "The Bluetooth backend of the daemon reported a problem.",
+  "settings.bluetoothFailed": "The Bluetooth setting could not be changed.",
   "settings.findFriends": "Find friends",
   "settings.searchingFor":
     "Searching for {time}. Turn it on on the other device too; the search stops by itself.",
@@ -623,6 +693,13 @@ export const en = {
   "settings.stripTrackingHint":
     "utm, fbclid, gclid and similar parameters are removed from the links in the clipboard.",
   "settings.stripTrackingFailed": "The tracking parameter setting could not be changed.",
+  "settings.maskSensitive": "Hide confidential data",
+  "settings.maskSensitiveHint":
+    "API tokens and passwords are shown as dots in the history until you click them.",
+  "sensitive.revealAria": "Show confidential value",
+  "sensitive.hideAria": "Hide confidential value",
+  "sensitive.revealTitle": "Confidential value. Click to show.",
+  "sensitive.hideTitle": "Confidential value. Click to hide.",
   "settings.applicationLog": "Application log",
   "settings.applicationLogHint": "Records that help support find a problem.",
   "settings.settingsFile": "Settings file",
@@ -729,6 +806,8 @@ export const en = {
   "daemon.connecting": "Connecting...",
   "daemon.offline": "Daemon offline",
   "daemon.devicesOnline": "{online} of {total} devices online",
+  "daemon.bluetoothReady": "Bluetooth: ready",
+  "daemon.bluetoothConnected": "Bluetooth: {count} connected",
   "daemon.pauseActive": "Clipboard active",
   "daemon.pausePaused": "Clipboard paused",
   "daemon.pauseUntil": "Clipboard paused until {time}",

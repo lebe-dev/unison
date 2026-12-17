@@ -19,6 +19,8 @@ type Store interface {
 	Get(ctx context.Context, id model.DeviceID) (trust.Peer, error)
 	// Add stores a new peer.
 	Add(ctx context.Context, peer trust.Peer) error
+	// Restore reactivates a previously revoked peer.
+	Restore(ctx context.Context, peer trust.Peer) error
 	// SetAnnouncedName records the name a peer announced. A name the user
 	// chose on this device is kept.
 	SetAnnouncedName(ctx context.Context, id model.DeviceID, name string) error

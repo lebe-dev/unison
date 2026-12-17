@@ -74,6 +74,13 @@ type instance struct {
 // start runs a daemon on dataDir and waits until it answers on its endpoint.
 func start(t *testing.T, dataDir, name string, adapter *adapters) *instance {
 	t.Helper()
+	return startWith(t, dataDir, name, adapter, nil)
+}
+
+// startWith runs a daemon with tuned options and waits until it answers on its
+// endpoint.
+func startWith(t *testing.T, dataDir, name string, adapter *adapters, tune func(*daemon.Options)) *instance {
+	t.Helper()
 
 	endpoint, err := daemon.SocketPath(dataDir)
 	if err != nil {
@@ -92,6 +99,9 @@ func start(t *testing.T, dataDir, name string, adapter *adapters) *instance {
 		Clock:     fake.NewClock(time.Now()),
 		LogLevel:  slog.LevelDebug,
 		Stderr:    testStderr(),
+	}
+	if tune != nil {
+		tune(&options)
 	}
 	go func() { done <- daemon.Run(ctx, options) }()
 

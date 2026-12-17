@@ -238,6 +238,34 @@ func TestPairWithCode(t *testing.T) {
 	}
 }
 
+// TestPairWaitForIncoming checks that pressing Enter to wait for an incoming
+// request does not show the candidates again while the list is unchanged.
+func TestPairWaitForIncoming(t *testing.T) {
+	network, bus := newNetwork(t)
+	one := newDevice(t, network, bus, 790, api.Options{})
+	two := newDevice(t, network, bus, 800, api.Options{})
+	one.start(t)
+	two.start(t)
+
+	showing := startSession(t, "--endpoint", one.endpoint, "pair")
+	showing.waitOutput(t, showing.stdout, "qr: ")
+
+	other := startSession(t, "--endpoint", two.endpoint, "pair")
+	other.waitOutput(t, other.stderr, "choose a device")
+	other.answer(t, "")
+	other.waitOutput(t, other.stdout, "waiting for a device")
+
+	time.Sleep(candidatePoll + 500*time.Millisecond)
+	if got := strings.Count(other.stderr.String(), "choose a device"); got != 1 {
+		t.Errorf("the candidate list was shown %d times after waiting, want 1:\n%s", got, other.stderr.String())
+	}
+
+	other.stop()
+	_ = other.wait(t)
+	showing.stop()
+	_ = showing.wait(t)
+}
+
 // TestPairShowsDeviceOnce checks that a device is one line of the candidate list,
 // shown by the port of its pairing window because its name is unknown before the
 // pair.

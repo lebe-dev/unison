@@ -48,6 +48,21 @@ func TestStoreLoadDelete(t *testing.T) {
 	}
 }
 
+func TestEmptySecret(t *testing.T) {
+	k := newTestKeystore(t)
+	ctx := context.Background()
+	if err := k.Store(ctx, "empty", []byte{}); err != nil {
+		t.Fatalf("Store: %v", err)
+	}
+	got, err := k.Load(ctx, "empty")
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(got) != 0 {
+		t.Fatalf("Load = %x, want empty", got)
+	}
+}
+
 func TestStoreWritesProtectedBlob(t *testing.T) {
 	k := newTestKeystore(t)
 	secret := []byte("plain text secret")

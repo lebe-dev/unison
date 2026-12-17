@@ -5,12 +5,14 @@ package daemon
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/lebe-dev/unison/core/ports"
 	"github.com/lebe-dev/unison/platform/linux/clipboard"
+	"github.com/lebe-dev/unison/platform/linux/keystore"
 )
 
 // testClipboard is a clipboard of a test that records writes and lets the test
@@ -321,5 +323,114 @@ func TestClipboardWaylandModeReportsTheReason(t *testing.T) {
 	backend, note = c.ClipboardStatus()
 	if backend != ClipboardNone || note != "the compositor does not offer the data-control protocol" {
 		t.Fatalf("status without data-control is %q %q", backend, note)
+	}
+
+	c = newManagedClipboard(ClipboardWayland, clipboardEnvironment{
+		getenv:     env(map[string]string{"WAYLAND_DISPLAY": "wayland-0"}),
+		newWayland: func() (ports.Clipboard, error) { return nil, errors.New("compositor gone") },
+	})
+	backend, note = c.ClipboardStatus()
+	if backend != ClipboardNone || note != "the Wayland clipboard is not available" {
+		t.Fatalf("status of a generic Wayland failure is %q %q", backend, note)
+	}
+}
+
+// TestClipboardResolveFailures reports the reasons the automatic mode cannot
+// reach an X server.
+func TestClipboardResolveFailures(t *testing.T) {
+	c := newManagedClipboard(ClipboardAuto, clipboardEnvironment{
+		getenv: env(map[string]string{"DISPLAY": ":0"}),
+		probe:  func(context.Context, string) error { return errors.New("connection refused") },
+		newX11: func(string) (ports.Clipboard, error) {
+			t.Fatal("the X11 clipboard was created for an unreachable server")
+			return nil, nil
+		},
+	})
+	if backend, note := c.ClipboardStatus(); backend != ClipboardNone || note != "the X server is not reachable" {
+		t.Fatalf("status of an unreachable server is %q %q", backend, note)
+	}
+
+	c = newManagedClipboard(ClipboardAuto, clipboardEnvironment{
+		getenv: env(map[string]string{"DISPLAY": ":0"}),
+		probe:  func(context.Context, string) error { return nil },
+		newX11: func(string) (ports.Clipboard, error) { return nil, errors.New("cannot open display") },
+	})
+	if backend, note := c.ClipboardStatus(); backend != ClipboardNone || note != "the X11 clipboard is not available" {
+		t.Fatalf("status of a failed X11 backend is %q %q", backend, note)
+	}
+}
+
+// TestClipboardWatchCanceled rejects a watch with an ended context.
+func TestClipboardWatchCanceled(t *testing.T) {
+	c := newManagedClipboard(ClipboardAuto, clipboardEnvironment{
+		getenv: env(nil),
+		probe: func(context.Context, string) error {
+			t.Fatal("the probe ran without a display")
+			return nil
+		},
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := c.Watch(ctx); !errors.Is(err, context.Canceled) {
+		t.Fatalf("watch with a canceled context = %v", err)
+	}
+}
+
+// TestClipboardRetryKeepsWorkingClipboard stops probing once the clipboard is
+// available.
+func TestClipboardRetryKeepsWorkingClipboard(t *testing.T) {
+	inner := &testClipboard{}
+	calls := 0
+	c := newManagedClipboard(ClipboardAuto, clipboardEnvironment{
+		getenv: env(map[string]string{"DISPLAY": ":0"}),
+		probe:  func(context.Context, string) error { return nil },
+		newX11: func(string) (ports.Clipboard, error) {
+			calls++
+			return inner, nil
+		},
+	})
+	if calls != 1 {
+		t.Fatalf("initial X11 creations = %d, want 1", calls)
+	}
+	if !c.RetryClipboard() || !c.RetryClipboard() {
+		t.Fatal("a working clipboard is reported as unavailable")
+	}
+	if calls != 1 {
+		t.Fatalf("retry created %d clipboards, want 1", calls)
+	}
+}
+
+// TestClipboardStartupWarningWithoutNote uses the generic reason when the
+// status has no note.
+func TestClipboardStartupWarningWithoutNote(t *testing.T) {
+	c := &managedClipboard{backend: ClipboardNone}
+	if warning := c.StartupWarning(context.Background()); !strings.Contains(warning, "the display is not available") {
+		t.Fatalf("warning = %q, want the generic display reason", warning)
+	}
+}
+
+// TestClipboardStatus describes the disabled clipboard and ignores a backend
+// that does not report its status.
+func TestClipboardStatus(t *testing.T) {
+	backend, note := clipboardStatus(NoClipboard())
+	if backend != ClipboardNone || note != "the clipboard is turned off" {
+		t.Fatalf("disabled clipboard status is %q %q", backend, note)
+	}
+	if backend, note := clipboardStatus(&testClipboard{}); backend != ClipboardNone || note != "" {
+		t.Fatalf("unreported clipboard status is %q %q", backend, note)
+	}
+}
+
+// TestKeystoreBackend checks the backend name of the daemon keystore.
+func TestKeystoreBackend(t *testing.T) {
+	store, err := keystore.Open(t.TempDir(), "app.unison.test", keystore.Options{Backend: keystore.BackendFile})
+	if err != nil {
+		t.Fatalf("open keystore: %v", err)
+	}
+	if got := keystoreBackend(store); got != string(keystore.BackendFile) {
+		t.Fatalf("keystoreBackend = %q, want %q", got, keystore.BackendFile)
+	}
+	if got := keystoreBackend(nil); got != "" {
+		t.Fatalf("keystoreBackend(nil) = %q, want empty", got)
 	}
 }

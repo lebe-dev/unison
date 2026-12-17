@@ -16,7 +16,7 @@ import (
 const Platform = model.PlatformWindows
 
 // ClipboardModes lists the modes of the clipboard flag on this platform.
-var ClipboardModes = []string{ClipboardSystem, ClipboardNone}
+var ClipboardModes = []string{ClipboardSystem, ClipboardAuto, ClipboardNone}
 
 // NewKeystore returns the DPAPI keystore of a data directory.
 func NewKeystore(dataDir string) (ports.Keystore, error) {

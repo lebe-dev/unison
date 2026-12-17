@@ -35,13 +35,16 @@ object DownloadsFolder {
         context: Context,
         tree: Uri,
     ): Boolean {
+        val previous = UnisonSettings.downloadsTree(context)
         try {
             context.contentResolver.takePersistableUriPermission(tree, FLAGS)
         } catch (e: SecurityException) {
             Log.w(TAG, "cannot keep access to the folder: ${e.message}")
             return false
         }
-        release(context)
+        if (previous != null && previous != tree.toString()) {
+            release(context, previous)
+        }
         UnisonSettings.setDownloadsTree(context, tree.toString())
         return true
     }
@@ -81,8 +84,15 @@ object DownloadsFolder {
 
     private fun release(context: Context) {
         val previous = UnisonSettings.downloadsTree(context) ?: return
+        release(context, previous)
+    }
+
+    private fun release(
+        context: Context,
+        stored: String,
+    ) {
         try {
-            context.contentResolver.releasePersistableUriPermission(Uri.parse(previous), FLAGS)
+            context.contentResolver.releasePersistableUriPermission(Uri.parse(stored), FLAGS)
         } catch (e: SecurityException) {
             Log.w(TAG, "cannot release the previous folder: ${e.message}")
         }

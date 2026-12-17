@@ -11,18 +11,18 @@ class NetworkConditionsTest {
             NetworkConditions(
                 online = true,
                 metered = true,
-                roaming = true,
+                roaming = false,
                 vpn = true,
-                dataSaver = true,
+                dataSaver = false,
             )
 
         val state = conditions.toProto()
 
         assertTrue(state.online)
         assertTrue(state.metered)
-        assertTrue(state.roaming)
+        assertFalse(state.roaming)
         assertTrue(state.vpn)
-        assertTrue(state.dataSaver)
+        assertFalse(state.dataSaver)
     }
 
     @Test

@@ -114,16 +114,19 @@ else {
 }
 
 $json = $config | ConvertTo-Json -Depth 5 -Compress
+$configFile = Join-Path ([System.IO.Path]::GetTempPath()) "unison-tauri-config-$PID.json"
+[System.IO.File]::WriteAllText($configFile, $json, [System.Text.UTF8Encoding]::new($false))
 Write-Host 'package-windows: building the app and the installer'
 Push-Location (Join-Path $root 'desktop')
 try {
-    & yarn tauri build --bundles nsis --config $json
+    & yarn tauri build --bundles nsis --config $configFile
     if ($LASTEXITCODE -ne 0) {
         throw 'package-windows: the build failed'
     }
 }
 finally {
     Pop-Location
+    Remove-Item -Force -ErrorAction SilentlyContinue $configFile
 }
 
 # ---------------------------------------------------------------------------

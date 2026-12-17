@@ -282,17 +282,25 @@ fn plist_value(bundle: &Path, key: &str) -> Result<String, String> {
 fn stage(source: &Path, target: &Path) -> Result<PathBuf, String> {
     let staged = sibling(target, "new");
     let _ = fs::remove_dir_all(&staged);
-    let output = Command::new(DITTO)
-        .arg(source)
-        .arg(&staged)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|err| format!("cannot copy the update: {err}"))?;
-    if !output.status.success() {
+    if let Err(err) = copy_bundle(source, &staged) {
         let _ = fs::remove_dir_all(&staged);
-        return Err(format!("cannot copy the update: {}", details(&output)));
+        return Err(format!("cannot copy the update: {err}"));
     }
     Ok(staged)
+}
+
+/// copy_bundle preserves the complete signed macOS bundle and its metadata.
+pub(super) fn copy_bundle(source: &Path, destination: &Path) -> Result<(), String> {
+    let output = Command::new(DITTO)
+        .arg(source)
+        .arg(destination)
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|err| err.to_string())?;
+    if !output.status.success() {
+        return Err(details(&output));
+    }
+    Ok(())
 }
 
 /// unquarantine removes the quarantine attribute, so an update that is not

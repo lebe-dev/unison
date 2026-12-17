@@ -25,6 +25,25 @@ func switchCase(path string) string {
 	}, path)
 }
 
+// TestDefaultDataDirUsesLocalAppData checks the per user data directory of the
+// platform.
+func TestDefaultDataDirUsesLocalAppData(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "Local")
+	t.Setenv("LOCALAPPDATA", root)
+	got, err := DefaultDataDir()
+	if err != nil {
+		t.Fatalf("default data dir: %v", err)
+	}
+	if want := filepath.Join(root, "Unison"); got != want {
+		t.Fatalf("default data dir = %q, want %q", got, want)
+	}
+
+	t.Setenv("LOCALAPPDATA", "")
+	if _, err := DefaultDataDir(); err == nil {
+		t.Fatal("DefaultDataDir without LOCALAPPDATA returned no error")
+	}
+}
+
 // TestSamePathIgnoresCase checks that two spellings of one directory are one
 // path on Windows.
 func TestSamePathIgnoresCase(t *testing.T) {
@@ -84,6 +103,15 @@ func TestSocketPathOwnDirectory(t *testing.T) {
 	}
 	if again != path {
 		t.Errorf("the pipe of %q changed from %q to %q", dir, path, again)
+	}
+
+	spelled := switchCase(dir)
+	same, err := SocketPath(spelled)
+	if err != nil {
+		t.Fatalf("socket path of %q: %v", spelled, err)
+	}
+	if same != path {
+		t.Errorf("the pipe changed with the case of the directory: %q to %q", path, same)
 	}
 
 	other, err := SocketPath(filepath.Join(t.TempDir(), "data"))

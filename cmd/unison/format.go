@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -65,7 +66,7 @@ func (a *app) writeEventJSON(event *localv1.Event) error {
 // writeTable writes the devices as a table.
 func (a *app) writeTable(devices []*localv1.Device) error {
 	rows := make([][]string, 0, len(devices)+1)
-	rows = append(rows, []string{"FINGERPRINT", "NAME", "ROLE", "PLATFORM", "STATE", "ASK CLIP", "ASK FILES", "PEER ASKS CLIP", "PEER ASKS FILES"})
+	rows = append(rows, []string{"FINGERPRINT", "NAME", "ROLE", "PLATFORM", "STATE", "RESTRICTED", "ASK CLIP", "ASK FILES", "PEER ASKS CLIP", "PEER ASKS FILES", "AUTO CLIP"})
 	for _, device := range devices {
 		rows = append(rows, []string{
 			fingerprintOf(device.GetDeviceId()),
@@ -73,10 +74,12 @@ func (a *app) writeTable(devices []*localv1.Device) error {
 			roleText(device.GetRole()),
 			platformText(device.GetPlatform()),
 			deviceState(device),
+			yesNo(device.GetRestricted()),
 			onOff(device.GetRequireConfirmation()),
 			onOff(device.GetRequireFileConfirmation()),
 			yesNo(device.GetPeerRequireConfirmation()),
 			yesNo(device.GetPeerRequireFileConfirmation()),
+			onOff(device.GetAutomaticClipboardUpdateEnabled()),
 		})
 	}
 	return a.writeRows(rows)
@@ -87,7 +90,7 @@ func (a *app) writeRows(rows [][]string) error {
 	widths := make([]int, len(rows[0]))
 	for _, row := range rows {
 		for i, cell := range row {
-			widths[i] = max(widths[i], len(cell))
+			widths[i] = max(widths[i], utf8.RuneCountInString(cell))
 		}
 	}
 	for _, row := range rows {
@@ -98,7 +101,7 @@ func (a *app) writeRows(rows [][]string) error {
 			}
 			line = append(line, cell...)
 			if i < len(row)-1 {
-				line = append(line, strings.Repeat(" ", widths[i]-len(cell))...)
+				line = append(line, strings.Repeat(" ", widths[i]-utf8.RuneCountInString(cell))...)
 			}
 		}
 		if _, err := fmt.Fprintf(a.stdout, "%s\n", line); err != nil {
@@ -155,6 +158,8 @@ func pathText(path localv1.Path) string {
 		return "lan"
 	case localv1.Path_PATH_RELAY:
 		return "relay"
+	case localv1.Path_PATH_BLUETOOTH:
+		return "bluetooth"
 	default:
 		return ""
 	}
@@ -265,6 +270,37 @@ func pauseStateText(pause *localv1.Pause) string {
 	default:
 		return "until " + formatTime(pause.GetUntilUnixMs())
 	}
+}
+
+// bluetoothStateText describes the Bluetooth path of the status.
+func bluetoothStateText(state *localv1.BluetoothState) string {
+	if state == nil {
+		return "unknown"
+	}
+	switch {
+	case !state.GetSupported():
+		return detailText("not supported", state.GetDetail())
+	case !state.GetEnabled():
+		return "off"
+	case state.GetPermission() == localv1.BluetoothPermission_BLUETOOTH_PERMISSION_DENIED:
+		return "on, permission denied"
+	case state.GetAdapter() == localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_OFF:
+		return "on, adapter off"
+	case state.GetAdapter() == localv1.BluetoothAdapter_BLUETOOTH_ADAPTER_UNSPECIFIED:
+		return detailText("on, adapter unknown", state.GetDetail())
+	case !state.GetPreferText():
+		return "on, text over relay"
+	default:
+		return detailText("on", state.GetDetail())
+	}
+}
+
+// detailText appends the explanation of an unavailable state.
+func detailText(text, detail string) string {
+	if detail == "" {
+		return text
+	}
+	return text + ": " + detail
 }
 
 // formatTime renders a time in unix milliseconds in the local zone. A time on

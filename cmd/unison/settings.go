@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/settingsfile"
 	localv1 "github.com/lebe-dev/unison/proto/unison/local/v1"
+	"github.com/lebe-dev/unison/proto/unison/local/v1/localv1connect"
 )
 
 // settings prints the settings of the daemon and changes the lifetimes of the
@@ -32,8 +34,12 @@ func (a *app) settings(ctx context.Context, args []string) error {
 		return a.showSettings(ctx)
 	case "ttl":
 		return a.settingsTTL(ctx, rest)
+	case "inactivity":
+		return a.settingsInactivity(ctx, rest)
 	case "remote":
 		return a.settingsRemote(ctx, rest)
+	case "bluetooth":
+		return a.settingsBluetooth(ctx, rest)
 	case "export":
 		return a.settingsExport(ctx, rest)
 	case "import":
@@ -63,7 +69,169 @@ func (a *app) showSettings(ctx context.Context) error {
 	a.field("downloads", settings.GetDownloadsDir())
 	a.field("ad params", onOff(settings.GetStripTracking()))
 	a.field("remote changes", onOff(settings.GetAllowRemoteSettings()))
+	a.field("bluetooth", onOff(settings.GetBluetoothEnabled()))
+	a.field("bluetooth text", bluetoothPreferText(settings.GetBluetoothPreferText()))
+	a.field("bluetooth limit", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
+	a.field("inactivity threshold", inactivityText(settings.GetInactivityThresholdDays()))
 	return a.writeTTLs(settings)
+}
+
+// settingsInactivity prints or changes the inactivity threshold of Personal
+// devices in positive whole days.
+func (a *app) settingsInactivity(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("settings inactivity")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	if len(positional) > 1 {
+		return a.usageError("settings inactivity takes at most one threshold in days")
+	}
+	var days int64
+	if len(positional) == 1 {
+		days, err = parseInactivityThreshold(positional[0])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	if len(positional) == 0 {
+		response, err := client.GetSettings(ctx, connect.NewRequest(&localv1.GetSettingsRequest{}))
+		if err != nil {
+			return fmt.Errorf("read the settings: %w", err)
+		}
+		if a.json {
+			return a.writeJSON(response.Msg)
+		}
+		a.info("inactivity threshold is %s", inactivityText(response.Msg.GetSettings().GetInactivityThresholdDays()))
+		return nil
+	}
+	response, err := client.UpdateSettings(ctx, connect.NewRequest(&localv1.UpdateSettingsRequest{
+		InactivityThresholdDays: &days,
+	}))
+	if err != nil {
+		return fmt.Errorf("change the inactivity threshold: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(response.Msg)
+	}
+	a.info("inactivity threshold is %s", inactivityText(response.Msg.GetSettings().GetInactivityThresholdDays()))
+	return nil
+}
+
+// parseInactivityThreshold parses a positive whole number of days.
+func parseInactivityThreshold(value string) (int64, error) {
+	count, err := strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+	if err != nil || count <= 0 {
+		return 0, fmt.Errorf("invalid inactivity threshold %q, use a positive whole number of days", value)
+	}
+	return count, nil
+}
+
+// inactivityText renders the threshold in days.
+func inactivityText(days int64) string {
+	if days == 1 {
+		return "1 day"
+	}
+	return fmt.Sprintf("%d days", days)
+}
+
+// settingsBluetooth prints or changes the Bluetooth settings.
+func (a *app) settingsBluetooth(ctx context.Context, args []string) error {
+	flags := a.newFlagSet("settings bluetooth")
+	positional, err := parseCommand(flags, args)
+	if err != nil {
+		return err
+	}
+	request := &localv1.UpdateSettingsRequest{}
+	switch {
+	case len(positional) == 1:
+		enabled, err := onOffValue(positional[0])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothEnabled = &enabled
+	case len(positional) == 2 && positional[0] == "prefer-text":
+		prefer, err := onOffValue(positional[1])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothPreferText = &prefer
+	case len(positional) == 2 && positional[0] == "limit":
+		limit, err := parseSize(positional[1])
+		if err != nil {
+			return a.usageError("%v", err)
+		}
+		request.BluetoothMaxSizeBytes = &limit
+	case len(positional) == 0:
+		return a.settingsBluetoothState(ctx)
+	default:
+		return a.usageError("settings bluetooth takes on|off, prefer-text on|off or limit <size>")
+	}
+
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	response, err := client.UpdateSettings(ctx, connect.NewRequest(request))
+	if err != nil {
+		return fmt.Errorf("change the Bluetooth settings: %w", err)
+	}
+	if a.json {
+		return a.writeJSON(response.Msg)
+	}
+	settings := response.Msg.GetSettings()
+	if request.BluetoothMaxSizeBytes != nil {
+		a.info("bluetooth limit is %s", sizeText(uint64(settings.GetBluetoothMaxSizeBytes())))
+		return nil
+	}
+	a.info("bluetooth is %s", bluetoothStateSummary(ctx, client, settings.GetBluetoothEnabled()))
+	return nil
+}
+
+// settingsBluetoothState prints the Bluetooth state of the daemon.
+func (a *app) settingsBluetoothState(ctx context.Context) error {
+	client, err := a.api()
+	if err != nil {
+		return err
+	}
+	response, err := client.GetStatus(ctx, connect.NewRequest(&localv1.GetStatusRequest{}))
+	if err != nil {
+		return fmt.Errorf("read the Bluetooth state: %w", err)
+	}
+	state := response.Msg.GetBluetooth()
+	if state == nil {
+		state = &localv1.BluetoothState{}
+	}
+	if a.json {
+		return a.writeJSON(state)
+	}
+	a.info("bluetooth is %s", bluetoothStateText(state))
+	return nil
+}
+
+// bluetoothStateSummary describes the radio state after an update.
+func bluetoothStateSummary(ctx context.Context, client localv1connect.UnisonServiceClient, enabled bool) string {
+	if !enabled {
+		return "off"
+	}
+	status, err := client.GetStatus(ctx, connect.NewRequest(&localv1.GetStatusRequest{}))
+	if err != nil {
+		return "on"
+	}
+	return bluetoothStateText(status.Msg.GetBluetooth())
+}
+
+// bluetoothPreferText renders the preference of text over the relay.
+func bluetoothPreferText(prefer bool) string {
+	if prefer {
+		return "bluetooth"
+	}
+	return "relay"
 }
 
 // settingsRemote turns the permission of every paired device to change the
@@ -293,6 +461,34 @@ func ttlRequest(kind, value string) (*localv1.UpdateSettingsRequest, error) {
 	return request, nil
 }
 
+// parseSize parses a byte size like "65536", "64k" or "1M". A suffix is a
+// power of KiB.
+func parseSize(value string) (int64, error) {
+	text := strings.ToLower(strings.TrimSpace(value))
+	multiplier := int64(1)
+	for _, suffix := range []struct {
+		name   string
+		factor int64
+	}{
+		{"kib", 1 << 10},
+		{"mib", 1 << 20},
+		{"k", 1 << 10},
+		{"m", 1 << 20},
+	} {
+		tail, ok := strings.CutSuffix(text, suffix.name)
+		if ok {
+			text = strings.TrimSpace(tail)
+			multiplier = suffix.factor
+			break
+		}
+	}
+	count, err := strconv.ParseInt(text, 10, 64)
+	if err != nil || count <= 0 || count > math.MaxInt64/multiplier {
+		return 0, fmt.Errorf("invalid size %q, use bytes or a value like 64k", value)
+	}
+	return count * multiplier, nil
+}
+
 // parseLifetime parses a lifetime like "24h", "90m" or "7d" into seconds.
 func parseLifetime(value string) (int64, error) {
 	text := strings.ToLower(strings.TrimSpace(value))
@@ -305,10 +501,11 @@ func parseLifetime(value string) (int64, error) {
 		return int64(lifetime.Round(time.Second) / time.Second), nil
 	}
 	count, err := strconv.ParseInt(days, 10, 64)
-	if err != nil || count <= 0 {
+	const secondsPerDay = int64(24 * time.Hour / time.Second)
+	if err != nil || count <= 0 || count > math.MaxInt64/secondsPerDay {
 		return 0, fmt.Errorf("invalid lifetime %q, use a value like 24h or 7d", value)
 	}
-	return count * int64(24*time.Hour/time.Second), nil
+	return count * secondsPerDay, nil
 }
 
 // lifetimeText renders the seconds of a lifetime in whole days or hours.

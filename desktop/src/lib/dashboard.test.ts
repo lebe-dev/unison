@@ -10,6 +10,7 @@ import {
   HistoryItemSchema,
   Kind,
   ListHistoryResponseSchema,
+  ScreenshotFilter,
 } from "./api/gen/unison/local/v1/local_pb";
 
 const mocks = vi.hoisted(() => {
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => {
     getSettings: vi.fn(),
     copyHistoryItem: vi.fn(),
     fetchHistoryItem: vi.fn(),
+    showInFolder: vi.fn(),
     onEvent(handler: (event: unknown) => void) {
       handlers.push(handler);
       return () => {
@@ -42,6 +44,10 @@ vi.mock("./daemon.svelte", () => ({
   daemon: { onEvent: mocks.onEvent },
 }));
 
+vi.mock("./files", () => ({
+  showInFolder: mocks.showInFolder,
+}));
+
 import {
   DASHBOARD_LIMIT_OPTIONS,
   DEFAULT_DASHBOARD_LIMIT,
@@ -54,7 +60,7 @@ beforeEach(() => {
   dashboard.stop();
   localStorage.clear();
   dashboard.limit = DEFAULT_DASHBOARD_LIMIT;
-  dashboard.items = { images: [], files: [], text: [] };
+  dashboard.items = { screenshots: [], images: [], files: [], text: [] };
   dashboard.loading = [];
   dashboard.downloading = [];
   dashboard.error = null;
@@ -63,6 +69,7 @@ beforeEach(() => {
   mocks.handlers.length = 0;
   mocks.getSettings.mockResolvedValue(create(GetSettingsResponseSchema, {}));
   mocks.listHistory.mockResolvedValue(create(ListHistoryResponseSchema, {}));
+  mocks.showInFolder.mockResolvedValue(undefined);
 });
 
 describe("dashboard preferences", () => {
@@ -97,7 +104,11 @@ describe("dashboard lists", () => {
     await dashboard.load("images");
 
     expect(mocks.listHistory).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: Kind.IMAGE, limit: 6 }),
+      expect.objectContaining({
+        kind: Kind.IMAGE,
+        screenshotFilter: ScreenshotFilter.EXCLUDE,
+        limit: 6,
+      }),
     );
     expect(dashboard.items.images).toHaveLength(1);
     expect(dashboard.error).toBeNull();
@@ -106,9 +117,14 @@ describe("dashboard lists", () => {
   it("asks for every kind of the tabs", async () => {
     await dashboard.loadAll();
 
-    for (const kind of [Kind.IMAGE, Kind.FILES, Kind.TEXT]) {
-      expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind }));
-    }
+    expect(mocks.listHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: Kind.IMAGE, screenshotFilter: ScreenshotFilter.ONLY }),
+    );
+    expect(mocks.listHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ kind: Kind.IMAGE, screenshotFilter: ScreenshotFilter.EXCLUDE }),
+    );
+    expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind: Kind.FILES }));
+    expect(mocks.listHistory).toHaveBeenCalledWith(expect.objectContaining({ kind: Kind.TEXT }));
   });
 
   it("keeps only the configured number of items", async () => {
@@ -135,15 +151,15 @@ describe("dashboard lists", () => {
   it("reloads the tabs after an event of the daemon", async () => {
     dashboard.start();
     await dashboard.loadAll();
-    expect(mocks.listHistory).toHaveBeenCalledTimes(3);
+    expect(mocks.listHistory).toHaveBeenCalledTimes(4);
 
     mocks.handlers.at(-1)?.(create(EventSchema, { kind: EventKind.CLIPBOARD }));
 
-    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(6));
+    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(8));
 
     mocks.handlers.at(-1)?.(create(EventSchema, { kind: EventKind.HISTORY }));
 
-    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(9));
+    await vi.waitFor(() => expect(mocks.listHistory).toHaveBeenCalledTimes(12));
     dashboard.stop();
   });
 });
@@ -188,6 +204,48 @@ describe("dashboard actions", () => {
 
     expect(dashboard.notice?.kind).toBe("error");
     expect(dashboard.notice?.text).toBe("the device is offline");
+  });
+
+  it("reveals an item in the folder after saving it to downloads", async () => {
+    dashboard.downloadsDir = "/downloads";
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/report.pdf"] }),
+    );
+
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledWith({ id: "a", path: "/downloads" });
+    expect(mocks.showInFolder).toHaveBeenCalledWith(["/downloads/report.pdf"]);
+    expect(dashboard.notice).toBeNull();
+  });
+
+  it("reuses downloaded file paths and re-fetches if revealing cached paths fails", async () => {
+    dashboard.downloadsDir = "/downloads";
+    mocks.fetchHistoryItem.mockResolvedValue(
+      create(FetchHistoryItemResponseSchema, { files: ["/downloads/report.pdf"] }),
+    );
+
+    await dashboard.download("a");
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledTimes(1);
+    expect(mocks.showInFolder).toHaveBeenCalledWith(["/downloads/report.pdf"]);
+
+    mocks.showInFolder.mockRejectedValueOnce(new Error("missing"));
+    await dashboard.showInFolder("a");
+
+    expect(mocks.fetchHistoryItem).toHaveBeenCalledTimes(2);
+    expect(mocks.showInFolder).toHaveBeenCalledTimes(3);
+    expect(dashboard.notice).toBeNull();
+  });
+
+  it("reports an error when no files are available to reveal", async () => {
+    mocks.fetchHistoryItem.mockResolvedValue(create(FetchHistoryItemResponseSchema, { files: [] }));
+
+    await dashboard.showInFolder("a");
+
+    expect(mocks.showInFolder).not.toHaveBeenCalled();
+    expect(dashboard.notice?.kind).toBe("error");
   });
 });
 

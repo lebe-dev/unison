@@ -450,3 +450,48 @@ func TestLeaveGroup(t *testing.T) {
 		t.Fatalf("group data after leaving the group: %+v", data)
 	}
 }
+
+func TestRestoreSupersedesRevocationForNewerIntroduction(t *testing.T) {
+	ctx := context.Background()
+	store := openTestStore(t)
+	local := testIdentity(t, 50)
+	issuer := testIdentity(t, 51)
+	subject := testIdentity(t, 52)
+	addTestPeer(t, store, issuer, model.RolePersonal)
+	addTestPeer(t, store, subject, model.RolePersonal)
+
+	revAt := time.UnixMilli(1_760_000_000_000)
+	rev := testRevocation(t, issuer, subject, revAt)
+	if revoked, err := store.ApplyRevocation(ctx, local.DeviceID(), rev); err != nil || !revoked {
+		t.Fatalf("apply revocation: revoked=%v err=%v", revoked, err)
+	}
+
+	// An introduction at or before the revocation time is still refused.
+	staleIntro := testIntroduction(t, issuer, subject, revAt)
+	if _, err := store.ApplyIntroduction(ctx, staleIntro); !errors.Is(err, ErrPeerRevoked) {
+		t.Fatalf("stale introduction = %v, want ErrPeerRevoked", err)
+	}
+
+	// A newer introduction supersedes the revocation and restores the peer.
+	freshIntro := testIntroduction(t, issuer, subject, revAt.Add(time.Millisecond))
+	added, err := store.ApplyIntroduction(ctx, freshIntro)
+	if err != nil || !added {
+		t.Fatalf("fresh introduction: added=%v err=%v", added, err)
+	}
+	peer, err := store.Get(ctx, subject.DeviceID())
+	if err != nil {
+		t.Fatalf("get restored peer: %v", err)
+	}
+	if peer.Revoked {
+		t.Fatal("peer is still revoked after newer introduction")
+	}
+
+	// Active peers do not advertise an active revocation record, while the
+	// head keeps blocking replays of the old revocation.
+	if _, err := store.RevocationBySubject(ctx, subject.DeviceID()); !errors.Is(err, ErrRevocationNotFound) {
+		t.Fatalf("revocation of restored peer = %v, want ErrRevocationNotFound", err)
+	}
+	if revoked, err := store.ApplyRevocation(ctx, local.DeviceID(), rev); err != nil || revoked {
+		t.Fatalf("replayed old revocation: revoked=%v err=%v", revoked, err)
+	}
+}

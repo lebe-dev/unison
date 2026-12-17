@@ -31,6 +31,7 @@ class NetworkMonitor(
     private val main = Handler(Looper.getMainLooper())
     private val wifiNetworks = mutableSetOf<Network>()
 
+    private var defaultNetwork: Network? = null
     private var defaultCapabilities: NetworkCapabilities? = null
     private var registered = false
 
@@ -78,6 +79,7 @@ class NetworkMonitor(
         }
         registered = false
         wifiNetworks.clear()
+        defaultNetwork = null
         defaultCapabilities = null
         val manager = connectivity
         try {
@@ -103,11 +105,16 @@ class NetworkMonitor(
                 network: Network,
                 capabilities: NetworkCapabilities,
             ) {
+                defaultNetwork = network
                 defaultCapabilities = capabilities
                 publish()
             }
 
             override fun onLost(network: Network) {
+                if (defaultNetwork != network) {
+                    return
+                }
+                defaultNetwork = null
                 defaultCapabilities = null
                 publish()
             }

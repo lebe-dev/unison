@@ -3,7 +3,12 @@ import { create } from "@bufbuild/protobuf";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import {
+  BluetoothAdapter,
+  BluetoothPermission,
+  BluetoothStateSchema,
   DeviceSchema,
+  EventKind,
+  EventSchema,
   FriendsDiscoverySchema,
   GetRelayResponseSchema,
   ExportSettingsResponseSchema,
@@ -18,6 +23,8 @@ import {
   SetFriendsDiscoveryResponseSchema,
   SettingsSchema,
   UpdateSettingsResponseSchema,
+  type BluetoothState,
+  type Event as DaemonEvent,
   type Settings as SettingsMessage,
 } from "../api/gen/unison/local/v1/local_pb";
 import { client } from "../api/client";
@@ -158,11 +165,36 @@ function settings(): SettingsMessage {
     sentryEnabled: false,
     stripTracking: true,
     allowRemoteSettings: true,
+    bluetoothEnabled: false,
+    bluetoothPreferText: true,
+    inactivityThresholdDays: 7n,
   });
 }
 
-/** updaterSnapshot returns the state of the updater of a test. */
-function updaterSnapshot(overrides: Partial<UpdaterSnapshot> = {}): UpdaterSnapshot {
+/** bluetoothState is the Bluetooth state of a running daemon. */
+function bluetoothState(fields: Partial<Omit<BluetoothState, "$typeName">> = {}): BluetoothState {
+  return create(BluetoothStateSchema, {
+    supported: true,
+    permission: BluetoothPermission.UNSPECIFIED,
+    adapter: BluetoothAdapter.UNSPECIFIED,
+    ...fields,
+  });
+}
+
+/** statusOf builds the status of a running daemon. */
+function statusOf(bluetooth: BluetoothState = bluetoothState()) {
+  return create(GetStatusResponseSchema, {
+    running: true,
+    deviceId: "self",
+    deviceName: "This Mac",
+    friendsDiscovery: create(FriendsDiscoverySchema, {}),
+    bluetooth,
+  });
+}
+
+/** updaterSnapshot returns the state of the updater of a test. */ function updaterSnapshot(
+  overrides: Partial<UpdaterSnapshot> = {},
+): UpdaterSnapshot {
   return {
     currentVersion: "0.2.5",
     supported: true,
@@ -202,14 +234,7 @@ beforeEach(() => {
   relayDraft.token = "";
   relayDraft.filesOnRequest = true;
   relayDraft.ready = false;
-  getStatus.mockResolvedValue(
-    create(GetStatusResponseSchema, {
-      running: true,
-      deviceId: "self",
-      deviceName: "This Mac",
-      friendsDiscovery: create(FriendsDiscoverySchema, {}),
-    }),
-  );
+  getStatus.mockResolvedValue(statusOf());
   getSettings.mockResolvedValue(create(GetSettingsResponseSchema, { settings: settings() }));
   updateSettings.mockResolvedValue(create(UpdateSettingsResponseSchema, { settings: settings() }));
   renameDevice.mockResolvedValue(
@@ -226,12 +251,7 @@ beforeEach(() => {
       }),
     }),
   );
-  daemon.status = create(GetStatusResponseSchema, {
-    running: true,
-    deviceId: "self",
-    deviceName: "This Mac",
-    friendsDiscovery: create(FriendsDiscoverySchema, {}),
-  });
+  daemon.status = statusOf();
   daemon.error = null;
 });
 
@@ -267,7 +287,9 @@ describe("settings screen", () => {
 
     await openTab("Clipboard");
     expect(await screen.findByText("History")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Remove tracking parameters/ })).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: /Remove tracking parameters/ }),
+    ).toBeTruthy();
 
     await openTab("Files");
     expect(await screen.findByText("Network policy")).toBeTruthy();
@@ -275,11 +297,13 @@ describe("settings screen", () => {
 
     await openTab("Network");
     expect(await screen.findByText("Relay")).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Find friends/ })).toBeTruthy();
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: /Find friends/ })).toBeTruthy();
 
     await openTab("Privacy");
     expect(
-      await screen.findByRole("checkbox", { name: /Send errors to the developer/ }),
+      await screen.findByRole<HTMLInputElement>("checkbox", {
+        name: /Send errors to the developer/,
+      }),
     ).toBeTruthy();
     expect(screen.queryByText("Network policy")).toBeNull();
   });
@@ -368,7 +392,9 @@ describe("settings screen", () => {
     await fireEvent.click(await screen.findByRole("button", { name: /Application log/ }));
 
     expect(await screen.findByRole("button", { name: "Back" })).toBeTruthy();
-    expect(screen.getByRole("checkbox", { name: /Record the application log/ })).toBeTruthy();
+    expect(
+      screen.getByRole<HTMLInputElement>("checkbox", { name: /Record the application log/ }),
+    ).toBeTruthy();
 
     await fireEvent.click(screen.getByRole("button", { name: "Back" }));
 
@@ -388,8 +414,8 @@ describe("settings screen", () => {
     render(Settings);
     await openTab("Network");
 
-    const toggle = screen.getByRole("checkbox", { name: /Find friends/ });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: /Find friends/ });
+    expect(toggle.checked).toBe(false);
     expect(screen.getByText(/Both devices have to turn it on/)).toBeTruthy();
 
     await fireEvent.click(toggle);
@@ -412,8 +438,8 @@ describe("settings screen", () => {
     render(Settings);
     await openTab("Network");
 
-    const toggle = screen.getByRole("checkbox", { name: /Find friends/ });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: /Find friends/ });
+    expect(toggle.checked).toBe(true);
     expect(screen.getByText(/Searching for \d+:\d\d/)).toBeTruthy();
     expect(screen.getByText(/Turn it on on the other device too/)).toBeTruthy();
   });
@@ -438,9 +464,240 @@ describe("settings screen", () => {
     render(Settings);
     await openTab("Network");
 
-    await fireEvent.click(screen.getByRole("checkbox", { name: /Find friends/ }));
+    await fireEvent.click(screen.getByRole<HTMLInputElement>("checkbox", { name: /Find friends/ }));
 
     expect(setFriendsDiscovery).toHaveBeenCalledWith({ on: false });
+  });
+
+  it("keeps Bluetooth off by default and names the fallback", async () => {
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    expect(toggle.checked).toBe(false);
+    expect(screen.getByText("Off - Text uses the local network or the relay.")).toBeTruthy();
+    expect(screen.getByText(/Bluetooth carries clipboard text only/)).toBeTruthy();
+  });
+
+  it("turns Bluetooth on", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: true },
+      }),
+    );
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothEnabled: true });
+    expect(toggle.checked).toBe(true);
+    expect(getStatus).toHaveBeenCalled();
+  });
+
+  it("keeps the Bluetooth switch off and reports a refused change", async () => {
+    updateSettings.mockRejectedValue(new Error("the daemon is busy"));
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    await fireEvent.click(toggle);
+
+    expect(await screen.findByText("the daemon is busy")).toBeTruthy();
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("turns the preference for text off", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothPreferText: false },
+      }),
+    );
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Prefer Bluetooth to the relay for text/,
+    });
+    expect(toggle.checked).toBe(true);
+
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothPreferText: false });
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("disables the switches without a backend", async () => {
+    daemon.status = statusOf(bluetoothState({ supported: false }));
+    render(Settings);
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    expect(toggle.disabled).toBe(true);
+    expect(screen.getByText("Not available")).toBeTruthy();
+    expect(screen.getByText(/no Bluetooth backend for this system/)).toBeTruthy();
+  });
+
+  it("allows turning off a stored Bluetooth value without a backend", async () => {
+    getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: true },
+      }),
+    );
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), bluetoothEnabled: false },
+      }),
+    );
+    daemon.status = statusOf(bluetoothState({ supported: false }));
+    render(Settings);
+    await openTab("Network");
+
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    expect(toggle.checked).toBe(true);
+    expect(toggle.disabled).toBe(false);
+
+    await fireEvent.click(toggle);
+
+    expect(updateSettings).toHaveBeenCalledWith({ bluetoothEnabled: false });
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("explains a denied permission on macOS", async () => {
+    setUserAgent(MAC_UA);
+    daemon.status = statusOf(
+      bluetoothState({ enabled: true, permission: BluetoothPermission.DENIED }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Permission needed")).toBeTruthy();
+    expect(screen.getByText(/System Settings > Privacy & Security > Bluetooth/)).toBeTruthy();
+  });
+
+  it("asks for the adapter when Bluetooth is off", async () => {
+    daemon.status = statusOf(bluetoothState({ enabled: true, adapter: BluetoothAdapter.OFF }));
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Bluetooth is off")).toBeTruthy();
+    expect(screen.getByText("Turn Bluetooth on in the settings of the computer.")).toBeTruthy();
+  });
+
+  it("shows the detail of a backend that cannot start", async () => {
+    daemon.status = statusOf(
+      bluetoothState({ enabled: true, detail: "the GATT server is unavailable" }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    expect(await screen.findByText("Not working")).toBeTruthy();
+    expect(screen.getByText("the GATT server is unavailable")).toBeTruthy();
+  });
+
+  it("follows the Bluetooth state of the daemon without reloading the settings", async () => {
+    const handlers: ((event: DaemonEvent) => void)[] = [];
+    const subscribe = vi.spyOn(daemon, "onEvent").mockImplementation((handler) => {
+      handlers.push(handler);
+      return () => {};
+    });
+    render(Settings);
+    await screen.findByDisplayValue("This Mac");
+    await openTab("Network");
+    const toggle = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Send text over Bluetooth/,
+    });
+    const loads = getSettings.mock.calls.length;
+
+    for (const handler of handlers) {
+      handler(
+        create(EventSchema, {
+          kind: EventKind.BLUETOOTH,
+          bluetooth: bluetoothState({ enabled: true, preferText: false }),
+        }),
+      );
+    }
+    await tick();
+
+    expect(subscribe).toHaveBeenCalled();
+    expect(toggle.checked).toBe(true);
+    expect(getSettings).toHaveBeenCalledTimes(loads);
+    subscribe.mockRestore();
+  });
+
+  it("shows the stored inactivity threshold", async () => {
+    getSettings.mockResolvedValue(
+      create(GetSettingsResponseSchema, {
+        settings: { ...settings(), inactivityThresholdDays: 14n },
+      }),
+    );
+    render(Settings);
+    await openTab("Network");
+
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+    await waitFor(() => expect(input.value).toBe("14"));
+  });
+
+  it("saves the inactivity threshold and shows the value of the response", async () => {
+    updateSettings.mockResolvedValue(
+      create(UpdateSettingsResponseSchema, {
+        settings: { ...settings(), inactivityThresholdDays: 21n },
+      }),
+    );
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+
+    await fireEvent.input(input, { target: { value: "14" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save inactivity threshold" }));
+
+    expect(updateSettings).toHaveBeenCalledWith({ inactivityThresholdDays: 14n });
+    await waitFor(() => expect(input.value).toBe("21"));
+    expect(await screen.findByText("The inactivity threshold is saved.")).toBeTruthy();
+  });
+
+  it("refuses an invalid inactivity threshold without saving", async () => {
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+    const save = screen.getByRole("button", { name: "Save inactivity threshold" });
+
+    for (const value of ["0", "-3", "1.5", "soon", "106752", ""]) {
+      await fireEvent.input(input, { target: { value } });
+      await fireEvent.click(save);
+
+      expect(screen.getByText("Use a whole number of days from 1 to 106751.")).toBeTruthy();
+      expect(updateSettings).not.toHaveBeenCalled();
+      expect(input.value).toBe("7");
+    }
+  });
+
+  it("restores the stored inactivity threshold when saving fails", async () => {
+    updateSettings.mockRejectedValue(new Error("the daemon is busy"));
+    render(Settings);
+    await openTab("Network");
+    const input = await screen.findByLabelText<HTMLInputElement>("Inactivity threshold in days");
+
+    await fireEvent.input(input, { target: { value: "14" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Save inactivity threshold" }));
+
+    expect(await screen.findByText("the daemon is busy")).toBeTruthy();
+    expect(input.value).toBe("7");
   });
 
   it("shows the policy table of the daemon", async () => {
@@ -499,7 +756,7 @@ describe("settings screen", () => {
     render(Settings);
     await openTab("Clipboard");
 
-    await fireEvent.change(await screen.findByLabelText("Text lifetime"), {
+    await fireEvent.change(await screen.findByLabelText<HTMLInputElement>("Text lifetime"), {
       target: { value: "30d" },
     });
 
@@ -539,7 +796,7 @@ describe("settings screen", () => {
   it("renames this device", async () => {
     render(Settings);
 
-    await fireEvent.input(await screen.findByLabelText(/Device name/), {
+    await fireEvent.input(await screen.findByLabelText<HTMLInputElement>(/Device name/), {
       target: { value: "Kitchen Mac" },
     });
     await fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
@@ -548,33 +805,35 @@ describe("settings screen", () => {
     expect(await screen.findByText(/announced to the paired devices/)).toBeTruthy();
   });
 
-  it("asks before taking files from every device", async () => {
+  it("allows files from new devices", async () => {
     getSettings.mockResolvedValue(
       create(GetSettingsResponseSchema, {
-        settings: { ...settings(), requireConfirmation: true },
+        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: true },
       }),
     );
     updateSettings.mockResolvedValue(
       create(UpdateSettingsResponseSchema, {
-        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: true },
+        settings: { ...settings(), requireConfirmation: true, requireFileConfirmation: false },
       }),
     );
     render(Settings);
     await openTab("Clipboard");
 
-    const clipboard = await screen.findByRole("checkbox", {
-      name: /Ask before applying the clipboard/,
+    const clipboard = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Allow the clipboard of new devices/,
     });
-    expect((clipboard as HTMLInputElement).checked).toBe(true);
+    expect(clipboard.checked).toBe(false);
 
     await openTab("Files");
-    const files = await screen.findByRole("checkbox", { name: /Ask before accepting files/ });
-    expect((files as HTMLInputElement).checked).toBe(false);
+    const files = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Allow files from new devices/,
+    });
+    expect(files.checked).toBe(false);
 
     await fireEvent.click(files);
 
-    expect(updateSettings).toHaveBeenCalledWith({ requireFileConfirmation: true });
-    expect((files as HTMLInputElement).checked).toBe(true);
+    expect(updateSettings).toHaveBeenCalledWith({ requireFileConfirmation: false });
+    expect(files.checked).toBe(true);
   });
 
   it("allows the paired devices to change these settings by default", async () => {
@@ -587,15 +846,15 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Network");
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow paired devices to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
 
     await fireEvent.click(toggle);
 
     expect(updateSettings).toHaveBeenCalledWith({ allowRemoteSettings: false });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
   });
 
   it("reflects a refused remote settings switch", async () => {
@@ -608,15 +867,15 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Network");
 
-    const toggle = screen.getByRole("checkbox", {
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
       name: "Allow paired devices to change these settings",
     });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
 
     await fireEvent.click(toggle);
 
     expect(updateSettings).toHaveBeenCalledWith({ allowRemoteSettings: true });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
   });
 
   it("keeps error reporting off by default", async () => {
@@ -624,9 +883,11 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Privacy");
 
-    const toggle = screen.getByRole("checkbox", { name: /Send errors to the developer/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Send errors to the developer/,
+    });
 
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
     expect(setSentryEnabled).toHaveBeenCalledWith(false);
   });
 
@@ -640,9 +901,11 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Privacy");
 
-    const toggle = screen.getByRole("checkbox", { name: /Send errors to the developer/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Send errors to the developer/,
+    });
 
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
     expect(setSentryEnabled).toHaveBeenCalledWith(true);
   });
 
@@ -656,12 +919,14 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Privacy");
 
-    const toggle = screen.getByRole("checkbox", { name: /Send errors to the developer/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Send errors to the developer/,
+    });
     await fireEvent.click(toggle);
 
     expect(updateSettings).toHaveBeenCalledWith({ sentryEnabled: true });
     expect(setSentryEnabled).toHaveBeenCalledWith(true);
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
   });
 
   it("reverts the error reporting when it cannot be saved", async () => {
@@ -670,11 +935,13 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Privacy");
 
-    const toggle = screen.getByRole("checkbox", { name: /Send errors to the developer/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Send errors to the developer/,
+    });
     await fireEvent.click(toggle);
 
     expect(await screen.findByText("the daemon is busy")).toBeTruthy();
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
     expect(setSentryEnabled).not.toHaveBeenCalledWith(true);
   });
 
@@ -683,9 +950,11 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Clipboard");
 
-    const toggle = screen.getByRole("checkbox", { name: /Remove tracking parameters/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Remove tracking parameters/,
+    });
 
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
   });
 
   it("turns the removal of tracking parameters on", async () => {
@@ -698,13 +967,15 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Clipboard");
 
-    const toggle = screen.getByRole("checkbox", { name: /Remove tracking parameters/ });
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Remove tracking parameters/,
+    });
+    expect(toggle.checked).toBe(false);
 
     await fireEvent.click(toggle);
 
     expect(updateSettings).toHaveBeenCalledWith({ stripTracking: true });
-    expect((toggle as HTMLInputElement).checked).toBe(true);
+    expect(toggle.checked).toBe(true);
   });
 
   it("reverts the removal of tracking parameters when it cannot be saved", async () => {
@@ -718,17 +989,19 @@ describe("settings screen", () => {
     await screen.findByDisplayValue("This Mac");
     await openTab("Clipboard");
 
-    const toggle = screen.getByRole("checkbox", { name: /Remove tracking parameters/ });
+    const toggle = screen.getByRole<HTMLInputElement>("checkbox", {
+      name: /Remove tracking parameters/,
+    });
     await fireEvent.click(toggle);
 
     expect(await screen.findByText("the daemon is busy")).toBeTruthy();
-    expect((toggle as HTMLInputElement).checked).toBe(false);
+    expect(toggle.checked).toBe(false);
   });
 
   it("refuses an empty device name", async () => {
     render(Settings);
 
-    await fireEvent.input(await screen.findByLabelText(/Device name/), {
+    await fireEvent.input(await screen.findByLabelText<HTMLInputElement>(/Device name/), {
       target: { value: "  " },
     });
     await fireEvent.click(screen.getAllByRole("button", { name: "Save" })[0]);
@@ -739,14 +1012,14 @@ describe("settings screen", () => {
 
   it("keeps the device name typed while the status refreshes", async () => {
     render(Settings);
-    const input = await screen.findByLabelText(/Device name/);
+    const input = await screen.findByLabelText<HTMLInputElement>(/Device name/);
     await screen.findByDisplayValue("This Mac");
     await fireEvent.input(input, { target: { value: "Kitchen Mac" } });
 
     daemon.status = connectedStatus();
     await tick();
 
-    expect((input as HTMLInputElement).value).toBe("Kitchen Mac");
+    expect(input.value).toBe("Kitchen Mac");
   });
 
   it("keeps the device name typed through a lost connection", async () => {
@@ -789,13 +1062,13 @@ describe("settings screen", () => {
     render(Settings);
     await screen.findByDisplayValue("This Mac");
     await openTab("Clipboard");
-    const input = await screen.findByLabelText("Text lifetime");
+    const input = await screen.findByLabelText<HTMLInputElement>("Text lifetime");
     await fireEvent.input(input, { target: { value: "30d" } });
 
     daemon.status = connectedStatus();
     await tick();
 
-    expect((input as HTMLInputElement).value).toBe("30d");
+    expect(input.value).toBe("30d");
   });
 });
 
@@ -857,7 +1130,7 @@ describe("settings file", () => {
   it("turns the automatic checks on", async () => {
     render(Settings);
 
-    const automatic = await screen.findByRole("checkbox", {
+    const automatic = await screen.findByRole<HTMLInputElement>("checkbox", {
       name: /Check for updates automatically/,
     });
     await fireEvent.click(automatic);
@@ -868,7 +1141,9 @@ describe("settings file", () => {
   it("includes the beta releases on request", async () => {
     render(Settings);
 
-    const beta = await screen.findByRole("checkbox", { name: /Include beta releases/ });
+    const beta = await screen.findByRole<HTMLInputElement>("checkbox", {
+      name: /Include beta releases/,
+    });
     await fireEvent.click(beta);
 
     expect(setConfigMock).toHaveBeenCalledWith({ betaChannel: true });
@@ -969,10 +1244,5 @@ describe("settings file", () => {
 
 /** connectedStatus returns the status of a running daemon. */
 function connectedStatus() {
-  return create(GetStatusResponseSchema, {
-    running: true,
-    deviceId: "self",
-    deviceName: "This Mac",
-    friendsDiscovery: create(FriendsDiscoverySchema, {}),
-  });
+  return statusOf();
 }

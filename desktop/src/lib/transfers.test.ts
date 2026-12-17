@@ -41,6 +41,8 @@ vi.mock("./api/client", () => ({
 vi.mock("./daemon.svelte", () => ({
   daemon: {
     onEvent: harness.onEvent,
+    connected: true,
+    deviceID: "local",
     devices: [
       { deviceId: "phone", online: true, revoked: false },
       { deviceId: "laptop", online: false, revoked: false },
@@ -58,6 +60,7 @@ const rejectTransfer = vi.mocked(client.rejectTransfer);
 beforeEach(() => {
   transfers.stop();
   vi.clearAllMocks();
+  localStorage.clear();
   transfers.transfers = [];
   transfers.error = null;
   transfers.notice = null;

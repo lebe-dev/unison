@@ -11,6 +11,17 @@ import java.time.Instant
 class JournalExportTest {
     private val generated = Instant.parse("2026-11-17T19:48:02.123Z")
 
+    private val forbidden =
+        listOf(
+            "a4:c1:38:9f:12:6b",
+            "peer-17",
+            "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+            "9f3a1c0b2d4e5f60",
+            "0123456789abcdef",
+            "0x0102030405",
+            "9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+        )
+
     @Test
     fun headerCarriesTheVersionsTheDeviceAndTheSettings() {
         val text = JournalExport.header(info())
@@ -142,6 +153,37 @@ class JournalExportTest {
         val text = JournalExport.header(info(settings).copy(journalEnabled = true))
 
         assertTrue(text.contains("  journal_enabled: true\n"))
+    }
+
+    @Test
+    fun exportNeverCarriesAForbiddenIdentifier() {
+        val records =
+            listOf(
+                JournalFormat.parse(
+                    "2026-11-17T19:48:02.100Z DEBUG peer a4:c1:38:9f:12:6b opened peer-17",
+                )!!,
+                JournalFormat.parse(
+                    "2026-11-17T19:48:02.150Z DEBUG peripheral " +
+                        "6ba7b810-9dad-11d1-80b4-00c04fd430c8 with tag 9f3a1c0b2d4e5f60",
+                )!!,
+                JournalFormat.parse(
+                    "2026-11-17T19:48:02.200Z DEBUG locator 0123456789abcdef and payload 0x0102030405",
+                )!!,
+                JournalFormat.parse(
+                    "2026-11-17T19:48:02.250Z DEBUG fingerprint " +
+                        "9f3a1c0b2d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8",
+                )!!,
+            )
+
+        val text = JournalExport.text(info(), records)
+
+        for (value in forbidden) {
+            assertFalse("the export carries $value", text.contains(value, ignoreCase = true))
+        }
+        assertTrue(text.contains("[mac]"))
+        assertTrue(text.contains("[uuid]"))
+        assertTrue(text.contains("[handle]"))
+        assertTrue(text.contains("[bytes]"))
     }
 
     @Test

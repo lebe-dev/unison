@@ -60,7 +60,7 @@ func (s *Store) Register(sess *session.Session) error {
 // Sync sends the version vector of this device to the peer. The peer answers
 // with the entries this device misses.
 func (s *Store) Sync(ctx context.Context, peer Sender) error {
-	if !syncAllowed(peer.Role()) {
+	if !syncAllowed(peer.Role()) || s.peerRestricted(ctx, peer.DeviceID()) {
 		return nil
 	}
 	vector, err := s.Vector(ctx)
@@ -111,7 +111,7 @@ func (s *Store) Vector(ctx context.Context) (map[model.DeviceID]uint64, error) {
 // while they are written: two devices that answer each other at the same time
 // would otherwise block on their writes.
 func (s *Store) handleSync(ctx context.Context, peer Sender, msg *wirev1.HistorySync) error {
-	if !syncAllowed(peer.Role()) || msg == nil {
+	if !syncAllowed(peer.Role()) || msg == nil || s.peerRestricted(ctx, peer.DeviceID()) {
 		return nil
 	}
 	their, err := vectorFromProto(msg.GetVector())
@@ -135,7 +135,7 @@ func (s *Store) handleSync(ctx context.Context, peer Sender, msg *wirev1.History
 
 // handleBatch records the entries a peer sent.
 func (s *Store) handleBatch(ctx context.Context, peer Sender, batch *wirev1.HistoryBatch) error {
-	if !syncAllowed(peer.Role()) || batch == nil {
+	if !syncAllowed(peer.Role()) || batch == nil || s.peerRestricted(ctx, peer.DeviceID()) {
 		return nil
 	}
 	items := batch.GetItems()
@@ -153,15 +153,20 @@ func (s *Store) handleBatch(ctx context.Context, peer Sender, batch *wirev1.Hist
 		s.log.Warn("history batch cut at the exchange limit",
 			"peer", peer.DeviceID(), "items", len(items), "accepted", accepted)
 	}
-	var recorded bool
+	var (
+		recorded bool
+		dropped  bool
+	)
 	for _, raw := range items[:accepted] {
 		item, err := protoconv.ClipItemFromProto(raw)
 		if err != nil {
+			dropped = true
 			s.log.Warn("history entry dropped", "peer", peer.DeviceID(), "error", err)
 			continue
 		}
-		inserted, err := s.record(ctx, item)
+		inserted, err := s.record(ctx, item, !dropped)
 		if err != nil {
+			dropped = true
 			s.log.Warn("history entry not recorded", "peer", peer.DeviceID(), "error", err)
 			continue
 		}
@@ -177,6 +182,9 @@ func (s *Store) handleBatch(ctx context.Context, peer Sender, batch *wirev1.Hist
 // An exchange that reaches its limit leaves the rest to the next one, which
 // continues from the version vector of the peer.
 func (s *Store) sendMissing(ctx context.Context, peer Sender, their map[model.DeviceID]uint64) error {
+	if s.peerRestricted(ctx, peer.DeviceID()) {
+		return nil
+	}
 	versions, err := s.versions(ctx)
 	if err != nil {
 		return err
@@ -188,17 +196,25 @@ func (s *Store) sendMissing(ctx context.Context, peer Sender, their map[model.De
 		sent       int
 		sentBytes  int
 	)
-	flush := func() error {
+	flush := func() (paused bool, err error) {
 		if len(batch) == 0 {
-			return nil
+			return false, nil
 		}
-		err := peer.Send(ctx, batchMessage(batch))
+		if s.peerRestricted(ctx, peer.DeviceID()) {
+			batch = nil
+			batchBytes = 0
+			return true, nil
+		}
+		err = peer.Send(ctx, batchMessage(batch))
 		batch = make([]*wirev1.ClipItem, 0, MaxBatchItems)
 		batchBytes = 0
-		return err
+		return false, err
 	}
 
 	for _, version := range versions {
+		if s.peerRestricted(ctx, peer.DeviceID()) {
+			return nil
+		}
 		from := their[version.origin]
 		if version.seq <= from {
 			continue
@@ -211,7 +227,8 @@ func (s *Store) sendMissing(ctx context.Context, peer Sender, their map[model.De
 			msg := protoconv.ClipItemToProto(entry)
 			size := proto.Size(msg)
 			if len(batch) > 0 && (len(batch) >= MaxBatchItems || batchBytes+size > maxBatchBytes) {
-				if err := flush(); err != nil {
+				paused, err := flush()
+				if err != nil || paused {
 					return err
 				}
 			}
@@ -222,11 +239,13 @@ func (s *Store) sendMissing(ctx context.Context, peer Sender, their map[model.De
 			if sent >= MaxSyncItems || sentBytes >= maxSyncBytes {
 				s.log.Info("history exchange reached its limit",
 					"peer", peer.DeviceID(), "items", sent, "bytes", sentBytes)
-				return flush()
+				_, err := flush()
+				return err
 			}
 		}
 	}
-	return flush()
+	_, err = flush()
+	return err
 }
 
 // version is the highest sequence number of one origin.
@@ -258,7 +277,7 @@ func (s *Store) entriesAfter(ctx context.Context, origin model.DeviceID, seq uin
 		return nil, nil
 	}
 	const query = `
-		SELECT origin, seq, id, created_at, expires_at, kind, source, deleted, payload
+		SELECT origin, seq, id, created_at, expires_at, kind, source, screenshot, deleted, payload
 		FROM history_items
 		WHERE origin = ? AND seq > ?
 		ORDER BY seq
@@ -346,6 +365,20 @@ func vectorFromProto(vector map[string]uint64) (map[model.DeviceID]uint64, error
 // syncAllowed reports whether the role takes part in the history exchange.
 func syncAllowed(role model.Role) bool {
 	return role == model.RolePersonal
+}
+
+// peerRestricted reports whether the history exchange with peer is paused. A
+// read failure pauses the exchange.
+func (s *Store) peerRestricted(ctx context.Context, peer model.DeviceID) bool {
+	if s.restrict == nil {
+		return false
+	}
+	restricted, err := s.restrict(ctx, peer)
+	if err != nil {
+		s.log.Warn("reading the history restriction failed", "peer", peer, "error", err)
+		return true
+	}
+	return restricted
 }
 
 // allowIncoming returns how many entries of the peer the current exchange may

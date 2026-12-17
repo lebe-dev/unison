@@ -71,6 +71,9 @@
     <string name="devices_empty_personal">Личных устройств пока нет</string>
     <string name="devices_empty_friends">Друзей пока нет</string>
     <string name="device_summary">%1$s - %2$s</string>
+    <string name="device_bluetooth_ready">Bluetooth - готов</string>
+    <string name="device_bluetooth_connected">Bluetooth - подключено: %1$d</string>
+    <string name="device_bluetooth_blocked">Bluetooth - %1$s</string>
     <string name="device_detail">%1$s, %2$s</string>
     <string name="device_online">В сети</string>
     <string name="device_offline">Не в сети</string>
@@ -100,8 +103,15 @@
     <string name="devices_rename_hint">Имя на этом устройстве</string>
     <string name="devices_renamed">Устройство переименовано</string>
     <string name="devices_rename_failed">Не удалось переименовать устройство</string>
+    <string name="devices_restricted">Ограничено</string>
+    <string name="devices_restricted_title">Автоматический обмен с %1$s ограничен</string>
+    <string name="devices_restricted_body">Автоматический обмен буфером обмена и историей приостановлен после долгого перерыва. Входящее содержимое ждет вашего подтверждения, пока вы не восстановите доверие.</string>
+    <string name="devices_restore_action">Восстановить доверие</string>
+    <string name="devices_restored">Доверие восстановлено</string>
+    <string name="devices_restore_failed">Не удалось восстановить доверие</string>
     <string name="device_path_lan">Локальная сеть</string>
     <string name="device_path_relay">Ретранслятор</string>
+    <string name="device_path_bluetooth">Bluetooth</string>
     <string name="platform_macos">macOS</string>
     <string name="platform_windows">Windows</string>
     <string name="platform_android">Android</string>
@@ -120,6 +130,9 @@
     <string name="settings_section_dashboard">Обзор</string>
     <string name="settings_dashboard_items">Элементов на вкладке</string>
     <string name="settings_dashboard_hint">Сколько новых элементов показывает каждая вкладка обзора.</string>
+    <string name="settings_section_navigation">Нижнее меню</string>
+    <string name="settings_navigation_hint">Обзор, Устройства и Настройки остаются всегда. Входящие появляются сами, пока есть запросы, ждущие ответа.</string>
+    <string name="settings_navigation_visible">Показывать в нижнем меню</string>
     <string name="settings_section_downloads">Полученные файлы</string>
     <string name="settings_downloads_default">Download/Unison</string>
     <string name="settings_downloads_hint">Unison получает доступ только к выбранной папке.</string>
@@ -134,6 +147,12 @@
     <string name="settings_file_confirmation_hint">Файлы не скачиваются, пока вы их не примете.</string>
     <string name="settings_confirmation_saved">Настройка подтверждения сохранена</string>
     <string name="settings_confirmation_failed">Не удалось изменить настройку подтверждения</string>
+    <string name="settings_section_inactivity">Ограничение по неактивности</string>
+    <string name="settings_inactivity_hint">Личные устройства, вернувшиеся после стольких дней без связи, приостанавливают автоматический обмен и ждут вашего подтверждения.</string>
+    <string name="settings_inactivity_days">Дней</string>
+    <string name="settings_inactivity_invalid">Введите положительное целое число дней.</string>
+    <string name="settings_inactivity_threshold_saved">Порог неактивности сохранен</string>
+    <string name="settings_inactivity_threshold_failed">Не удалось сохранить порог неактивности</string>
     <string name="settings_section_remote">Удаленные настройки</string>
     <string name="settings_allow_remote">Разрешить сопряженным устройствам менять эти настройки</string>
     <string name="settings_allow_remote_hint">Разрешение для отдельного устройства можно изменить на его карточке на экране Устройства.</string>
@@ -143,6 +162,9 @@
     <string name="settings_strip_tracking">Удалять рекламные параметры</string>
     <string name="settings_strip_tracking_hint">Из ссылок в буфере обмена удаляются параметры UTM, fbclid, gclid и подобные.</string>
     <string name="settings_strip_tracking_failed">Не удалось сохранить настройку ссылок</string>
+    <string name="settings_section_sensitive">Конфиденциальные данные</string>
+    <string name="settings_mask_sensitive">Скрывать конфиденциальные данные</string>
+    <string name="settings_mask_sensitive_hint">API-токены и пароли показываются в истории точками, пока вы по ним не нажмёте.</string>
     <string name="settings_section_diagnostics">Диагностика</string>
     <string name="settings_diagnostics">Отправлять ошибки разработчику</string>
     <string name="settings_diagnostics_hint">Отчеты о сбоях помогают исправлять проблемы. Буфер обмена, имена устройств и файлы не отправляются.</string>
@@ -184,6 +206,7 @@
     <string name="relay_state_quic">Подключено к ретранслятору через QUIC.</string>
     <string name="relay_state_wss">Подключено к ретранслятору через WebSocket.</string>
     <string name="relay_protocol_newer">Ретранслятор поддерживает более новый протокол, чем это приложение. Обновите Unison на этом устройстве.</string>
+    <string name="relay_protocol_older">Ретранслятор поддерживает более старый протокол, чем это приложение. Обновите ретранслятор.</string>
     <string name="relay_off">Отключить для группы</string>
     <string name="relay_saved">Ретранслятор сохранен и отправлен другим вашим устройствам</string>
     <string name="relay_save_failed">Не удалось сохранить ретранслятор</string>
@@ -225,9 +248,13 @@
     <string name="settings_page_history">История</string>
     <string name="settings_page_notifications">Уведомления</string>
     <string name="settings_page_network">Сеть и ретранслятор</string>
+    <string name="settings_page_bluetooth">Bluetooth</string>
     <string name="settings_page_history_summary">Сколько хранятся скопированные элементы</string>
     <string name="settings_page_notifications_summary">Что показывать в шторке</string>
     <string name="settings_page_network_summary">Что принимать в каждой сети, сервер ретранслятора</string>
+    <string name="settings_page_bluetooth_summary_on">Включен, текст может идти напрямую</string>
+    <string name="settings_page_bluetooth_summary_off">Не используется</string>
+    <string name="settings_page_bluetooth_summary_unsupported">Устройство не поддерживает</string>
     <string name="settings_page_about_summary">Версия и диагностика</string>
     <string name="settings_page_journal">Журнал приложения</string>
     <string name="settings_page_journal_summary">Записи для поддержки</string>
@@ -329,6 +356,10 @@
     <string name="device_unreachable_since">Не отвечает с %1$s.</string>
     <string name="device_protocol_newer_summary">Устройство %1$s поддерживает более новый протокол, чем это приложение.</string>
     <string name="device_protocol_newer_hint">Обновите Unison на этом устройстве, чтобы синхронизация с ним продолжилась.</string>
+    <string name="device_protocol_older_summary">Устройство %1$s поддерживает более старый протокол, чем это приложение.</string>
+    <string name="device_protocol_older_hint">Обновите Unison на том устройстве, чтобы синхронизация с ним продолжилась.</string>
+    <string name="pairing_protocol_newer_summary">Другое устройство поддерживает более новый протокол, чем это приложение.</string>
+    <string name="pairing_protocol_older_summary">Другое устройство поддерживает более старый протокол, чем это приложение.</string>
     <string name="protocol_newer_notice">Другое устройство поддерживает более новый протокол. Обновите Unison на этом устройстве.</string>
     <string name="protocol_older_notice">Другое устройство использует более старый протокол. Обновите Unison на том устройстве.</string>
     <string name="network_details_show">Подробности</string>
@@ -339,11 +370,14 @@
     <string name="history_filter_all">Все</string>
     <string name="history_filter_text">Текст</string>
     <string name="history_filter_images">Изображения</string>
+    <string name="history_filter_screenshots">Скриншоты</string>
     <string name="history_filter_files">Файлы</string>
     <string name="history_filter_device">Устройство: %1$s</string>
     <string name="history_all_devices">Все устройства</string>
     <string name="history_item_detail">%1$s - %2$s</string>
     <string name="history_item_detail_incomplete">%1$s - %2$s - еще не скачано</string>
+    <string name="history_item_detail_path">%1$s - %2$s - %3$s</string>
+    <string name="history_item_detail_path_incomplete">%1$s - %2$s - %3$s - еще не скачано</string>
     <string name="history_copied">Скопировано в буфер обмена</string>
     <string name="history_copy_failed">Не удалось скопировать элемент</string>
     <string name="history_downloaded">Сохранено в Downloads/Unison</string>
@@ -369,6 +403,7 @@
     <string name="clipboard_apply_failed">Не удалось применить буфер обмена</string>
 
     <string name="dashboard_empty_images">Изображений пока нет</string>
+    <string name="dashboard_empty_screenshots">Скриншотов пока нет</string>
     <string name="dashboard_empty_files">Файлов пока нет</string>
     <string name="dashboard_empty_text">Текста пока нет</string>
     <string name="dashboard_empty_body">Скопированные на ваших устройствах элементы появятся здесь.</string>
@@ -382,6 +417,11 @@
     <string name="dashboard_no_devices">Нет устройств в сети. Откройте Unison на другом устройстве.</string>
     <string name="dashboard_sent">Отправлено на устройство</string>
     <string name="dashboard_send_failed">Не удалось отправить элемент</string>
+    <string name="dashboard_show_in_folder">Показать в папке</string>
+    <string name="dashboard_show_in_folder_failed">Не удалось открыть папку загрузок</string>
+    <string name="dashboard_previous_image">Предыдущее изображение</string>
+    <string name="dashboard_next_image">Следующее изображение</string>
+    <string name="dashboard_image_counter">%1$d / %2$d</string>
 
     <string name="requests_empty">Запросов нет</string>
     <string name="requests_empty_body">Предложения файлов и знакомства ждут здесь, пока вы не ответите.</string>
@@ -577,7 +617,27 @@
     <string name="onboarding_bullet_network">Устройства должны быть в одной сети, чтобы найти друг друга.</string>
     <string name="onboarding_bullet_background">Unison работает в фоне и запускается снова после перезапуска.</string>
     <string name="onboarding_bullet_notifications">Разрешите уведомления, чтобы Unison мог оставаться включенным.</string>
+    <string name="onboarding_bluetooth">Использовать Bluetooth для устройств рядом</string>
+    <string name="onboarding_bluetooth_hint">Текст может идти напрямую по Bluetooth, когда у устройств нет общей сети. Изображения и файлы по-прежнему идут по локальной сети или через ретранслятор.</string>
     <string name="onboarding_action">Включить</string>
+
+    <string name="settings_section_bluetooth">Bluetooth</string>
+    <string name="settings_bluetooth_enabled">Использовать Bluetooth</string>
+    <string name="settings_bluetooth_hint_on">Текст может идти напрямую на устройства рядом без общей сети.</string>
+    <string name="settings_bluetooth_hint_off">Выключено, текст идет по локальной сети или через ретранслятор.</string>
+    <string name="settings_bluetooth_hint_unsupported">Это устройство не может использовать Bluetooth.</string>
+    <string name="settings_bluetooth_state_on">Включено, устройства рядом доступны по Bluetooth.</string>
+    <string name="settings_bluetooth_state_off">Выключено, путь Bluetooth не используется.</string>
+    <string name="settings_bluetooth_state_permission">Bluetooth ждет нужного разрешения.</string>
+    <string name="settings_bluetooth_state_adapter_off">Bluetooth выключен в системных настройках этого устройства.</string>
+    <string name="settings_bluetooth_unsupported">Это устройство не поддерживает Bluetooth Low Energy, поэтому путь Bluetooth остается выключенным. Буфер обмена продолжает работать по локальной сети и через ретранслятор.</string>
+    <string name="settings_bluetooth_permission_action">Разрешить доступ</string>
+    <string name="settings_bluetooth_permission_settings">Открыть настройки приложения</string>
+    <string name="settings_bluetooth_adapter_action">Открыть настройки Bluetooth</string>
+    <string name="settings_bluetooth_prefer_text">Предпочитать Bluetooth для текста</string>
+    <string name="settings_bluetooth_prefer_text_hint">Текст идет по Bluetooth, когда локальной сети нет. Если выключено, текст остается на ретрансляторе.</string>
+    <string name="settings_bluetooth_text_only">По Bluetooth передается только текст. Изображения и файлы по-прежнему идут по локальной сети или через ретранслятор.</string>
+    <string name="settings_bluetooth_failed">Не удалось изменить настройку Bluetooth</string>
 
     <string name="settings_section_friends">Поиск друзей</string>
     <string name="settings_friends_discovery">Искать друзей рядом</string>

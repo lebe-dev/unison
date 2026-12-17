@@ -75,6 +75,13 @@ fun RelaySection(
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(top = 4.dp),
         )
+    } else if (NetworkIssues.isOlderProtocol(relay)) {
+        Text(
+            text = stringResource(R.string.relay_protocol_older),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 
     OutlinedTextField(

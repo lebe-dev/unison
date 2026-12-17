@@ -168,8 +168,12 @@ func TestUnknownToken(t *testing.T) {
 	wsClient.expectStatus(relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED)
 	wsClient.expectClosed()
 
-	if got := server.metrics.registrations[relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED].Load(); got != 2 {
-		t.Fatalf("unauthorized registrations: got %d, want 2", got)
+	longClient := dialQUIC(t, server, strings.Repeat("a", maxTokenBytes+1), box)
+	longClient.expectStatus(relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED)
+	longClient.expectClosed()
+
+	if got := server.metrics.registrations[relayv1.RelayStatus_RELAY_STATUS_UNAUTHORIZED].Load(); got != 3 {
+		t.Fatalf("unauthorized registrations: got %d, want 3", got)
 	}
 	if got := server.metrics.mailboxes.Load(); got != 0 {
 		t.Fatalf("mailboxes after rejected registrations: got %d, want 0", got)
@@ -230,31 +234,9 @@ func TestRegisterWithoutProtocolVersion(t *testing.T) {
 	}
 }
 
-// TestRegisterWithNewerProtocolVersion accepts a client of a newer protocol and
-// answers with the version of the relay.
+// TestRegisterWithNewerProtocolVersion accepts a client of a newer protocol,
+// answers with the version of the relay and logs a warning for the operator.
 func TestRegisterWithNewerProtocolVersion(t *testing.T) {
-	server := startServer(t, testConfig(t))
-	box := newMailboxID("new client")
-
-	conn := dialRawQUIC(t, server, &quic.Config{EnableDatagrams: true})
-	reply := registerStream(t, conn, &relayv1.Frame{Body: &relayv1.Frame_Register{
-		Register: &relayv1.Register{
-			Token:           []byte(testToken),
-			MailboxIds:      wireMailboxes([]mailboxID{box}),
-			ProtocolVersion: protocol.Version + 1,
-		},
-	}})
-	if got := reply.GetStatus(); got != relayv1.RelayStatus_RELAY_STATUS_OK {
-		t.Fatalf("registration status: got %v, want ok", got)
-	}
-	if got := reply.GetProtocolVersion(); got != protocol.Version {
-		t.Fatalf("relay answered protocol %d, want %d", got, protocol.Version)
-	}
-}
-
-// TestRegisterLogsANewerClient checks the warning about a client of a newer
-// protocol version.
-func TestRegisterLogsANewerClient(t *testing.T) {
 	cfg := testConfig(t)
 	logs := newMessageLog()
 	cfg.Logger = slog.New(logs)
@@ -272,17 +254,34 @@ func TestRegisterLogsANewerClient(t *testing.T) {
 	if got := reply.GetStatus(); got != relayv1.RelayStatus_RELAY_STATUS_OK {
 		t.Fatalf("registration status: got %v, want ok", got)
 	}
-	logs.expect(t, "client runs a newer protocol version")
+	if got := reply.GetProtocolVersion(); got != protocol.Version {
+		t.Fatalf("relay answered protocol %d, want %d", got, protocol.Version)
+	}
+	logs.expect(t, "client runs a newer protocol version, this relay needs an update")
+}
+
+// TestLogProtocolOlderClientWarns checks that an older client is logged at WARN
+// level so both sides see the mismatch.
+func TestLogProtocolOlderClientWarns(t *testing.T) {
+	logs := newMessageLog()
+	server := &Server{log: slog.New(logs)}
+	server.logProtocol(&peer{id: 1, transport: transportQUIC}, protocol.Version-1)
+	logs.expectLevel(t, slog.LevelWarn, "client runs an older protocol version and needs an update")
 }
 
 // messageLog collects the messages of a logger and never blocks the caller.
 type messageLog struct {
-	messages chan string
+	messages chan logEntry
+}
+
+type logEntry struct {
+	level   slog.Level
+	message string
 }
 
 // newMessageLog returns a handler that keeps the messages of a logger.
 func newMessageLog() *messageLog {
-	return &messageLog{messages: make(chan string, 16)}
+	return &messageLog{messages: make(chan logEntry, 16)}
 }
 
 // Enabled accepts every level.
@@ -291,7 +290,7 @@ func (m *messageLog) Enabled(context.Context, slog.Level) bool { return true }
 // Handle keeps one message.
 func (m *messageLog) Handle(_ context.Context, record slog.Record) error {
 	select {
-	case m.messages <- record.Message:
+	case m.messages <- logEntry{level: record.Level, message: record.Message}:
 	default:
 	}
 	return nil
@@ -306,16 +305,31 @@ func (m *messageLog) WithGroup(string) slog.Handler { return m }
 // expect waits for one logged message.
 func (m *messageLog) expect(t *testing.T, want string) {
 	t.Helper()
-
 	deadline := time.After(testTimeout)
 	for {
 		select {
 		case got := <-m.messages:
-			if got == want {
+			if got.message == want {
 				return
 			}
 		case <-deadline:
-			t.Fatalf("no log message %q", want)
+			t.Fatalf("did not log %q", want)
+		}
+	}
+}
+
+// expectLevel waits for one logged message at the expected level.
+func (m *messageLog) expectLevel(t *testing.T, level slog.Level, want string) {
+	t.Helper()
+	deadline := time.After(testTimeout)
+	for {
+		select {
+		case got := <-m.messages:
+			if got.level == level && got.message == want {
+				return
+			}
+		case <-deadline:
+			t.Fatalf("did not log %s %q", level, want)
 		}
 	}
 }

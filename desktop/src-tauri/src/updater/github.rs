@@ -592,8 +592,12 @@ mod tests {
         ));
         assert!(allowed_url("https://objects.githubusercontent.com/a"));
         assert!(allowed_url("https://example.githubusercontent.com/a"));
+        assert!(allowed_url("https://GITHUB.COM/lebe-dev/unison/a"));
         assert!(!allowed_url("http://github.com/a"));
         assert!(!allowed_url("https://example.com/a"));
+        assert!(!allowed_url("https://github.com.example.com/a"));
+        assert!(!allowed_url("https://evilgithub.com/a"));
+        assert!(!allowed_url("https://evilgithubusercontent.com/a"));
         assert!(!allowed_url("file:///tmp/a"));
         assert!(!allowed_url("not a url"));
     }

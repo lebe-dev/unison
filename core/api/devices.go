@@ -79,6 +79,32 @@ func (s *Service) RevokeDevice(ctx context.Context, req *connect.Request[localv1
 	return connect.NewResponse(&localv1.RevokeDeviceResponse{}), nil
 }
 
+// RestoreDevice clears the inactivity restriction of a Personal device and
+// resumes the history exchange under the saved settings.
+func (s *Service) RestoreDevice(ctx context.Context, req *connect.Request[localv1.RestoreDeviceRequest]) (*connect.Response[localv1.RestoreDeviceResponse], error) {
+	if err := s.requireRunning(); err != nil {
+		return nil, errorOf(err)
+	}
+	id, idErr := deviceID(req.Msg.GetDeviceId())
+	if idErr != nil {
+		return nil, idErr
+	}
+	if id == s.node.DeviceID() {
+		return nil, errorOf(fmt.Errorf("%w: this device is not a paired device", trust.ErrInvalidPeer))
+	}
+	peer, err := s.node.RestoreDeviceTrust(ctx, id)
+	if err != nil {
+		return nil, errorOf(err)
+	}
+	state, err := s.node.Peer(ctx, id)
+	if err != nil {
+		return nil, errorOf(err)
+	}
+	return connect.NewResponse(&localv1.RestoreDeviceResponse{
+		Device: deviceToProto(peer, state, s.node.MediatedPeerSupported(id)),
+	}), nil
+}
+
 // SetDeviceConfirmation sets a confirmation flag. The flag of this device
 // covers every paired device. For a paired device the request names the side
 // that asks: this device changes its own flag at once, and the flag of the
@@ -136,6 +162,23 @@ func (s *Service) SetDeviceRemoteSettings(ctx context.Context, req *connect.Requ
 		return nil, errorOf(err)
 	}
 	return connect.NewResponse(&localv1.SetDeviceRemoteSettingsResponse{}), nil
+}
+
+// SetDeviceAutomaticClipboardUpdate stores whether this device automatically
+// updates the clipboard of a Personal device with captured items. The
+// preference is local to this device and applies while the device is offline.
+func (s *Service) SetDeviceAutomaticClipboardUpdate(ctx context.Context, req *connect.Request[localv1.SetDeviceAutomaticClipboardUpdateRequest]) (*connect.Response[localv1.SetDeviceAutomaticClipboardUpdateResponse], error) {
+	if err := s.requireRunning(); err != nil {
+		return nil, errorOf(err)
+	}
+	id, err := model.ParseDeviceID(req.Msg.GetDeviceId())
+	if err != nil {
+		return nil, errorOf(fmt.Errorf("%w: device id", trust.ErrInvalidPeer))
+	}
+	if err := s.node.SetAutomaticClipboardUpdate(ctx, id, req.Msg.GetEnabled()); err != nil {
+		return nil, errorOf(err)
+	}
+	return connect.NewResponse(&localv1.SetDeviceAutomaticClipboardUpdateResponse{}), nil
 }
 
 // confirmationScope converts the scope of a request.

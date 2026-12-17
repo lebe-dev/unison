@@ -25,6 +25,8 @@ type ListFilter struct {
 	// Origin limits the items to one device. The zero device lists every
 	// device.
 	Origin model.DeviceID
+	// Screenshot selects entries by the screenshot flag when it is not nil.
+	Screenshot *bool
 	// Limit is the number of items to return. DefaultListLimit is used when
 	// zero and MaxListLimit caps it.
 	Limit int
@@ -94,14 +96,15 @@ func (s *Store) Delete(ctx context.Context, id model.ClipID) error {
 		return err
 	}
 	tombstone := model.ClipItem{
-		ID:        item.ID,
-		Origin:    s.origin,
-		Seq:       seq,
-		CreatedAt: s.clock.Now(),
-		ExpiresAt: item.ExpiresAt,
-		Kind:      item.Kind,
-		Source:    item.Source,
-		Deleted:   true,
+		ID:         item.ID,
+		Origin:     s.origin,
+		Seq:        seq,
+		CreatedAt:  s.clock.Now(),
+		ExpiresAt:  item.ExpiresAt,
+		Kind:       item.Kind,
+		Source:     item.Source,
+		Screenshot: item.Screenshot,
+		Deleted:    true,
 	}
 	if err := s.Append(ctx, tombstone); err != nil {
 		return err
@@ -113,7 +116,7 @@ func (s *Store) Delete(ctx context.Context, id model.ClipID) error {
 
 // itemColumns selects the columns of one item row.
 const itemColumns = `
-	SELECT origin, seq, id, created_at, expires_at, kind, source, deleted, payload`
+	SELECT origin, seq, id, created_at, expires_at, kind, source, screenshot, deleted, payload`
 
 // liveCondition keeps the entries that are neither expired nor hidden by a
 // tombstone. The two expiry times of the condition are the same.
@@ -147,6 +150,10 @@ func (s *Store) listQuery(filter ListFilter, limit int) (string, []any) {
 	if !filter.Origin.IsZero() {
 		query.WriteString(" AND i.origin = ?")
 		args = append(args, filter.Origin[:])
+	}
+	if filter.Screenshot != nil {
+		query.WriteString(" AND i.screenshot = ?")
+		args = append(args, boolInt(*filter.Screenshot))
 	}
 	query.WriteString(" ORDER BY i.created_at DESC, i.seq DESC LIMIT ?")
 	args = append(args, limit)
@@ -186,17 +193,29 @@ func (s *Store) query(ctx context.Context, query string, args ...any) ([]Item, e
 // scan reads one row of the item select.
 func (s *Store) scan(rows *sql.Rows) (model.ClipItem, []byte, error) {
 	var (
-		item    model.ClipItem
-		origin  []byte
-		id      []byte
-		created int64
-		expires int64
-		kind    int64
-		source  int64
-		deleted int
-		sealed  []byte
+		item       model.ClipItem
+		origin     []byte
+		id         []byte
+		created    int64
+		expires    int64
+		kind       int64
+		source     int64
+		screenshot int
+		deleted    int
+		sealed     []byte
 	)
-	err := rows.Scan(&origin, &item.Seq, &id, &created, &expires, &kind, &source, &deleted, &sealed)
+	err := rows.Scan(
+		&origin,
+		&item.Seq,
+		&id,
+		&created,
+		&expires,
+		&kind,
+		&source,
+		&screenshot,
+		&deleted,
+		&sealed,
+	)
 	if err != nil {
 		return model.ClipItem{}, nil, fmt.Errorf("history: read item: %w", err)
 	}
@@ -214,6 +233,7 @@ func (s *Store) scan(rows *sql.Rows) (model.ClipItem, []byte, error) {
 	item.ExpiresAt = timeFromUnixMilli(expires)
 	item.Kind = model.Kind(kind)
 	item.Source = model.Source(source)
+	item.Screenshot = screenshot == 1
 	item.Deleted = deleted == 1
 	return item, sealed, nil
 }

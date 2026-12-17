@@ -125,7 +125,14 @@ func TestFileStoreRefusesOtherFiles(t *testing.T) {
 		t.Fatalf("Symlink: %v", err)
 	}
 	if _, err := s.load(ctx, "store.dek"); !errors.Is(err, errNotRegular) {
-		t.Fatalf("load = %v, want errNotRegular", err)
+		t.Fatalf("load of a symlink = %v, want errNotRegular", err)
+	}
+	other := filepath.Join(dir, "directory")
+	if err := os.Mkdir(other, 0o700); err != nil {
+		t.Fatalf("Mkdir: %v", err)
+	}
+	if _, err := s.load(ctx, "directory"); !errors.Is(err, errNotRegular) {
+		t.Fatalf("load of a directory = %v, want errNotRegular", err)
 	}
 }
 
@@ -164,6 +171,12 @@ func TestFileStoreCanceledContext(t *testing.T) {
 	cancel()
 	if err := s.store(ctx, "store.dek", []byte("key")); !errors.Is(err, context.Canceled) {
 		t.Fatalf("store = %v, want context.Canceled", err)
+	}
+	if _, err := s.load(ctx, "store.dek"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("load = %v, want context.Canceled", err)
+	}
+	if err := s.remove(ctx, "store.dek"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("remove = %v, want context.Canceled", err)
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {

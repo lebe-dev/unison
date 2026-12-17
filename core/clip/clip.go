@@ -35,6 +35,9 @@ const (
 	maxPayloadBytes = 64 << 20
 	// captureQueue is the number of captures waiting to be hashed.
 	captureQueue = 8
+	// Capability is the name the node announces in Hello when it accepts
+	// history-only announcements.
+	Capability = "clip-history-only/1"
 )
 
 // MIME types the pipeline knows by name.
@@ -358,7 +361,7 @@ func (p *Pipeline) capture(ctx context.Context, content ports.Content) error {
 		p.log.Debug("dropped clipboard content while paused")
 		return nil
 	}
-	_, _, err = p.record(ctx, content)
+	_, _, err = p.record(ctx, content, AnnouncementCapture)
 	return err
 }
 
@@ -373,7 +376,7 @@ func (p *Pipeline) Submit(ctx context.Context, content ports.Content) (model.Cli
 	if paused {
 		return model.ClipItem{}, ErrPaused
 	}
-	item, ok, err := p.record(ctx, content)
+	item, ok, err := p.record(ctx, content, AnnouncementSubmit)
 	if err != nil {
 		return model.ClipItem{}, err
 	}
@@ -383,9 +386,10 @@ func (p *Pipeline) Submit(ctx context.Context, content ports.Content) (model.Cli
 	return item, nil
 }
 
-// record turns content into an item, stores it and announces it. The item is
-// left out when the content has no payload the pipeline can carry.
-func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.ClipItem, bool, error) {
+// record turns content into an item, stores it and announces it with the given
+// kind. The item is left out when the content has no payload the pipeline can
+// carry.
+func (p *Pipeline) record(ctx context.Context, content ports.Content, announcement AnnouncementKind) (model.ClipItem, bool, error) {
 	content = p.cleanTracking(content)
 	kind, payloads, err := p.classify(content)
 	if err != nil {
@@ -400,7 +404,7 @@ func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.Cli
 	if err != nil {
 		return model.ClipItem{}, false, err
 	}
-	item, err := p.newItem(ctx, kind, reps)
+	item, err := p.newItem(ctx, kind, reps, content.Screenshot && kind == model.KindImage)
 	if err != nil {
 		return model.ClipItem{}, false, err
 	}
@@ -410,14 +414,19 @@ func (p *Pipeline) record(ctx context.Context, content ports.Content) (model.Cli
 	if p.announcer == nil {
 		return item, true, nil
 	}
-	if err := p.announcer.Announce(ctx, item); err != nil {
+	if err := p.announcer.Announce(ctx, item, announcement); err != nil {
 		return model.ClipItem{}, false, fmt.Errorf("clip: announce item: %w", err)
 	}
 	return item, true, nil
 }
 
 // newItem builds an item with the next sequence number of this device.
-func (p *Pipeline) newItem(ctx context.Context, kind model.Kind, reps []model.Representation) (model.ClipItem, error) {
+func (p *Pipeline) newItem(
+	ctx context.Context,
+	kind model.Kind,
+	reps []model.Representation,
+	screenshot bool,
+) (model.ClipItem, error) {
 	seq, err := p.nextSeq(ctx)
 	if err != nil {
 		return model.ClipItem{}, err
@@ -436,6 +445,7 @@ func (p *Pipeline) newItem(ctx context.Context, kind model.Kind, reps []model.Re
 		Kind:            kind,
 		Representations: reps,
 		Source:          model.SourceClipboard,
+		Screenshot:      screenshot,
 	}, nil
 }
 

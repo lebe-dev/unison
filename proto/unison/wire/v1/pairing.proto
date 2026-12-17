@@ -24,6 +24,9 @@ message PairRequest {
   // Role the initiating device proposes for the pair. The other side confirms
   // it, both devices store the same role.
   Role role = 8;
+  // Protocol version of the initiating device. An unset field is read as
+  // version 1.
+  uint32 protocol_version = 9;
 }
 
 // Sent by the device that accepted a pairing connection, in reply to
@@ -37,6 +40,9 @@ message PairResponse {
   Platform platform = 4;
   // Role the accepting device will store for the initiator.
   Role role = 5;
+  // Protocol version of the accepting device. An unset field is read as
+  // version 1.
+  uint32 protocol_version = 6;
 }
 
 // Sent by both devices in the SAS flow once their user compared the short

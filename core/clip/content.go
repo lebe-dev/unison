@@ -99,7 +99,10 @@ func mergeContent(pending, next ports.Content) ports.Content {
 		}
 	}
 	merged = append(merged, next.Representations...)
-	return ports.Content{Representations: merged}
+	return ports.Content{
+		Representations: merged,
+		Screenshot:      pending.Screenshot || next.Screenshot,
+	}
 }
 
 // hasMIME reports whether reps hold a representation of the given type.

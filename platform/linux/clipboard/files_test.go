@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -166,7 +167,7 @@ func TestEncodePlainPaths(t *testing.T) {
 	}
 }
 
-func TestFileURIFailure(t *testing.T) {
+func TestCheckedPathsRejectsBadPaths(t *testing.T) {
 	cases := []struct {
 		name string
 		path string
@@ -174,11 +175,52 @@ func TestFileURIFailure(t *testing.T) {
 		{name: "relative", path: "a.txt"},
 		{name: "empty", path: ""},
 		{name: "nul", path: "/tmp/a\x00b"},
+		{name: "too long", path: "/" + strings.Repeat("a", maxPathURI)},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := checkedPaths([]string{tc.path}); err == nil {
 				t.Fatalf("checkedPaths(%q) = nil error, want an error", tc.path)
+			}
+		})
+	}
+}
+
+// TestCheckedPathsDeduplicates keeps one copy of a repeated path.
+func TestCheckedPathsDeduplicates(t *testing.T) {
+	got, err := checkedPaths([]string{"/tmp/a.txt", "/tmp/a.txt", "/tmp/b.txt"})
+	if err != nil {
+		t.Fatalf("checkedPaths: %v", err)
+	}
+	assertPaths(t, got, []string{"/tmp/a.txt", "/tmp/b.txt"})
+}
+
+// TestPathOfURIFiltering drops remote, malformed and non-file URIs.
+func TestPathOfURIFiltering(t *testing.T) {
+	cases := []struct {
+		name string
+		uri  string
+		ok   bool
+	}{
+		{name: "local", uri: "file:///tmp/a.txt", ok: true},
+		{name: "localhost", uri: "file://localhost/tmp/a.txt", ok: true},
+		{name: "remote host", uri: "file://example.com/tmp/a.txt"},
+		{name: "other scheme", uri: "https://example.com/a.txt"},
+		{name: "query", uri: "file:///tmp/a.txt?x=1"},
+		{name: "fragment", uri: "file:///tmp/a.txt#x"},
+		{name: "relative path", uri: "file:a.txt"},
+		{name: "empty path", uri: "file:"},
+		{name: "percent NUL", uri: "file:///tmp/a%00b"},
+		{name: "too long", uri: "file:///" + strings.Repeat("a", maxPathURI)},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			path, ok := pathOfURI(tc.uri)
+			if ok != tc.ok {
+				t.Fatalf("pathOfURI(%q) = %q, %v; want ok=%v", tc.uri, path, ok, tc.ok)
+			}
+			if ok && path != "/tmp/a.txt" {
+				t.Fatalf("pathOfURI(%q) = %q, want /tmp/a.txt", tc.uri, path)
 			}
 		})
 	}

@@ -51,7 +51,11 @@ class HistoryOutbox(
                 if (paths.isEmpty()) {
                     error("the item has no payload to send")
                 }
-                client.sendFiles(paths, listOf(deviceId))
+                client.sendFiles(
+                    paths,
+                    listOf(deviceId),
+                    response.item.item.screenshot,
+                )
                 sent = true
             } finally {
                 if (!sent) {

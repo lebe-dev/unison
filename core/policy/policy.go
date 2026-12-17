@@ -126,6 +126,10 @@ type Peer struct {
 	// RequireConfirmation marks a Personal peer whose items are not applied
 	// without user confirmation.
 	RequireConfirmation bool
+	// Restricted marks a Personal peer in restricted mode due to inactivity.
+	// Automatic outcomes wait for the user and explicit local requests stay
+	// automatic.
+	Restricted bool
 }
 
 // Input describes one incoming item.
@@ -154,14 +158,55 @@ type Result struct {
 	Relay bool
 }
 
+// BluetoothKindError reports a content kind that cannot travel over the
+// Bluetooth path, which carries clipboard text only.
+type BluetoothKindError struct {
+	// Kind is the content kind of the refused item.
+	Kind model.Kind
+}
+
+// Error returns the reason of the refusal.
+func (e BluetoothKindError) Error() string {
+	return fmt.Sprintf("policy: %s cannot travel over Bluetooth, which carries text only", e.Kind)
+}
+
+// BluetoothRefusal returns the reason kind cannot travel over the Bluetooth
+// path, or nil when it can. A transfer that has only the Bluetooth path reports
+// it instead of falling back to another path.
+func BluetoothRefusal(kind model.Kind) error {
+	if kind == model.KindText {
+		return nil
+	}
+	return BluetoothKindError{Kind: kind}
+}
+
 // Decide returns the outcome for in under cfg. It fails closed: an unknown
-// role, kind, source or path never grants an automatic apply.
+// role, kind, source or path never grants an automatic apply. A restricted
+// Personal peer converts an automatic outcome into a confirmation; denials,
+// metadata outcomes and explicit local requests stay unchanged.
 func Decide(cfg Config, in Input) Result {
+	return restrictDecision(decide(cfg, in), in)
+}
+
+// restrictDecision applies the inactivity restriction to a decided outcome.
+func restrictDecision(result Result, in Input) Result {
+	if result.Action == ActionAutoApply && in.Peer.Restricted && in.Peer.Role == model.RolePersonal && in.Source != model.SourceCLI {
+		result.Action = ActionConfirm
+		result.Eager = false
+	}
+	return result
+}
+
+// decide applies cfg to in without the inactivity restriction.
+func decide(cfg Config, in Input) Result {
 	if !valid(in) {
 		return Result{Action: ActionReject}
 	}
 	if in.Peer.Role == model.RoleFriends && in.Source == model.SourceClipboard {
 		return Result{Action: ActionReject}
+	}
+	if in.Path == model.PathBluetooth {
+		return decideBluetooth(cfg, in)
 	}
 
 	row, ok := cfg.Row(ConditionOf(in.Network))
@@ -212,6 +257,32 @@ func Decide(cfg Config, in Input) Result {
 		return Result{Action: action, Relay: relay}
 	}
 	if in.Size > limit {
+		return Result{Action: ActionMetadataOnly, Relay: relay}
+	}
+	return Result{Action: ActionAutoApply, Eager: true, Relay: relay}
+}
+
+// decideBluetooth returns the outcome for an item on the Bluetooth path. The
+// profile carries clipboard text only: an image or a file is recorded as
+// metadata and never transferred. Text is applied up to the Bluetooth limit,
+// whatever the network condition and source.
+func decideBluetooth(cfg Config, in Input) Result {
+	row, ok := cfg.Row(ConditionOf(in.Network))
+	relay := ok && in.Network.Online && row.Relay
+	if in.Kind != model.KindText {
+		return Result{Action: ActionMetadataOnly, Relay: relay}
+	}
+	if asksConfirmation(in.Peer) {
+		return Result{Action: ActionConfirm, Relay: relay}
+	}
+	cell := cfg.Bluetooth
+	if cell.Action == ActionReject {
+		return Result{Action: ActionReject}
+	}
+	if cell.Action == ActionConfirm {
+		return Result{Action: ActionConfirm, Relay: relay}
+	}
+	if cell.Action != ActionAutoApply || cell.MaxSize <= 0 || in.Size > cell.MaxSize {
 		return Result{Action: ActionMetadataOnly, Relay: relay}
 	}
 	return Result{Action: ActionAutoApply, Eager: true, Relay: relay}

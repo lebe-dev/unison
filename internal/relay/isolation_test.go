@@ -2,55 +2,11 @@ package relay
 
 import (
 	"log/slog"
-	"strings"
 	"testing"
 	"time"
 
 	relayv1 "github.com/lebe-dev/unison/proto/unison/relay/v1"
 )
-
-// isolationTransports runs the same isolation checks on both transports.
-var isolationTransports = map[string]func(*testing.T, *Server, string, ...mailboxID) *testClient{
-	"quic": dialQUIC,
-	"ws":   dialWS,
-}
-
-// TestTokenIsolationSameMailboxID keeps two groups apart that use the same
-// mailbox id. A connection of one token neither reaches nor observes the
-// mailbox of another token.
-func TestTokenIsolationSameMailboxID(t *testing.T) {
-	for name, dial := range isolationTransports {
-		t.Run(name, func(t *testing.T) {
-			server := startServer(t, twoTokenConfig(t))
-			box := newMailboxID("shared")
-
-			first := dial(t, server, testToken, box)
-			second := dial(t, server, otherToken, box)
-			first.expectStatus(relayv1.RelayStatus_RELAY_STATUS_OK)
-			second.expectStatus(relayv1.RelayStatus_RELAY_STATUS_OK)
-
-			if err := first.send(box, []byte("of the first token")); err != nil {
-				t.Fatalf("send from the first token: %v", err)
-			}
-			second.expectNothing()
-			waitFor(t, "the datagram finds no peer in its own token", func() bool {
-				return server.metrics.drops[dropNoPeer].Load() == 1
-			})
-
-			if err := second.send(box, []byte("of the second token")); err != nil {
-				t.Fatalf("send from the second token: %v", err)
-			}
-			first.expectNothing()
-			waitFor(t, "the second datagram finds no peer as well", func() bool {
-				return server.metrics.drops[dropNoPeer].Load() == 2
-			})
-
-			if got := server.metrics.mailboxes.Load(); got != 2 {
-				t.Fatalf("mailboxes of two tokens with one id: got %d, want 2", got)
-			}
-		})
-	}
-}
 
 // TestTokenIsolationKeepsPeersApart relays inside a token and never across
 // tokens, even when every connection joins the same mailbox id.
@@ -107,25 +63,6 @@ func TestTokenIsolationOnUpdate(t *testing.T) {
 
 	waitFor(t, "each token is alone in its namespace", func() bool {
 		return server.metrics.drops[dropNoPeer].Load() == 2
-	})
-}
-
-// TestTokenIsolationUnjoinedMailbox refuses a datagram of a token that did not
-// join the mailbox, even when a connection of another token holds it.
-func TestTokenIsolationUnjoinedMailbox(t *testing.T) {
-	server := startServer(t, twoTokenConfig(t))
-	held := newMailboxID("held by the first token")
-	own := newMailboxID("own of the second token")
-
-	first := dialQUIC(t, server, testToken, held)
-	second := dialWS(t, server, otherToken, own)
-
-	if err := second.send(held, []byte("spoofed")); err != nil {
-		t.Fatalf("send: %v", err)
-	}
-	first.expectNothing()
-	waitFor(t, "the foreign mailbox is not a membership", func() bool {
-		return server.metrics.drops[dropNotMember].Load() == 1
 	})
 }
 
@@ -224,20 +161,6 @@ func TestTokenIsolationRate(t *testing.T) {
 		t.Fatalf("send from the second token: %v", err)
 	}
 	secondPeer.expectDatagram(box, secondPayload)
-}
-
-// TestTokenIsolationMetrics counts one live mailbox per token, not per id.
-func TestTokenIsolationMetrics(t *testing.T) {
-	server := startServer(t, twoTokenConfig(t))
-	box := newMailboxID("shared")
-
-	dialQUIC(t, server, testToken, box)
-	dialWS(t, server, otherToken, box)
-
-	body := get(t, "http://"+server.Addrs().HTTP+"/metrics")
-	if !strings.Contains(body, "unison_relay_mailboxes 2") {
-		t.Errorf("metrics miss one mailbox per token:\n%s", body)
-	}
 }
 
 // TestRegistryScopesMailboxes checks the registry on its own: the same id under

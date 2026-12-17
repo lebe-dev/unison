@@ -3,12 +3,16 @@ package keystore
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"crypto/cipher"
 	"encoding/hex"
 	"errors"
 	"log/slog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/godbus/dbus/v5"
 
 	"github.com/lebe-dev/unison/core/ports"
 )
@@ -272,6 +276,166 @@ func TestSecretServiceCanceledContext(t *testing.T) {
 	}
 	if ring.created != 0 {
 		t.Fatalf("created %d items, want none", ring.created)
+	}
+}
+
+// TestSecretServiceRejectsBadSessionAnswer reports a service that answers the
+// key exchange with a value that is not a public key.
+func TestSecretServiceRejectsBadSessionAnswer(t *testing.T) {
+	ring := newFakeKeyring()
+	ring.badPublicKey = true
+	_, err := newSecretService(ring, 0, slog.New(slog.DiscardHandler))
+	if err == nil || !strings.Contains(err.Error(), "public key") {
+		t.Fatalf("newSecretService = %v, want an unexpected public key error", err)
+	}
+	if ring.created != 0 {
+		t.Fatalf("created %d items, want none", ring.created)
+	}
+}
+
+// TestSecretServicePlainSessionFailure reports a service that supports neither
+// session algorithm.
+func TestSecretServicePlainSessionFailure(t *testing.T) {
+	ring := newFakeKeyring()
+	ring.rejectDH = true
+	ring.plainFail = true
+	_, err := newSecretService(ring, 0, slog.New(slog.DiscardHandler))
+	if err == nil || !strings.Contains(err.Error(), "open a session") {
+		t.Fatalf("newSecretService = %v, want a session error", err)
+	}
+}
+
+// TestSecretServiceRejectsNonBooleanLock checks the type of the Locked
+// property read from the service.
+func TestSecretServiceRejectsNonBooleanLock(t *testing.T) {
+	ring := newFakeKeyring()
+	ring.nonBoolLocked = true
+	_, err := newSecretService(ring, 0, slog.New(slog.DiscardHandler))
+	if !errors.Is(err, ErrKeyringUnavailable) || !strings.Contains(err.Error(), "not a boolean") {
+		t.Fatalf("newSecretService = %v, want a lock state type error", err)
+	}
+}
+
+// TestSecretServiceSealAndUnseal checks the session cipher and the malformed
+// values rejected before decryption.
+func TestSecretServiceSealAndUnseal(t *testing.T) {
+	s := &secretService{key: bytes.Repeat([]byte{0x42}, aesKeyLen)}
+	iv, sealed, err := s.seal([]byte("store key"))
+	if err != nil {
+		t.Fatalf("seal: %v", err)
+	}
+	if len(iv) != aes.BlockSize || len(sealed) != aes.BlockSize || bytes.Contains(sealed, []byte("store key")) {
+		t.Fatalf("sealed value has iv %d bytes and %d bytes of ciphertext", len(iv), len(sealed))
+	}
+	opened, err := s.unseal(iv, sealed)
+	if err != nil {
+		t.Fatalf("unseal: %v", err)
+	}
+	if string(opened) != "store key" {
+		t.Fatalf("unseal = %q, want %q", opened, "store key")
+	}
+
+	block, err := aes.NewCipher(s.key)
+	if err != nil {
+		t.Fatalf("aes: %v", err)
+	}
+	plain := pkcs7Pad([]byte("zero iv"), aes.BlockSize)
+	zeroIV := make([]byte, aes.BlockSize)
+	cipher.NewCBCEncrypter(block, zeroIV).CryptBlocks(plain, plain)
+	opened, err = s.unseal(nil, plain)
+	if err != nil || string(opened) != "zero iv" {
+		t.Fatalf("unseal with the zero iv = %q, %v", opened, err)
+	}
+
+	badBlock := make([]byte, aes.BlockSize)
+	copy(badBlock, "bad")
+	cipher.NewCBCEncrypter(block, iv).CryptBlocks(badBlock, badBlock)
+
+	cases := []struct {
+		name string
+		iv   []byte
+		data []byte
+	}{
+		{name: "empty", iv: iv, data: nil},
+		{name: "partial block", iv: iv, data: []byte("short")},
+		{name: "short iv", iv: []byte{1, 2, 3}, data: sealed},
+		{name: "long iv", iv: make([]byte, aes.BlockSize+1), data: sealed},
+		{name: "bad padding", iv: iv, data: badBlock},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := s.unseal(tc.iv, tc.data); err == nil {
+				t.Fatal("unseal accepted a malformed value")
+			}
+		})
+	}
+}
+
+// TestSearchAnswerValidation checks the shapes of the SearchItems reply.
+func TestSearchAnswerValidation(t *testing.T) {
+	one := []dbus.ObjectPath{fakeItemOne}
+	two := []dbus.ObjectPath{fakeItemTwo}
+	unlocked, locked, err := searchAnswer([]any{one})
+	if err != nil || len(unlocked) != 1 || unlocked[0] != fakeItemOne || len(locked) != 0 {
+		t.Fatalf("one list = %v, %v, %v", unlocked, locked, err)
+	}
+	unlocked, locked, err = searchAnswer([]any{one, two})
+	if err != nil || len(unlocked) != 1 || len(locked) != 1 || locked[0] != fakeItemTwo {
+		t.Fatalf("two lists = %v, %v, %v", unlocked, locked, err)
+	}
+	for _, body := range [][]any{nil, {one, two, one}, {"not paths"}} {
+		if _, _, err := searchAnswer(body); err == nil {
+			t.Fatalf("searchAnswer(%v) accepted a malformed reply", body)
+		}
+	}
+}
+
+// TestSecretServicePromptFormats checks the Completed signal of a prompt and
+// that unrelated signals are skipped.
+func TestSecretServicePromptFormats(t *testing.T) {
+	for _, body := range [][]any{{}, {"yes"}} {
+		ring := newFakeKeyring()
+		ring.collectionLocked = true
+		ring.promptBody = body
+		s := newTestSecretService(t, ring, 0)
+		err := s.store(context.Background(), testService, "store.dek", []byte("key"))
+		if err == nil {
+			t.Fatalf("store with prompt body %v succeeded", body)
+		}
+		if ring.created != 0 {
+			t.Fatalf("created %d items with prompt body %v, want none", ring.created, body)
+		}
+	}
+
+	ring := newFakeKeyring()
+	ring.collectionLocked = true
+	ring.promptNoise = true
+	s := newTestSecretService(t, ring, 0)
+	if err := s.store(context.Background(), testService, "store.dek", []byte("key")); err != nil {
+		t.Fatalf("store after unrelated signals: %v", err)
+	}
+}
+
+// TestSecretServicePromptCanceled stops the wait and dismisses the dialog when
+// the context ends.
+func TestSecretServicePromptCanceled(t *testing.T) {
+	ring := newFakeKeyring()
+	ring.collectionLocked = true
+	ring.silentPrompt = true
+	s := newTestSecretService(t, ring, time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
+	defer cancel()
+
+	err := s.store(ctx, testService, "store.dek", []byte("key"))
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("store = %v, want context.DeadlineExceeded", err)
+	}
+	deadline := time.Now().Add(time.Second)
+	for ring.dismissCount() == 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if ring.dismissCount() == 0 {
+		t.Fatal("the canceled prompt was not dismissed")
 	}
 }
 

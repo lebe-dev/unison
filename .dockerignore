@@ -1,8 +1,17 @@
-.git
-.env
+# Hidden files and directories hold version control and local tooling state.
+.*
+
+# Build artifacts and packaged releases.
 bin
-docs
-tasks
+unison
+release
+packaging
+
+# Content the images do not compile: client sources, specs, documentation.
 android
 desktop
+docs
+e2e
+mobile
+tasks
 *.md

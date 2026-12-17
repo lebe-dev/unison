@@ -31,6 +31,7 @@ type core struct {
 	api      *api.Service
 	sub      *node.Subscriber
 	bridge   *discoveryBridge
+	bt       *bluetoothBridge
 	journal  *journal.Store
 	log      *slog.Logger
 	cancel   context.CancelFunc
@@ -62,6 +63,7 @@ func startCore(ctx context.Context, cfg config, platform Platform) (*core, error
 		return nil, err
 	}
 	bridge := newDiscoveryBridge(platform, clock, log)
+	bt := newBluetoothBridge(platform, clock, log)
 
 	n, err := node.New(node.Config{
 		DataDir:      cfg.dataDir,
@@ -70,6 +72,7 @@ func startCore(ctx context.Context, cfg config, platform Platform) (*core, error
 		Keystore:     keys,
 		Clipboard:    newClipboard(platform),
 		Discovery:    bridge,
+		Bluetooth:    bt,
 		Clock:        clock,
 		Logger:       log,
 		Limits:       cfg.limits,
@@ -119,6 +122,7 @@ func startCore(ctx context.Context, cfg config, platform Platform) (*core, error
 		api:      service,
 		sub:      n.Subscribe(),
 		bridge:   bridge,
+		bt:       bt,
 		journal:  appLog,
 		log:      log,
 		cancel:   stopRelay,
@@ -264,10 +268,11 @@ func (c *core) shareFile(ctx context.Context, meta *mobilev1.FilePayload, hash [
 		name = "file"
 	}
 	_, err = c.node.Share().Send(ctx, []share.File{{
-		Name: name,
-		Size: size,
-		Hash: hash,
-		MIME: meta.GetMimeType(),
+		Name:       name,
+		Size:       size,
+		Hash:       hash,
+		MIME:       meta.GetMimeType(),
+		Screenshot: meta.GetScreenshot(),
 	}}, targets)
 	return err
 }

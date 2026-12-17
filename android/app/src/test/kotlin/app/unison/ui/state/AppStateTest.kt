@@ -7,6 +7,8 @@ import app.unison.core.CoreApi
 import app.unison.core.CoreException
 import app.unison.history.HistorySaver
 import app.unison.history.HistorySender
+import app.unison.share.FileShareRecipientStorage
+import app.unison.share.FileShareRecipients
 import com.google.protobuf.ByteString
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -38,6 +40,7 @@ class AppStateTest {
         var historyFailure: Exception? = null
         val historyCalls = mutableListOf<Pair<Local.Kind, String>>()
         val historyLimits = mutableListOf<Int>()
+        val historyScreenshotFilters = mutableListOf<Local.ScreenshotFilter>()
         val copied = mutableListOf<String>()
         val deleted = mutableListOf<String>()
         val applied = mutableListOf<String>()
@@ -53,6 +56,7 @@ class AppStateTest {
         val journalSettings = mutableListOf<Boolean>()
         val stripTrackingSettings = mutableListOf<Boolean>()
         var confirmationFailure: Exception? = null
+        var revokeFailure: Exception? = null
         val revoked = mutableListOf<String>()
         val renamed = mutableListOf<Pair<String, String>>()
         var requests: List<Local.ShareRequest> = emptyList()
@@ -86,13 +90,22 @@ class AppStateTest {
             kind: Local.Kind,
             deviceId: String,
             limit: Int,
+            screenshotFilter: Local.ScreenshotFilter,
         ): Local.ListHistoryResponse {
             historyCalls += kind to deviceId
             historyLimits += limit
+            historyScreenshotFilters += screenshotFilter
             historyFailure?.let { throw it }
             val selected =
                 history.filter { item ->
-                    kind == Local.Kind.KIND_UNSPECIFIED || item.item.kind == kind
+                    val kindMatches = kind == Local.Kind.KIND_UNSPECIFIED || item.item.kind == kind
+                    val screenshotMatches =
+                        when (screenshotFilter) {
+                            Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY -> item.item.screenshot
+                            Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE -> !item.item.screenshot
+                            else -> true
+                        }
+                    kindMatches && screenshotMatches
                 }
             return Local.ListHistoryResponse
                 .newBuilder()
@@ -136,6 +149,16 @@ class AppStateTest {
 
         override suspend fun settings(): Local.Settings = settings
 
+        val inactivityThresholds = mutableListOf<Long>()
+        var inactivityThresholdFailure: Exception? = null
+
+        override suspend fun setInactivityThresholdDays(days: Long): Local.Settings {
+            inactivityThresholds += days
+            inactivityThresholdFailure?.let { throw it }
+            settings = settings.toBuilder().setInactivityThresholdDays(days).build()
+            return settings
+        }
+
         override suspend fun setSentryEnabled(enabled: Boolean): Local.Settings {
             sentrySettings += enabled
             settings = settings.toBuilder().setSentryEnabled(enabled).build()
@@ -151,6 +174,24 @@ class AppStateTest {
         override suspend fun setStripTracking(enabled: Boolean): Local.Settings {
             stripTrackingSettings += enabled
             settings = settings.toBuilder().setStripTracking(enabled).build()
+            return settings
+        }
+
+        val bluetoothEnabledSettings = mutableListOf<Boolean>()
+        val bluetoothPreferTextSettings = mutableListOf<Boolean>()
+        var bluetoothFailure: Exception? = null
+
+        override suspend fun setBluetoothEnabled(enabled: Boolean): Local.Settings {
+            bluetoothFailure?.let { throw it }
+            bluetoothEnabledSettings += enabled
+            settings = settings.toBuilder().setBluetoothEnabled(enabled).build()
+            return settings
+        }
+
+        override suspend fun setBluetoothPreferText(preferText: Boolean): Local.Settings {
+            bluetoothFailure?.let { throw it }
+            bluetoothPreferTextSettings += preferText
+            settings = settings.toBuilder().setBluetoothPreferText(preferText).build()
             return settings
         }
 
@@ -240,7 +281,30 @@ class AppStateTest {
         }
 
         override suspend fun revokeDevice(deviceId: String) {
+            revokeFailure?.let { throw it }
             revoked += deviceId
+        }
+
+        val restored = mutableListOf<String>()
+        var restoreFailure: Exception? = null
+
+        override suspend fun restoreDevice(deviceId: String): Local.Device {
+            restored += deviceId
+            restoreFailure?.let { throw it }
+            val current =
+                response.devicesList.firstOrNull { it.deviceId == deviceId }
+                    ?: Local.Device
+                        .newBuilder()
+                        .setDeviceId(deviceId)
+                        .build()
+            val cleared = current.toBuilder().setRestricted(false).build()
+            response =
+                response
+                    .toBuilder()
+                    .clearDevices()
+                    .addAllDevices(response.devicesList.map { if (it.deviceId == deviceId) cleared else it })
+                    .build()
+            return cleared
         }
 
         override suspend fun renameDevice(
@@ -265,6 +329,7 @@ class AppStateTest {
         override suspend fun sendFiles(
             paths: List<String>,
             deviceIds: List<String>,
+            screenshot: Boolean,
         ): Local.SendFilesResponse {
             sentFiles += paths to deviceIds
             return Local.SendFilesResponse.getDefaultInstance()
@@ -306,12 +371,12 @@ class AppStateTest {
                 .build()
         var candidates: List<Local.PairingCandidate> = emptyList()
         var scanFailure: Exception? = null
-        var qrCalls = 0
         val openedRoles = mutableListOf<Local.Role>()
         val started = mutableListOf<String>()
         val confirmed = mutableListOf<String>()
         val rejected = mutableListOf<String>()
         val scanned = mutableListOf<String>()
+        var closeCalls = 0
 
         override suspend fun openPairingWindow(role: Local.Role): Local.PairingWindow {
             openedRoles += role
@@ -323,12 +388,11 @@ class AppStateTest {
             return window
         }
 
-        override suspend fun closePairingWindow() = Unit
-
-        override suspend fun pairingQr(addrs: List<String>): Local.PairingQr {
-            qrCalls++
-            return qr
+        override suspend fun closePairingWindow() {
+            closeCalls++
         }
+
+        override suspend fun pairingQr(addrs: List<String>): Local.PairingQr = qr
 
         override suspend fun scanPairingQr(uri: String) {
             scanFailure?.let { throw it }
@@ -438,6 +502,21 @@ class AppStateTest {
         }
     }
 
+    private class FakeRecipientStorage : FileShareRecipientStorage {
+        val values = mutableMapOf<String, Set<String>>()
+        var writes = 0
+
+        override fun read(localDeviceId: String): Set<String>? = values[localDeviceId]
+
+        override fun write(
+            localDeviceId: String,
+            deviceIds: Set<String>,
+        ) {
+            writes++
+            values[localDeviceId] = deviceIds
+        }
+    }
+
     private class FakeSaver(
         private var saved: Int = 1,
     ) : HistorySaver {
@@ -516,6 +595,89 @@ class AppStateTest {
                 state.state.value.status
                     ?.deviceName,
             )
+        }
+
+    @Test
+    fun bluetoothSettingIsStoredAndTheStatusIsReadAgain() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                sampleStatus()
+                    .toBuilder()
+                    .setBluetooth(
+                        Local.BluetoothState
+                            .newBuilder()
+                            .setSupported(true)
+                            .setEnabled(true)
+                            .build(),
+                    ).build()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val before = core.statusCalls
+
+            state.setBluetoothEnabled(true)
+            advanceUntilIdle()
+
+            assertEquals(listOf(true), core.bluetoothEnabledSettings)
+            assertTrue("the status was not read again", core.statusCalls > before)
+            val loaded = state.state.value.status
+            assertEquals(true, loaded?.bluetooth?.enabled)
+        }
+
+    @Test
+    fun bluetoothPreferenceIsStored() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+
+            state.setBluetoothPreferText(false)
+            advanceUntilIdle()
+
+            assertEquals(listOf(false), core.bluetoothPreferTextSettings)
+        }
+
+    @Test
+    fun failedBluetoothWriteIsReported() =
+        runTest {
+            val core = FakeCore()
+            core.bluetoothFailure = CoreException(CoreException.CODE_UNAVAILABLE, "busy")
+            val state = appState(core)
+            val notices = mutableListOf<Int>()
+            val job = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setBluetoothEnabled(true)
+            advanceUntilIdle()
+            job.cancel()
+
+            assertEquals(listOf(R.string.settings_bluetooth_failed), notices)
+            val loaded = state.state.value.status
+            assertFalse(loaded?.bluetooth?.enabled ?: false)
+        }
+
+    @Test
+    fun bluetoothEventReloadsTheStatus() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val before = core.statusCalls
+
+            events.emit(
+                Mobile.Event
+                    .newBuilder()
+                    .setEvent(
+                        Local.Event
+                            .newBuilder()
+                            .setKind(Local.EventKind.EVENT_KIND_BLUETOOTH)
+                            .build(),
+                    ).build(),
+            )
+            advanceUntilIdle()
+
+            assertTrue("the status was not read again", core.statusCalls > before)
         }
 
     @Test
@@ -849,6 +1011,48 @@ class AppStateTest {
         }
 
     @Test
+    fun showInFolderSavesOnceAndOpensDownloads() =
+        runTest {
+            val core = FakeCore()
+            val saver = FakeSaver(saved = 1)
+            var opened = 0
+            val state =
+                appState(
+                    core = core,
+                    saver = saver,
+                    openDownloadsFolder = {
+                        opened++
+                        true
+                    },
+                )
+
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+
+            assertEquals(listOf("item"), saver.ids)
+            assertEquals(2, opened)
+        }
+
+    @Test
+    fun failedShowInFolderEmitsNotice() =
+        runTest {
+            val core = FakeCore()
+            val saver = FakeSaver(saved = 1)
+            val state = appState(core = core, saver = saver, openDownloadsFolder = { false })
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.showHistoryItemInFolder("item")
+            advanceUntilIdle()
+
+            assertEquals(R.string.dashboard_show_in_folder_failed, notices.last())
+            collector.cancel()
+        }
+
+    @Test
     fun sendStagesTheEntryAndReloadsTheDashboard() =
         runTest {
             val core = FakeCore()
@@ -979,6 +1183,7 @@ class AppStateTest {
             val core = FakeCore()
             core.history =
                 listOf(
+                    entry("shot1", Local.Kind.KIND_IMAGE, screenshot = true),
                     entry("img1", Local.Kind.KIND_IMAGE),
                     entry("img2", Local.Kind.KIND_IMAGE),
                     entry("file1", Local.Kind.KIND_FILES),
@@ -992,15 +1197,26 @@ class AppStateTest {
             assertEquals(
                 listOf(
                     Local.Kind.KIND_IMAGE to "",
+                    Local.Kind.KIND_IMAGE to "",
                     Local.Kind.KIND_FILES to "",
                     Local.Kind.KIND_TEXT to "",
                 ),
                 core.historyCalls,
             )
-            assertEquals(listOf(24, 24, 24), core.historyLimits)
+            assertEquals(listOf(24, 24, 24, 24), core.historyLimits)
+            assertEquals(
+                listOf(
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_ONLY,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_EXCLUDE,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
+                    Local.ScreenshotFilter.SCREENSHOT_FILTER_UNSPECIFIED,
+                ),
+                core.historyScreenshotFilters,
+            )
             val dashboard = state.dashboard.value
             assertTrue(dashboard.loaded)
             assertNull(dashboard.failure)
+            assertEquals(listOf("shot1"), dashboard.screenshots.map { it.item.id })
             assertEquals(listOf("img1", "img2"), dashboard.images.map { it.item.id })
             assertEquals(listOf("file1"), dashboard.files.map { it.item.id })
             assertEquals(listOf("txt1"), dashboard.text.map { it.item.id })
@@ -1152,6 +1368,118 @@ class AppStateTest {
             assertTrue(state.state.value.requiresFileConfirmation)
             assertTrue(!state.state.value.requiresConfirmation)
             assertTrue(R.string.settings_confirmation_saved in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun inactivityThresholdIsSaved() =
+        runTest {
+            val core = FakeCore()
+            val state = appState(core)
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setInactivityThresholdDays(14)
+            advanceUntilIdle()
+
+            assertEquals(listOf(14L), core.inactivityThresholds)
+            assertEquals(14L, state.state.value.inactivityThresholdDays)
+            assertTrue(R.string.settings_inactivity_threshold_saved in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun inactivityThresholdFailureKeepsTheStoredValue() =
+        runTest {
+            val core = FakeCore()
+            core.settings =
+                Local.Settings
+                    .newBuilder()
+                    .setInactivityThresholdDays(7)
+                    .build()
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            core.inactivityThresholdFailure = CoreException(CoreException.CODE_INVALID_ARGUMENT, "invalid threshold")
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.setInactivityThresholdDays(0)
+            state.setInactivityThresholdDays(21)
+            advanceUntilIdle()
+
+            assertEquals(listOf(21L), core.inactivityThresholds)
+            assertEquals(listOf(R.string.settings_inactivity_threshold_failed), notices)
+            assertEquals(7L, state.state.value.inactivityThresholdDays)
+            collector.cancel()
+        }
+
+    @Test
+    fun restoreDeviceClearsTheRestrictionOnSuccess() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "local",
+                    device("abcd").toBuilder().setRestricted(true).build(),
+                )
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val restricted =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertTrue(restricted == true)
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.restoreDevice("abcd")
+            advanceUntilIdle()
+
+            val cleared =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertEquals(listOf("abcd"), core.restored)
+            assertFalse(cleared ?: true)
+            assertTrue(R.string.devices_restored in notices)
+            collector.cancel()
+        }
+
+    @Test
+    fun failedRestoreKeepsTheRestriction() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "local",
+                    device("abcd").toBuilder().setRestricted(true).build(),
+                )
+            core.restoreFailure = CoreException(CoreException.CODE_UNAVAILABLE, "device offline")
+            val state = appState(core)
+            state.refresh()
+            advanceUntilIdle()
+            val notices = mutableListOf<Int>()
+            val collector = launch { state.notices.collect { notices += it } }
+            runCurrent()
+
+            state.restoreDevice("abcd")
+            advanceUntilIdle()
+
+            val restricted =
+                state.state.value.status
+                    ?.devicesList
+                    ?.single()
+                    ?.restricted
+            assertEquals(listOf("abcd"), core.restored)
+            assertEquals(listOf(R.string.devices_restore_failed), notices)
+            assertTrue(restricted == true)
             collector.cancel()
         }
 
@@ -1539,6 +1867,114 @@ class AppStateTest {
         }
 
     @Test
+    fun revokeRemovesRememberedRecipientWithPickerClosed() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "self",
+                    device("device-a", online = true),
+                    device("device-b", online = false),
+                )
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+            state.refresh()
+            advanceUntilIdle()
+
+            state.revokeDevice("device-b")
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun failedRevokeKeepsRememberedRecipient() =
+        runTest {
+            val core = FakeCore()
+            core.response = status("self", device("device-a"), device("device-b"))
+            core.revokeFailure = IllegalStateException("core is busy")
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+            state.refresh()
+            advanceUntilIdle()
+
+            state.revokeDevice("device-b")
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+            assertTrue(core.revoked.isEmpty())
+            state.close()
+        }
+
+    @Test
+    fun refreshPrunesRemovedAndRevokedRecipientsButKeepsOffline() =
+        runTest {
+            val core = FakeCore()
+            core.response =
+                status(
+                    "self",
+                    device("device-a", online = false),
+                    device("device-b", revoked = true),
+                    device("device-d"),
+                )
+            val storage =
+                FakeRecipientStorage().apply {
+                    values["self"] = setOf("device-a", "device-b", "device-c")
+                }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun runningStatusWithEmptyPairedListClearsSavedSelectionAndKeepsEmptySet() =
+        runTest {
+            val core = FakeCore()
+            core.response = status("self")
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertTrue(storage.values.containsKey("self"))
+            assertEquals(emptySet<String>(), storage.values["self"])
+            state.close()
+        }
+
+    @Test
+    fun failedOrNonRunningRefreshPreservesSavedSelection() =
+        runTest {
+            val storage = FakeRecipientStorage().apply { values["self"] = setOf("device-a", "device-b") }
+            val recipients = FileShareRecipients(storage, UnconfinedTestDispatcher(testScheduler))
+            val core = FakeCore()
+            core.failure = IllegalStateException("core is busy")
+            val state = appState(core, recipients = recipients)
+
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+
+            core.failure = null
+            core.response = status("self", device("device-a"), running = false)
+            state.refresh()
+            advanceUntilIdle()
+
+            assertEquals(setOf("device-a", "device-b"), storage.values["self"])
+            state.close()
+        }
+
+    @Test
     fun renameUsesTheDeviceId() =
         runTest {
             val core = FakeCore()
@@ -1881,13 +2317,12 @@ class AppStateTest {
         }
 
     @Test
-    fun pairedEventShowsTheResultAndReloadsTheCode() =
+    fun pairedEventClosesTheWindowAndShowsTheResult() =
         runTest {
             val core = FakeCore()
             val state = appState(core)
             state.openPairingWindow()
             runCurrent()
-            val qrCalls = core.qrCalls
 
             events.emit(
                 Mobile.Event
@@ -1909,7 +2344,13 @@ class AppStateTest {
             assertNotNull(result)
             assertTrue(result?.paired == true)
             assertEquals("Mac", result?.name)
-            assertTrue(core.qrCalls > qrCalls)
+            assertNull(state.pairing.value.window)
+            assertNull(state.pairing.value.qr)
+            assertTrue(
+                state.pairing.value.candidates
+                    .isEmpty(),
+            )
+            assertEquals(1, core.closeCalls)
             state.close()
         }
 
@@ -2206,6 +2647,8 @@ class AppStateTest {
         sender: HistorySender = FakeSender(),
         held: HeldItems = HeldItems(),
         dashboardLimit: Int = DashboardLimit.DEFAULT,
+        openDownloadsFolder: () -> Boolean = { false },
+        recipients: FileShareRecipients? = null,
     ): AppState =
         AppState(
             core = core,
@@ -2215,6 +2658,8 @@ class AppStateTest {
             scope = CoroutineScope(UnconfinedTestDispatcher(testScheduler)),
             held = held,
             dashboardLimit = dashboardLimit,
+            openDownloadsFolder = openDownloadsFolder,
+            fileShareRecipients = recipients,
         )
 
     /** One call of setDeviceConfirmation. */
@@ -2230,7 +2675,7 @@ class AppStateTest {
         const val DISCOVERY_MS = 900_000L
 
         /** Number of tabs the dashboard loads at once. */
-        const val DASHBOARD_TABS = 3
+        const val DASHBOARD_TABS = 4
 
         fun sampleStatus(): Local.GetStatusResponse =
             Local.GetStatusResponse
@@ -2246,9 +2691,37 @@ class AppStateTest {
                         .build(),
                 ).build()
 
+        fun status(
+            localDeviceId: String,
+            vararg devices: Local.Device,
+            running: Boolean = true,
+        ): Local.GetStatusResponse =
+            Local.GetStatusResponse
+                .newBuilder()
+                .setDeviceId(localDeviceId)
+                .setDeviceName("Pixel")
+                .setRunning(running)
+                .addAllDevices(devices.toList())
+                .build()
+
+        fun device(
+            id: String,
+            online: Boolean = true,
+            revoked: Boolean = false,
+        ): Local.Device =
+            Local.Device
+                .newBuilder()
+                .setDeviceId(id)
+                .setName(id)
+                .setRole(Local.Role.ROLE_PERSONAL)
+                .setOnline(online)
+                .setRevoked(revoked)
+                .build()
+
         fun entry(
             id: String,
             kind: Local.Kind,
+            screenshot: Boolean = false,
         ): Local.HistoryItem =
             Local.HistoryItem
                 .newBuilder()
@@ -2257,6 +2730,7 @@ class AppStateTest {
                         .newBuilder()
                         .setId(id)
                         .setKind(kind)
+                        .setScreenshot(screenshot)
                         .build(),
                 ).setComplete(true)
                 .build()

@@ -47,6 +47,7 @@ message-only window on a locked OS thread receives `WM_CLIPBOARDUPDATE` through
 
 - reads cover `CF_UNICODETEXT`, `HTML Format`, PNG and device independent bitmaps, and a dropped file
   list;
+- an image that offers both PNG and a device independent bitmap is marked as a screenshot;
 - the CF_HTML header carries the byte offsets of the document and of the fragment, and writes wrap
   the fragment into such a header again;
 - an image is written as PNG plus a bitmap for applications without PNG support, and files as a
@@ -70,6 +71,15 @@ override it.
 
 Because the installation directory and the data of a user are independent, an installation for all
 users still keeps the secrets and the database per user.
+
+## Bluetooth
+
+There is no Bluetooth backend on Windows in this release. The daemon supplies no radio, so the path
+is never available: the desktop app shows "Not available" in Settings > Network, `unison status`
+prints `bluetooth not supported`, and no advertisement or scan runs. The local network and the relay
+work unchanged, and an offer or a clipboard item never fails for a missing Bluetooth path. The three
+Bluetooth settings keys still travel in the settings file, so a document from another platform
+applies without error.
 
 ## Packaging
 

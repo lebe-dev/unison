@@ -197,6 +197,40 @@ func TestDecodeDIBPaletteIndexBeyondColors(t *testing.T) {
 	expectPixel(t, img, 1, 0, blue)
 }
 
+func TestDecodeDIB4BitPalette(t *testing.T) {
+	header := bitmapHeader(40, 4, 1, 4, biRGB, 2)
+	palette := []byte{
+		0xFF, 0x00, 0x00, 0x00,
+		0x00, 0x00, 0xFF, 0x00,
+	}
+	payload := withPixels(header, palette)
+	payload = append(payload, 0x01, 0x01, 0, 0)
+
+	img, err := decodeDIB(payload)
+	if err != nil {
+		t.Fatalf("decodeDIB: %v", err)
+	}
+	expectPixel(t, img, 0, 0, blue)
+	expectPixel(t, img, 1, 0, red)
+	expectPixel(t, img, 2, 0, blue)
+	expectPixel(t, img, 3, 0, red)
+}
+
+func TestDecodeDIB32BitfieldsAfterHeader(t *testing.T) {
+	header := bitmapHeader(40, 2, 1, 32, biBitfields, 0)
+	for _, mask := range []uint32{0x00FF0000, 0x0000FF00, 0x000000FF} {
+		header = binary.LittleEndian.AppendUint32(header, mask)
+	}
+	payload := withPixels(header, packWords(0x00FF0000, 0x000000FF))
+
+	img, err := decodeDIB(payload)
+	if err != nil {
+		t.Fatalf("decodeDIB: %v", err)
+	}
+	expectPixel(t, img, 0, 0, red)
+	expectPixel(t, img, 1, 0, blue)
+}
+
 func TestDecodeDIB1Bit(t *testing.T) {
 	header := bitmapHeader(40, 8, 1, 1, biRGB, 2)
 	palette := []byte{

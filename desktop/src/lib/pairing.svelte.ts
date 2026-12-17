@@ -62,8 +62,6 @@ class PairingStore {
   window = $state<OpenWindow | null>(null);
   /** Square for another device to scan, absent without an open window. */
   qr = $state<PairingQr | null>(null);
-  /** A device was paired in the open window, so its square is hidden. */
-  qrSpent = $state(false);
   /** Devices that are open for pairing. */
   candidates = $state<PairingCandidate[]>([]);
   /** Device that waits for the comparison of the code. */
@@ -78,6 +76,9 @@ class PairingStore {
   error = $state<string | null>(null);
   /** A call of the local API is in flight. */
   busy = $state(false);
+  /** Number of devices paired by this store, so the shell follows the success
+   * to the devices screen. */
+  pairedCount = $state(0);
 
   #candidateTimer: ReturnType<typeof setInterval> | null = null;
   #expiryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -108,7 +109,6 @@ class PairingStore {
     this.busy = true;
     this.error = null;
     this.result = null;
-    this.qrSpent = false;
     try {
       const response = await client.openPairingWindow({ role: this.role });
       this.#applyWindow(response.window, this.role);
@@ -154,6 +154,19 @@ class PairingStore {
     }
   }
 
+  /** #closeAfterPairing closes the window once a device joined. The screen
+   * always leaves it, even when the daemon no longer has the window. */
+  async #closeAfterPairing(): Promise<void> {
+    try {
+      await client.closePairingWindow({});
+    } catch {
+      // A window that closed on its own reports an error, the screen still
+      // leaves it.
+    } finally {
+      this.#closeWindow();
+    }
+  }
+
   /** refreshCandidates reloads the devices that are open for pairing. */
   async refreshCandidates(): Promise<void> {
     if (!this.window || this.#refreshing) {
@@ -172,10 +185,9 @@ class PairingStore {
     }
   }
 
-  /** loadQr reloads the square of the window. It stays hidden after a device
-   * is paired in this window. */
+  /** loadQr reloads the square of the window. */
   async loadQr(): Promise<void> {
-    if (!this.window || this.qrSpent) {
+    if (!this.window) {
       return;
     }
     try {
@@ -269,10 +281,9 @@ class PairingStore {
             ? translate("pairing.paired", { name: event.name })
             : translate("pairing.pairedGeneric"),
         };
+        this.pairedCount += 1;
         void daemon.refresh();
-        this.qrSpent = true;
-        this.qr = null;
-        void this.refreshCandidates();
+        void this.#closeAfterPairing();
         break;
       case EventKind.PAIRING_FAILED:
         this.request = null;
@@ -310,7 +321,6 @@ class PairingStore {
   #closeWindow(): void {
     this.window = null;
     this.qr = null;
-    this.qrSpent = false;
     this.candidates = [];
     this.#stopCandidates();
     this.#clearExpiry();

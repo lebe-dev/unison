@@ -122,7 +122,9 @@ func addrRank(addr string) int {
 // showCandidates prints one line per device and asks which one to pair with.
 func (a *app) showCandidates(candidates []pairingCandidate) {
 	a.info("found %s:", countText(len(candidates), "device", "devices"))
+	maxAddrs := 0
 	for i, candidate := range candidates {
+		maxAddrs = max(maxAddrs, len(candidate.Addrs))
 		if candidate.Relay {
 			a.info("  %d. relay: %s", i+1, candidate.Addrs[0])
 			continue
@@ -133,7 +135,7 @@ func (a *app) showCandidates(candidates []pairingCandidate) {
 	}
 	a.info("a device has no name until it is paired, so each one is listed by its window port or relay id")
 	_, _ = fmt.Fprintf(a.stderr, "choose a device [1-%d], an address [1.1-%d.%d] or Enter to wait for an incoming request: ",
-		len(candidates), len(candidates), len(candidates[len(candidates)-1].Addrs))
+		len(candidates), len(candidates), maxAddrs)
 }
 
 // chooseCandidate returns the address the line selects. An empty line returns an

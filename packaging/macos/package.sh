@@ -142,6 +142,12 @@ fi
 
 cp "$daemon" "$app/Contents/MacOS/unisond"
 chmod 0755 "$app/Contents/MacOS/unisond"
+# The daemon stays a file of the bundle, so its signature is part of the app
+# identity the system grants the permissions to.
+if [[ ! -f "$app/Contents/MacOS/unisond" || -L "$app/Contents/MacOS/unisond" ]]; then
+    echo "package-macos: Contents/MacOS/unisond is not a file of the bundle" >&2
+    exit 1
+fi
 
 # The share extension puts Unison into the Share menu of other apps.
 share_args=()
@@ -158,7 +164,7 @@ if [[ ! -f "$app/Contents/$agent_plist" ]]; then
 fi
 chmod 0644 "$app/Contents/$agent_plist"
 
-for key in NSLocalNetworkUsageDescription NSBonjourServices; do
+for key in NSLocalNetworkUsageDescription NSBonjourServices NSBluetoothAlwaysUsageDescription; do
     if ! /usr/libexec/PlistBuddy -c "Print :$key" "$app/Contents/Info.plist" >/dev/null 2>&1; then
         echo "package-macos: Info.plist has no $key" >&2
         exit 1
@@ -200,6 +206,30 @@ sign --identifier app.unison.unisond "$app/Contents/MacOS/unisond"
 sign "$app/Contents/MacOS/$main_executable"
 sign "$app"
 codesign --verify --deep --strict --verbose=2 "$app"
+
+# The final artifact keeps the daemon in the seal, the permission key of
+# CoreBluetooth and the entitlement of a sandboxed target.
+if ! codesign --verify --strict "$app/Contents/MacOS/unisond"; then
+    echo "package-macos: the daemon is not signed by the bundle" >&2
+    exit 1
+fi
+daemon_identifier=$(codesign -dv --verbose=2 "$app/Contents/MacOS/unisond" 2>&1 | sed -n 's/^Identifier=//p' | head -1)
+if [[ "$daemon_identifier" != "app.unison.unisond" ]]; then
+    echo "package-macos: the daemon signing identifier is $daemon_identifier" >&2
+    exit 1
+fi
+bluetooth_description=$(/usr/libexec/PlistBuddy -c "Print :NSBluetoothAlwaysUsageDescription" "$app/Contents/Info.plist")
+if [[ -z "${bluetooth_description//[[:space:]]/}" ]]; then
+    echo "package-macos: NSBluetoothAlwaysUsageDescription is empty" >&2
+    exit 1
+fi
+signed_entitlements=$(codesign -d --entitlements :- "$app" 2>/dev/null)
+if grep -q com.apple.security.app-sandbox <<<"$signed_entitlements"; then
+    if ! grep -q com.apple.security.device.bluetooth <<<"$signed_entitlements"; then
+        echo "package-macos: the sandboxed app has no com.apple.security.device.bluetooth" >&2
+        exit 1
+    fi
+fi
 
 # ---------------------------------------------------------------------------
 # Notarization

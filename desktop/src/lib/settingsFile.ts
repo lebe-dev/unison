@@ -20,7 +20,7 @@ export const CHECK_INTERVALS: readonly CheckInterval[] = ["six_hours", "daily", 
 
 /** isCheckInterval reports an interval the updater offers. */
 export function isCheckInterval(value: unknown): value is CheckInterval {
-  return (CHECK_INTERVALS as readonly unknown[]).includes(value);
+  return CHECK_INTERVALS.some((interval) => interval === value);
 }
 
 /** The document section of the desktop app, ready for the daemon. */
@@ -85,27 +85,28 @@ export function desktopSectionOf(text: string): DesktopSection {
 
 /** updatesSectionOf reads the updater settings of a document. */
 function updatesSectionOf(value: unknown): UpdatesSection | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return undefined;
   }
-  const source = value as Record<string, unknown>;
   const section: UpdatesSection = {};
-  if (typeof source.enabled === "boolean") {
-    section.enabled = source.enabled;
+  if (typeof value.enabled === "boolean") {
+    section.enabled = value.enabled;
   }
-  if (typeof source.beta_channel === "boolean") {
-    section.betaChannel = source.beta_channel;
+  if (typeof value.beta_channel === "boolean") {
+    section.betaChannel = value.beta_channel;
   }
-  if (isCheckInterval(source.interval)) {
-    section.interval = source.interval;
+  if (isCheckInterval(value.interval)) {
+    section.interval = value.interval;
   }
   return Object.keys(section).length > 0 ? section : undefined;
 }
 
 /** field returns the named property of a parsed JSON value. */
 function field(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    return undefined;
-  }
-  return (value as Record<string, unknown>)[key];
+  return isRecord(value) ? value[key] : undefined;
+}
+
+/** isRecord reports a parsed JSON object, which is not an array. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

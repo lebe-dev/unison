@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { translateIn } from "./i18n";
 import { deviceNameKey, isLinux, isMac, isWindows, markPlatform, systemName } from "./platform";
 
@@ -6,11 +6,21 @@ const MAC = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.1
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36";
 const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36";
 const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36";
+const originalUserAgent = navigator.userAgent;
+
+function setUserAgent(userAgent: string): void {
+  Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
+}
+
+afterEach(() => {
+  setUserAgent(originalUserAgent);
+});
 
 describe("platform", () => {
   it("recognizes the user agent of macOS", () => {
     expect(isMac(MAC)).toBe(true);
     expect(isMac(WINDOWS)).toBe(false);
+    expect(isMac(LINUX)).toBe(false);
   });
 
   it("recognizes the user agent of Windows", () => {
@@ -46,7 +56,14 @@ describe("platform", () => {
 
   it("tags the document with the platform", () => {
     const root = document.createElement("html");
+    setUserAgent(MAC);
     markPlatform(root);
-    expect(["mac", "linux", "other"]).toContain(root.dataset.platform);
+    expect(root.dataset.platform).toBe("mac");
+    setUserAgent(LINUX);
+    markPlatform(root);
+    expect(root.dataset.platform).toBe("linux");
+    setUserAgent(WINDOWS);
+    markPlatform(root);
+    expect(root.dataset.platform).toBe("other");
   });
 });

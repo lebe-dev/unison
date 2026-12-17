@@ -58,15 +58,17 @@ func (n *Node) openBlobs(db *store.Store) error {
 		return err
 	}
 	service, err := transfer.NewService(transfer.ServiceOptions{
-		Blobs:  blobs,
-		Logger: n.log,
+		Blobs:      blobs,
+		Restricted: n.peerRestricted,
+		Logger:     n.log,
 	})
 	if err != nil {
 		return err
 	}
 	fetcher, err := transfer.NewFetcher(transfer.FetchOptions{
-		Blobs:  blobs,
-		Logger: n.log,
+		Blobs:      blobs,
+		Restricted: n.peerRestricted,
+		Logger:     n.log,
 	})
 	if err != nil {
 		return err
@@ -94,7 +96,11 @@ func (n *Node) openPolicy(ctx context.Context, db *store.Store) (*policy.Decider
 			if err != nil {
 				return policy.Peer{}, err
 			}
-			return policy.Peer{Role: peer.Role, RequireConfirmation: peer.Confirm.Clipboard}, nil
+			return policy.Peer{
+				Role:                peer.Role,
+				RequireConfirmation: peer.Confirm.Clipboard,
+				Restricted:          peer.Restricted,
+			}, nil
 		},
 		Network: func(context.Context) model.NetworkState {
 			return n.Network()
@@ -149,12 +155,19 @@ func (n *Node) Policy() *policy.Decider {
 	return n.policy
 }
 
-// BlobPeers returns the online peers that may serve a blob.
+// BlobPeers returns the online peers that may serve a blob. A Bluetooth
+// connection is left out: that bearer carries clipboard text only, so an image,
+// a file or a history blob never travels over it.
 func (n *Node) BlobPeers() []transfer.Peer {
+	ctx := context.Background()
 	var peers []transfer.Peer
 	for _, l := range n.linkList() {
 		sess, peer, ok := l.onlineSession()
-		if !ok || !peer.Allowed(trust.ActionFetchBlob) {
+		if !ok || !peer.Allowed(trust.ActionFetchBlob) || l.pathIs(model.PathBluetooth) {
+			continue
+		}
+		restricted, err := n.peerRestricted(ctx, l.id)
+		if err != nil || restricted {
 			continue
 		}
 		peers = append(peers, sess)

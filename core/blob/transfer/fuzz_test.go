@@ -1,6 +1,7 @@
 package transfer
 
 import (
+	"context"
 	"testing"
 
 	"google.golang.org/protobuf/proto"
@@ -135,7 +136,7 @@ func FuzzHaveBlob(f *testing.F) {
 			}
 		case *wirev1.ControlMessage_HaveBlobResp:
 			fetcher := &Fetcher{}
-			fetcher.answer(peer, body.HaveBlobResp)
+			fetcher.answer(context.Background(), peer, body.HaveBlobResp)
 		}
 	})
 }

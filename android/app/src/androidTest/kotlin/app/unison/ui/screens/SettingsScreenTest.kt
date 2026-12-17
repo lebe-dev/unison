@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -23,6 +24,7 @@ import app.unison.policy.PolicyDefaults
 import app.unison.service.NotificationSettings
 import app.unison.service.OperatingMode
 import app.unison.testString
+import app.unison.ui.Destination
 import app.unison.ui.UpdatePanel
 import app.unison.ui.state.CoreState
 import app.unison.ui.theme.UnisonTheme
@@ -110,6 +112,17 @@ class SettingsScreenTest {
         compose.onNodeWithTag(dashboardLimitTag(48)).performScrollTo().performClick()
 
         assertEquals(48, limit)
+    }
+
+    @Test
+    fun bottomBarItemsCanBeHidden() {
+        var changed: Pair<Destination, Boolean>? = null
+        setContent(onNavItemVisibleChange = { item, visible -> changed = item to visible })
+        open(SettingsPage.DEVICE)
+
+        compose.onNodeWithTag(navItemTag(Destination.REQUESTS)).performScrollTo().performClick()
+
+        assertEquals(Destination.REQUESTS to false, changed)
     }
 
     @Test
@@ -221,6 +234,39 @@ class SettingsScreenTest {
         open(SettingsPage.CLIPBOARD)
 
         compose.onNodeWithTag(ALLOW_REMOTE_TAG).performScrollTo().assertIsOff()
+    }
+
+    @Test
+    fun inactivityThresholdIsShownAndSaved() {
+        var saved: Long? = null
+        setContent(
+            settings =
+                Local.Settings
+                    .newBuilder()
+                    .setInactivityThresholdDays(14)
+                    .build(),
+            onInactivityThresholdChange = { saved = it },
+        )
+
+        open(SettingsPage.CLIPBOARD)
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performScrollTo().assertTextContains("14")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performTextReplacement("30")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_SAVE_TAG).performScrollTo().performClick()
+
+        assertEquals(30L, saved)
+    }
+
+    @Test
+    fun unusableInactivityThresholdIsRefused() {
+        var saved: Long? = null
+        setContent(onInactivityThresholdChange = { saved = it })
+
+        open(SettingsPage.CLIPBOARD)
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_TAG).performScrollTo().performTextReplacement("0")
+        compose.onNodeWithTag(INACTIVITY_THRESHOLD_SAVE_TAG).performScrollTo().performClick()
+
+        compose.onNodeWithText(testString(R.string.settings_inactivity_invalid)).performScrollTo().assertIsDisplayed()
+        assertEquals(null, saved)
     }
 
     @Test
@@ -375,9 +421,11 @@ class SettingsScreenTest {
         settings: Local.Settings = Local.Settings.getDefaultInstance(),
         ttl: HistoryTtl = HistoryTtlDefaults.values,
         dashboardLimit: Int = app.unison.ui.state.DashboardLimit.DEFAULT,
+        hiddenNavItems: Set<Destination> = emptySet(),
         onDeviceNameChange: (String) -> Unit = {},
         onOperatingModeChange: (OperatingMode) -> Unit = {},
         onDashboardLimitChange: (Int) -> Unit = {},
+        onNavItemVisibleChange: (Destination, Boolean) -> Unit = { _, _ -> },
         onPause: (PauseRequest) -> Unit = {},
         onRelaySave: (url: String, token: String?, filesOnRequest: Boolean?) -> Unit = { _, _, _ -> },
         onRelayOff: () -> Unit = {},
@@ -387,6 +435,7 @@ class SettingsScreenTest {
         downloadsFolder: String? = null,
         onDownloadsFolderReset: () -> Unit = {},
         onSelfConfirmationChange: (Local.ConfirmationScope, Boolean) -> Unit = { _, _ -> },
+        onInactivityThresholdChange: (Long) -> Unit = {},
         onAllowRemoteSettingsChange: (Boolean) -> Unit = {},
         onLeaveGroup: () -> Unit = {},
         diagnosticsEnabled: Boolean = false,
@@ -421,6 +470,7 @@ class SettingsScreenTest {
                                     stripTracking = stripTracking,
                                     onPause = onPause,
                                     onSelfConfirmationChange = onSelfConfirmationChange,
+                                    onInactivityThresholdChange = onInactivityThresholdChange,
                                     onAllowRemoteSettingsChange = onAllowRemoteSettingsChange,
                                     onStripTrackingChange = onStripTrackingChange,
                                 ),
@@ -453,6 +503,11 @@ class SettingsScreenTest {
                                     onExportSettings = onExportSettings,
                                     onImportSettings = onImportSettings,
                                     updates = updates(),
+                                ),
+                            navigation =
+                                NavigationSettingsPanel(
+                                    hidden = hiddenNavItems,
+                                    onItemVisibleChange = onNavItemVisibleChange,
                                 ),
                         ),
                 )

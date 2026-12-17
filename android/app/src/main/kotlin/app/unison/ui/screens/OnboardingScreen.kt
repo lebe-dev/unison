@@ -18,21 +18,30 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.unison.R
 
-/** First run explanation with the switch that starts the core. */
+/**
+ * First run explanation with the switch that starts the core. Bluetooth is an
+ * opt-in of this screen: it starts off, nothing is turned on without it, and the
+ * nearby devices permission is asked only after the user turns it on.
+ */
 @Composable
 fun OnboardingScreen(
     onEnable: () -> Unit,
     modifier: Modifier = Modifier,
+    bluetoothAvailable: Boolean = false,
+    bluetoothOptIn: Boolean = false,
+    onBluetoothOptInChange: (Boolean) -> Unit = {},
 ) {
     Surface(
         modifier =
@@ -65,6 +74,13 @@ fun OnboardingScreen(
             Bullet(text = stringResource(R.string.onboarding_bullet_network))
             Bullet(text = stringResource(R.string.onboarding_bullet_background))
             Bullet(text = stringResource(R.string.onboarding_bullet_notifications))
+            if (bluetoothAvailable) {
+                Spacer(modifier = Modifier.height(16.dp))
+                BluetoothOptIn(
+                    checked = bluetoothOptIn,
+                    onChange = onBluetoothOptInChange,
+                )
+            }
             Spacer(modifier = Modifier.height(32.dp))
             Button(
                 onClick = onEnable,
@@ -75,6 +91,41 @@ fun OnboardingScreen(
         }
     }
 }
+
+/** Offer of the Bluetooth path on the first run, off until the user turns it on. */
+@Composable
+private fun BluetoothOptIn(
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.onboarding_bluetooth),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Text(
+                text = stringResource(R.string.onboarding_bluetooth_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            modifier = Modifier.testTag(ONBOARDING_BLUETOOTH_TAG),
+        )
+    }
+}
+
+/** Tag of the switch that turns Bluetooth on during the first run. */
+internal const val ONBOARDING_BLUETOOTH_TAG = "onboarding.bluetooth"
 
 /** One statement of the explanation with a leading dot. */
 @Composable

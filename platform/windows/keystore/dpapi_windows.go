@@ -76,10 +76,18 @@ func (k *Keystore) Delete(ctx context.Context, name string) error {
 	return nil
 }
 
+// emptySecret keeps the data pointer of an empty protected secret non-nil,
+// because DPAPI requires a data blob for the input.
+var emptySecret [1]byte
+
 // protect encrypts data with the master key of the current user.
 func protect(data, entropy []byte) ([]byte, error) {
+	input := blobOf(data)
+	if input == nil {
+		input = &windows.DataBlob{Size: 0, Data: &emptySecret[0]}
+	}
 	var out windows.DataBlob
-	err := windows.CryptProtectData(blobOf(data), nil, blobOf(entropy), 0, nil, cryptProtectUIForbidden, &out)
+	err := windows.CryptProtectData(input, nil, blobOf(entropy), 0, nil, cryptProtectUIForbidden, &out)
 	runtime.KeepAlive(data)
 	runtime.KeepAlive(entropy)
 	if err != nil {

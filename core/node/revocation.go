@@ -49,7 +49,15 @@ func (n *Node) RevokePeer(ctx context.Context, id model.DeviceID) error {
 		return nil
 	}
 
-	revocation, err := trust.NewRevocation(n.identity, id, n.clock.Now())
+	at := n.clock.Now()
+	if !peer.AddedAt.IsZero() && !at.After(peer.AddedAt) {
+		at = peer.AddedAt.Add(time.Millisecond)
+	}
+	if intro, err := n.trust.IntroductionBySubject(ctx, id); err == nil && !at.After(intro.IssuedAt) {
+		at = intro.IssuedAt.Add(time.Millisecond)
+	}
+
+	revocation, err := trust.NewRevocation(n.identity, id, at)
 	if err != nil {
 		return err
 	}

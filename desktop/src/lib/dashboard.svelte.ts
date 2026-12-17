@@ -2,24 +2,35 @@ import { client } from "./api/client";
 import {
   EventKind,
   Kind,
+  ScreenshotFilter,
   type Event as DaemonEvent,
   type HistoryItem,
 } from "./api/gen/unison/local/v1/local_pb";
 import { daemon } from "./daemon.svelte";
 import { errorText } from "./errors";
+import { showInFolder as showFilesInFolder } from "./files";
 import { translate } from "./i18n";
 
 /** Tabs of the dashboard, in the order they are shown. */
-export type DashboardKind = "images" | "files" | "text";
+export type DashboardKind = "screenshots" | "images" | "files" | "text";
 
 /** Tabs of the dashboard. */
-export const DASHBOARD_KINDS: readonly DashboardKind[] = ["images", "files", "text"];
+export const DASHBOARD_KINDS: readonly DashboardKind[] = ["screenshots", "images", "files", "text"];
 
 /** Kind of the history that fills one tab. */
 export const DASHBOARD_HISTORY_KIND: Record<DashboardKind, Kind> = {
+  screenshots: Kind.IMAGE,
   images: Kind.IMAGE,
   files: Kind.FILES,
   text: Kind.TEXT,
+};
+
+/** Screenshot selection of each dashboard tab. */
+export const DASHBOARD_SCREENSHOT_FILTER: Record<DashboardKind, ScreenshotFilter> = {
+  screenshots: ScreenshotFilter.ONLY,
+  images: ScreenshotFilter.EXCLUDE,
+  files: ScreenshotFilter.UNSPECIFIED,
+  text: ScreenshotFilter.UNSPECIFIED,
 };
 
 /** Numbers of items the user can pick for a tab. */
@@ -45,7 +56,7 @@ export type DashboardItems = Record<DashboardKind, HistoryItem[]>;
 
 /** isLimit reports a number of items the settings offer. */
 export function isDashboardLimit(value: number): value is DashboardLimit {
-  return (DASHBOARD_LIMIT_OPTIONS as readonly number[]).includes(value);
+  return DASHBOARD_LIMIT_OPTIONS.some((option) => option === value);
 }
 
 /** dashboardLimitFrom returns the stored number of items, or the default when
@@ -72,7 +83,7 @@ class DashboardStore {
   /** Number of newest items each tab keeps. */
   limit = $state<DashboardLimit>(storedLimit());
   /** Items of every tab, newest first. */
-  items = $state<DashboardItems>({ images: [], files: [], text: [] });
+  items = $state<DashboardItems>({ screenshots: [], images: [], files: [], text: [] });
   /** Tabs with a visible reload in flight. */
   loading = $state<DashboardKind[]>([]);
   /** Item ids whose payloads are being downloaded. */
@@ -88,6 +99,7 @@ class DashboardStore {
   #unsubscribe: (() => void) | null = null;
   #inFlight = new Set<DashboardKind>();
   #dirty = new Set<DashboardKind>();
+  #savedFiles = new Map<string, string[]>();
 
   /** start follows the events of the daemon. */
   start(): void {
@@ -104,6 +116,7 @@ class DashboardStore {
     this.#started = false;
     this.#unsubscribe?.();
     this.#unsubscribe = null;
+    this.#savedFiles.clear();
   }
 
   /** setLimit stores the number of items each tab keeps and reloads them. */
@@ -132,6 +145,7 @@ class DashboardStore {
     try {
       const response = await client.listHistory({
         kind: DASHBOARD_HISTORY_KIND[kind],
+        screenshotFilter: DASHBOARD_SCREENSHOT_FILTER[kind],
         limit: this.limit,
       });
       this.items = { ...this.items, [kind]: response.items.slice(0, this.limit) };
@@ -177,6 +191,7 @@ class DashboardStore {
       const path = kind === Kind.FILES ? this.downloadsDir : "";
       const response = await client.fetchHistoryItem({ id, path });
       if (response.files.length > 0) {
+        this.#savedFiles.set(id, response.files);
         this.notice = {
           kind: "info",
           text: translate("history.saved", { paths: response.files.join(", ") }),
@@ -189,6 +204,48 @@ class DashboardStore {
       this.notice = {
         kind: "error",
         text: errorText(error, translate("dashboard.downloadFailed")),
+      };
+    } finally {
+      this.downloading = this.downloading.filter((current) => current !== id);
+    }
+  }
+
+  /**
+   * showInFolder reveals the files of an item in the system file manager,
+   * writing them into the downloads directory first when not yet saved.
+   */
+  async showInFolder(id: string): Promise<void> {
+    if (!id || this.downloading.includes(id)) {
+      return;
+    }
+    this.notice = null;
+    const cached = this.#savedFiles.get(id);
+    if (cached && cached.length > 0) {
+      try {
+        await showFilesInFolder(cached);
+        return;
+      } catch {
+        // The cached file may have been moved or removed, so re-save it below.
+        this.#savedFiles.delete(id);
+      }
+    }
+    this.downloading = [...this.downloading, id];
+    try {
+      if (!this.downloadsDir) {
+        await this.loadSettings();
+      }
+      const response = await client.fetchHistoryItem({ id, path: this.downloadsDir });
+      if (response.files.length === 0) {
+        this.notice = { kind: "error", text: translate("dashboard.showInFolderFailed") };
+        return;
+      }
+      this.#savedFiles.set(id, response.files);
+      await showFilesInFolder(response.files);
+      void this.loadAll(true);
+    } catch (error) {
+      this.notice = {
+        kind: "error",
+        text: errorText(error, translate("dashboard.showInFolderFailed")),
       };
     } finally {
       this.downloading = this.downloading.filter((current) => current !== id);

@@ -14,6 +14,7 @@ import (
 
 	"github.com/lebe-dev/unison/core/blob"
 	"github.com/lebe-dev/unison/core/blob/transfer"
+	"github.com/lebe-dev/unison/core/bluetooth"
 	"github.com/lebe-dev/unison/core/clip"
 	"github.com/lebe-dev/unison/core/gossip"
 	"github.com/lebe-dev/unison/core/history"
@@ -151,6 +152,10 @@ type Config struct {
 	// Discovery announces this device and finds the devices of the local
 	// network.
 	Discovery ports.Discovery
+	// Bluetooth is the optional Bluetooth radio. The Bluetooth path is off
+	// when it is nil, unsupported or not permitted, and LAN and relay keep
+	// working in every case.
+	Bluetooth ports.Bluetooth
 	// Clock is the time source of the node. The system clock is used when nil.
 	Clock ports.Clock
 	// Logger receives node events. Nothing is logged when nil.
@@ -225,11 +230,31 @@ type Node struct {
 	gossip  *gossip.Service
 	mediate *mediate.Service
 
-	// main carries the listener and the dialer on one socket, so a peer that
+	// udp carries the listener and the dialer on one socket, so a peer that
 	// accepted a connection learns an address it can dial back.
-	main     *transport.Shared
-	listener *transport.Listener
-	dialer   *transport.Dialer
+	udp *bearerPath
+
+	// bt is the Bluetooth radio of the platform, nil when the platform has
+	// none. The radio session, the discovery bursts and the candidates are
+	// guarded by btMu.
+	bt       ports.Bluetooth
+	btMu     sync.Mutex
+	btRun    bool
+	btCtx    context.Context
+	btCancel context.CancelFunc
+	btBurst  *bluetoothBurst
+	// btSeen holds the Bluetooth candidates in memory only. They are never
+	// persisted and never carry a platform handle.
+	btSeen map[string]bluetoothCandidate
+	// btSig wakes the Bluetooth session loop when the setting changes.
+	btSig chan struct{}
+	// btLast is the Bluetooth state reported last, so a change is published
+	// once.
+	btLast *BluetoothStatus
+	// btLastMeta holds the last metadata pushed to the running radio session.
+	btLastMeta []byte
+	// btMetrics collects the bounded counters of the Bluetooth path.
+	btMetrics *bluetooth.Metrics
 
 	// relayMu guards the relay client of the stored settings.
 	relayMu     sync.Mutex
@@ -271,6 +296,11 @@ type Node struct {
 	// addrMu serializes the read-modify-write cycles on the cached addresses.
 	addrMu sync.Mutex
 
+	// peerMu guards peerLocks, the per-peer serialization of admission,
+	// restoration and contact updates.
+	peerMu    sync.Mutex
+	peerLocks map[model.DeviceID]*sync.Mutex
+
 	// life serializes Start and Stop.
 	life sync.Mutex
 
@@ -304,19 +334,27 @@ func New(cfg Config) (*Node, error) {
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
 	}
+	// A radio backend that can write logs takes the node logger, so its state
+	// changes reach the application log without a second configuration.
+	if setter, ok := cfg.Bluetooth.(interface{ SetLogger(*slog.Logger) }); ok {
+		setter.SetLogger(log)
+	}
 	listen := cfg.ListenPacket
 	if listen == nil {
 		listen = listenUDP
 	}
 	cfg.ListenPacket = listen
 	cfg.Capabilities = append([]string(nil), cfg.Capabilities...)
-	if !slices.Contains(cfg.Capabilities, mediate.Capability) {
-		cfg.Capabilities = append(cfg.Capabilities, mediate.Capability)
+	for _, capability := range []string{mediate.Capability, clip.Capability} {
+		if !slices.Contains(cfg.Capabilities, capability) {
+			cfg.Capabilities = append(cfg.Capabilities, capability)
+		}
 	}
 	limits := cfg.Limits.withDefaults()
 
 	n := &Node{
 		cfg:        cfg,
+		bt:         cfg.Bluetooth,
 		name:       cfg.Name,
 		limits:     limits,
 		clock:      clock,
@@ -328,6 +366,10 @@ func New(cfg Config) (*Node, error) {
 		candidates: make(map[string]candidate),
 		relayWake:  make(chan struct{}),
 		friendsSig: make(chan struct{}, 1),
+		btSig:      make(chan struct{}, 1),
+		btSeen:     make(map[string]bluetoothCandidate),
+		peerLocks:  make(map[model.DeviceID]*sync.Mutex),
+		btMetrics:  bluetooth.NewMetrics(),
 		// A device that has not reported its network is treated as online:
 		// the desktop daemon has no network monitor of its own.
 		network: model.NetworkState{Online: true},
@@ -415,10 +457,10 @@ func (n *Node) Identity() *identity.Identity {
 
 // Addr returns the address of the main listener. It is nil before Start.
 func (n *Node) Addr() net.Addr {
-	if n.listener == nil {
+	if n.udp == nil || n.udp.listener == nil {
 		return nil
 	}
-	return n.listener.Addr()
+	return n.udp.listener.Addr()
 }
 
 // ListenAddrs returns the addresses of the main listener that a peer can reach.
@@ -467,6 +509,9 @@ func (n *Node) AddPeer(ctx context.Context, peer trust.Peer) error {
 	if err := n.usable(); err != nil {
 		return err
 	}
+	if peer.LastContactAt.IsZero() && peer.LastSeenAt.IsZero() && peer.AddedAt.IsZero() {
+		peer.LastContactAt = n.clock.Now()
+	}
 	if err := n.trust.Add(ctx, peer); err != nil {
 		return err
 	}
@@ -514,10 +559,13 @@ func (n *Node) RetryPeer(ctx context.Context, id model.DeviceID) error {
 		if peer.Revoked {
 			return trust.ErrPeerRevoked
 		}
-		n.startLink(peer).retry()
+		l := n.startLink(peer)
+		l.retry()
+		n.retryBluetooth(ctx, l)
 	} else {
 		for _, l := range n.linkList() {
 			l.retry()
+			n.retryBluetooth(ctx, l)
 		}
 	}
 	// The dials outlive the request that asked for them, so they follow the
@@ -730,26 +778,12 @@ func (n *Node) listenMain(ctx context.Context, port int) error {
 	if err != nil {
 		return err
 	}
-	shared, err := transport.NewShared(pc)
-	if err != nil {
-		_ = pc.Close()
-		return err
-	}
 	verifier := peerVerifier{trust: n.trust, friendsOn: n.friendsOn}
-	listener, err := shared.Listener(n.identity, verifier, n.cfg.Transport)
+	bearer, err := openUDPBearer(pc, n.identity, verifier, n.cfg.Transport)
 	if err != nil {
-		_ = shared.Close()
 		return err
 	}
-	dialer, err := shared.Dialer(n.identity, verifier, n.cfg.Transport)
-	if err != nil {
-		_ = listener.Close()
-		_ = shared.Close()
-		return err
-	}
-	n.main = shared
-	n.listener = listener
-	n.dialer = dialer
+	n.udp = bearer
 	return nil
 }
 
@@ -763,6 +797,9 @@ func (n *Node) run() {
 	n.spawn(func() { n.clipIncoming(ctx) })
 	n.spawn(func() { n.historyRun(ctx) })
 	n.spawn(func() { n.friendsLoop(ctx) })
+	if n.bt != nil {
+		n.spawn(func() { n.bluetoothLoop(ctx) })
+	}
 
 	n.advertise(ctx)
 	for _, peer := range n.pairedPeers(ctx) {
@@ -802,10 +839,10 @@ func (n *Node) clipRun(ctx context.Context) {
 
 // advertise announces the main listener on the local network.
 func (n *Node) advertise(ctx context.Context) {
-	if n.listener == nil {
+	if n.udp == nil || n.udp.listener == nil {
 		return
 	}
-	port := portOf(n.listener.Addr())
+	port := portOf(n.udp.listener.Addr())
 	if port == 0 {
 		n.log.Warn("main listener has no port to announce")
 		return
@@ -914,6 +951,7 @@ func (n *Node) gossipGroupChanged(context.Context) {
 		return
 	}
 	n.advertise(runCtx)
+	n.updateBluetoothMetadata(runCtx)
 	n.relaySettingsChanged(runCtx)
 }
 
@@ -951,6 +989,9 @@ func (n *Node) shutdown(ctx context.Context, cancel context.CancelFunc) error {
 	if cancel != nil {
 		cancel()
 	}
+	// Bluetooth resources go before the sessions and the store: the radio
+	// closes its links, which ends the sessions that run on them.
+	n.stopBluetooth()
 	if err := n.ClosePairing(); err != nil {
 		n.log.Warn("closing the pairing window failed", "error", err)
 	}
@@ -969,14 +1010,8 @@ func (n *Node) shutdown(ctx context.Context, cancel context.CancelFunc) error {
 	}
 	n.closeSessions()
 
-	if n.listener != nil {
-		_ = n.listener.Close()
-	}
-	if n.dialer != nil {
-		_ = n.dialer.Close()
-	}
-	if n.main != nil {
-		_ = n.main.Close()
+	if n.udp != nil {
+		n.udp.close()
 	}
 	if err := n.wait(ctx); err != nil {
 		return err

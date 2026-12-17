@@ -25,6 +25,23 @@ enum Path {
   PATH_UNSPECIFIED = 0;
   PATH_LAN = 1;
   PATH_RELAY = 2;
+  PATH_BLUETOOTH = 3;
+}
+
+// Permission of the operating system for Bluetooth.
+enum BluetoothPermission {
+  // The backend did not report the permission yet.
+  BLUETOOTH_PERMISSION_UNSPECIFIED = 0;
+  BLUETOOTH_PERMISSION_GRANTED = 1;
+  BLUETOOTH_PERMISSION_DENIED = 2;
+}
+
+// State of the local Bluetooth adapter.
+enum BluetoothAdapter {
+  // The backend did not report the adapter yet.
+  BLUETOOTH_ADAPTER_UNSPECIFIED = 0;
+  BLUETOOTH_ADAPTER_OFF = 1;
+  BLUETOOTH_ADAPTER_ON = 2;
 }
 
 // Content kind of a clip item.
@@ -41,6 +58,16 @@ enum Source {
   SOURCE_CLIPBOARD = 1;
   SOURCE_SHARE = 2;
   SOURCE_CLI = 3;
+}
+
+// Screenshot selection for image history queries.
+enum ScreenshotFilter {
+  // Do not filter images by the screenshot flag.
+  SCREENSHOT_FILTER_UNSPECIFIED = 0;
+  // Return screenshots only.
+  SCREENSHOT_FILTER_ONLY = 1;
+  // Return images that are not screenshots.
+  SCREENSHOT_FILTER_EXCLUDE = 2;
 }
 
 // Kind of a daemon event.
@@ -72,8 +99,8 @@ enum EventKind {
   EVENT_KIND_TRANSFER = 12;
   // The history changed: an entry was recorded, deleted or expired.
   EVENT_KIND_HISTORY = 13;
-  // The confirmation flags of a paired device changed, on this device or on
-  // that one.
+  // The confirmation flags or restriction state of a paired device changed, on
+  // this device or on that one.
   EVENT_KIND_DEVICE_UPDATED = 14;
   // An offline paired device stopped answering on its known addresses. The
   // error field lists the addresses and the failures.
@@ -86,6 +113,8 @@ enum EventKind {
   EVENT_KIND_MEDIATED_PAIR_COMPLETED = 18;
   // A mediated pairing exchange ended without a new device.
   EVENT_KIND_MEDIATED_PAIR_CANCELED = 19;
+  // The Bluetooth path changed its state.
+  EVENT_KIND_BLUETOOTH = 20;
 }
 
 // Why an operation failed, so a client can show a short message in plain
@@ -95,6 +124,8 @@ enum FailureReason {
   // The other device did not answer on any address: it is turned off, or the
   // network keeps the two devices apart.
   FAILURE_REASON_UNREACHABLE = 1;
+  // The other device speaks another protocol version.
+  FAILURE_REASON_INCOMPATIBLE_PROTOCOL = 2;
 }
 
 // Content a confirmation flag covers.
@@ -169,10 +200,17 @@ service UnisonService {
   rpc ListDevices(ListDevicesRequest) returns (ListDevicesResponse);
   rpc RenameDevice(RenameDeviceRequest) returns (RenameDeviceResponse);
   rpc RevokeDevice(RevokeDeviceRequest) returns (RevokeDeviceResponse);
+  // Clear the inactivity restriction of a Personal device and resume exchange
+  // under its saved settings.
+  rpc RestoreDevice(RestoreDeviceRequest) returns (RestoreDeviceResponse);
   rpc SetDeviceConfirmation(SetDeviceConfirmationRequest) returns (SetDeviceConfirmationResponse);
   // Permission of a paired device to change the confirmation flags of this
   // device remotely.
   rpc SetDeviceRemoteSettings(SetDeviceRemoteSettingsRequest) returns (SetDeviceRemoteSettingsResponse);
+  // Whether this device updates the clipboard of a paired Personal device
+  // automatically with captured items. The preference is local to this device
+  // and can be changed while the recipient is offline.
+  rpc SetDeviceAutomaticClipboardUpdate(SetDeviceAutomaticClipboardUpdateRequest) returns (SetDeviceAutomaticClipboardUpdateResponse);
   // Address of a paired device, entered by the user. It is tried before the
   // discovered and cached ones, for networks where discovery does not work.
   rpc SetPeerAddress(SetPeerAddressRequest) returns (SetPeerAddressResponse);
@@ -278,6 +316,24 @@ message NetworkState {
   bool data_saver = 7;
 }
 
+// State of the Bluetooth path of this device. Bluetooth carries clipboard text
+// only, so images and files keep using the local network or the relay.
+message BluetoothState {
+  // The platform provides a Bluetooth backend.
+  bool supported = 1;
+  // The user turned the path on. The path may stay down while the adapter is
+  // off or the permission is missing.
+  bool enabled = 2;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  bool prefer_text = 3;
+  BluetoothPermission permission = 4;
+  BluetoothAdapter adapter = 5;
+  // Short explanation of an unavailable state, in English. Empty when the path
+  // can run.
+  string detail = 6;
+}
+
 // A paired device.
 message Device {
   // Device ID in lowercase hex.
@@ -325,6 +381,15 @@ message Device {
   bool protocol_newer = 21;
   // The device can take part in an introduction through a trusted device.
   bool supports_mediated_pair = 22;
+  // The device speaks an older protocol version than this device, so that
+  // device has to be updated.
+  bool protocol_older = 23;
+  // This device updates the clipboard of the device automatically with
+  // captured items. Enabled by default.
+  bool automatic_clipboard_update_enabled = 24;
+  // Automatic exchange with the device is restricted after prolonged
+  // inactivity until the local user restores trust.
+  bool restricted = 25;
 }
 
 // State of the clipboard pause.
@@ -376,6 +441,8 @@ message ClipItem {
   Source source = 8;
   // Tombstone of a manual deletion.
   bool deleted = 9;
+  // The image was identified as a screenshot by its origin device.
+  bool screenshot = 10;
 }
 
 // Short authentication string of a pairing exchange.
@@ -418,10 +485,17 @@ message Event {
   // reason is known.
   FailureReason failure_reason = 16;
   // The peer speaks a newer protocol version than this device, so this client
-  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE.
+  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+  // EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
   bool protocol_newer = 17;
   // Mediated pairing exchange, set on the mediated pair events.
   MediatedPair mediated_pair = 18;
+  // The peer speaks an older protocol version than this device, so that device
+  // has to be updated. Set on EVENT_KIND_PEER_INCOMPATIBLE and on
+  // EVENT_KIND_PAIRING_FAILED with FAILURE_REASON_INCOMPATIBLE_PROTOCOL.
+  bool protocol_older = 19;
+  // State of the Bluetooth path, set on EVENT_KIND_BLUETOOTH.
+  BluetoothState bluetooth = 20;
 }
 
 // State of the pairing window.
@@ -522,6 +596,15 @@ message Settings {
   // The user allows every paired device to change the confirmation flags of
   // this device remotely.
   bool allow_remote_settings = 17;
+  // The Bluetooth path may be used. It is off by default.
+  bool bluetooth_enabled = 18;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  bool bluetooth_prefer_text = 19;
+  // Largest text item transferred over Bluetooth, in bytes.
+  int64 bluetooth_max_size_bytes = 20;
+  // Inactivity threshold of Personal devices in positive whole days.
+  int64 inactivity_threshold_days = 21;
 }
 
 message GetStatusRequest {}
@@ -554,6 +637,8 @@ message GetStatusResponse {
   string keystore_backend = 13;
   // Protocol version of this daemon.
   uint32 protocol_version = 14;
+  // State of the Bluetooth path.
+  BluetoothState bluetooth = 15;
 }
 
 message WatchEventsRequest {}
@@ -588,6 +673,16 @@ message RevokeDeviceRequest {
 
 message RevokeDeviceResponse {}
 
+message RestoreDeviceRequest {
+  // Device ID in lowercase hex.
+  string device_id = 1;
+}
+
+message RestoreDeviceResponse {
+  // The device after the restriction was cleared.
+  Device device = 1;
+}
+
 message SetDeviceConfirmationRequest {
   // Device ID in lowercase hex. Empty when self is set.
   string device_id = 1;
@@ -612,6 +707,16 @@ message SetDeviceRemoteSettingsRequest {
 }
 
 message SetDeviceRemoteSettingsResponse {}
+
+message SetDeviceAutomaticClipboardUpdateRequest {
+  // Device ID in lowercase hex.
+  string device_id = 1;
+  // This device updates the clipboard of the device automatically with
+  // captured items.
+  bool enabled = 2;
+}
+
+message SetDeviceAutomaticClipboardUpdateResponse {}
 
 message SetPeerAddressRequest {
   // Device ID in lowercase hex.
@@ -729,6 +834,8 @@ message ListHistoryRequest {
   string device_id = 2;
   // Maximum number of items. Zero uses the default, the server caps it.
   uint32 limit = 3;
+  // Screenshot selection for image entries.
+  ScreenshotFilter screenshot_filter = 4;
 }
 
 message ListHistoryResponse {
@@ -810,6 +917,8 @@ message TransferFile {
   // File modification time, unix milliseconds.
   int64 mtime_unix_ms = 4;
   string mime_type = 5;
+  // The image was identified as a screenshot by the sender.
+  bool screenshot = 6;
 }
 
 // One file transfer with a paired device.
@@ -838,6 +947,8 @@ message SendFilesRequest {
   repeated string paths = 1;
   // Receivers, device IDs in lowercase hex. At least one.
   repeated string device_ids = 2;
+  // Mark the single image in this request as a screenshot.
+  bool screenshot = 3;
 }
 
 message SendFilesResponse {
@@ -962,6 +1073,15 @@ message UpdateSettingsRequest {
   // The user allows every paired device to change the confirmation flags of
   // this device remotely.
   optional bool allow_remote_settings = 19;
+  // The Bluetooth path may be used.
+  optional bool bluetooth_enabled = 20;
+  // Text uses Bluetooth instead of the relay when no local network is
+  // available.
+  optional bool bluetooth_prefer_text = 21;
+  // Largest text item transferred over Bluetooth, in bytes.
+  optional int64 bluetooth_max_size_bytes = 22;
+  // Inactivity threshold of Personal devices in positive whole days.
+  optional int64 inactivity_threshold_days = 23;
 }
 
 message UpdateSettingsResponse {
@@ -1029,6 +1149,9 @@ message Relay {
   // The relay speaks a newer protocol version than this device, so this client
   // has to be updated.
   bool protocol_newer = 8;
+  // The relay speaks an older protocol version than this device, so the relay
+  // has to be updated.
+  bool protocol_older = 9;
 }
 
 message GetRelayRequest {}

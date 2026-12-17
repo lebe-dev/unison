@@ -15,6 +15,16 @@ export type JournalLevel = (typeof journalLevels)[number];
 /** Level the window shows: INFO hides the debug records. */
 export type DisplayLevel = "info" | "debug";
 
+/** isJournalLevel reports a level a record may carry. */
+export function isJournalLevel(value: string): value is JournalLevel {
+  return journalLevels.some((level) => level === value);
+}
+
+/** isDisplayLevel reports a level the window offers. */
+export function isDisplayLevel(value: string): value is DisplayLevel {
+  return value === "info" || value === "debug";
+}
+
 /** Number of records the window renders, newest first. */
 export const MAX_VISIBLE_RECORDS = 500;
 
@@ -47,8 +57,33 @@ export interface HeaderInput {
 /** RECORD matches a line of the application log. */
 const RECORD = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z) (DEBUG|INFO|WARN|ERROR) (.*)$/;
 
+/**
+ * Rules that remove the hardware and protocol identifiers a log or an export
+ * must not carry. The order matters: a separated fingerprint, a MAC address and
+ * an operating system UUID are matched before the generic hexadecimal runs.
+ */
+const identifierRules: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\b(?:[0-9a-f]{2}[:-]){15,}[0-9a-f]{2}\b/gi, "[fingerprint]"],
+  [/\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b/gi, "[mac]"],
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "[uuid]"],
+  [
+    /\b(?:peer|central|peripheral|candidate|handle|gatt|link|device|ble)-[0-9a-z]{1,32}\b/gi,
+    "[handle]",
+  ],
+  [/\b0x[0-9a-f]{2,}\b/gi, "[bytes]"],
+  [/\b[0-9a-f]{16,}\b/gi, "[bytes]"],
+  [/\b[A-Za-z0-9+/]{32,}={1,2}/g, "[bytes]"],
+];
+
+/** redactIdentifiers replaces the hardware and protocol identifiers of a text. */
+export function redactIdentifiers(text: string): string {
+  return identifierRules.reduce((value, [pattern, placeholder]) => {
+    return value.replace(pattern, placeholder);
+  }, text);
+}
+
 /** Actions of a policy cell by their proto value. */
-const actionNames: Record<number, string> = {
+const actionNames: Partial<Record<number, string>> = {
   [PolicyAction.REJECT]: "reject",
   [PolicyAction.METADATA]: "metadata",
   [PolicyAction.CONFIRM]: "confirm",
@@ -72,7 +107,11 @@ export function parseRecord(line: string): JournalRecord | null {
   if (!match) {
     return null;
   }
-  return { at: match[1], level: match[2] as JournalLevel, message: match[3], text: line };
+  const level = match[2];
+  if (!isJournalLevel(level)) {
+    return null;
+  }
+  return { at: match[1], level, message: match[3], text: line };
 }
 
 /** recordsFrom returns the records of the lines, oldest first. */
@@ -201,7 +240,7 @@ export function settingsLines(settings: Settings, relay: Relay, journalMarker = 
 /** composeExport returns the shared file: the header and every record. */
 export function composeExport(input: HeaderInput, lines: string[]): string {
   const records = recordsFrom(lines);
-  const body = records.map((record) => record.text).join("\n");
-  const header = composeHeader(input);
+  const body = records.map((record) => redactIdentifiers(record.text)).join("\n");
+  const header = redactIdentifiers(composeHeader(input));
   return body ? `${header}\n---\n${body}\n` : `${header}\n---\n`;
 }

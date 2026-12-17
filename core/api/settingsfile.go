@@ -114,6 +114,10 @@ func coreOfSettings(settings *localv1.Settings) *settingsfile.Core {
 		StripTracking:           protoPtr(settings.GetStripTracking()),
 		SentryEnabled:           protoPtr(settings.GetSentryEnabled()),
 		JournalEnabled:          protoPtr(settings.GetJournalEnabled()),
+		BluetoothEnabled:        protoPtr(settings.GetBluetoothEnabled()),
+		BluetoothPreferText:     protoPtr(settings.GetBluetoothPreferText()),
+		BluetoothMaxSizeBytes:   protoPtr(settings.GetBluetoothMaxSizeBytes()),
+		InactivityThresholdDays: protoPtr(settings.GetInactivityThresholdDays()),
 		HistoryTTL: &settingsfile.HistoryTTL{
 			Text:  protoPtr(settings.GetHistoryTtlTextSeconds()),
 			Image: protoPtr(settings.GetHistoryTtlImageSeconds()),
@@ -173,6 +177,10 @@ func updateRequestOf(core *settingsfile.Core) (*localv1.UpdateSettingsRequest, *
 		StripTracking:           core.StripTracking,
 		SentryEnabled:           core.SentryEnabled,
 		JournalEnabled:          core.JournalEnabled,
+		BluetoothEnabled:        core.BluetoothEnabled,
+		BluetoothPreferText:     core.BluetoothPreferText,
+		BluetoothMaxSizeBytes:   core.BluetoothMaxSizeBytes,
+		InactivityThresholdDays: core.InactivityThresholdDays,
 	}
 	if ttl := core.HistoryTTL; ttl != nil {
 		req.HistoryTtlTextSeconds = ttl.Text

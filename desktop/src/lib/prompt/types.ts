@@ -1,6 +1,3 @@
-/** Kind of a question the prompt window asks. */
-export type PromptKind = "clipboard" | "files" | "mediated";
-
 /** Detail of an introduction another device offers. */
 export interface MediatedPrompt {
   /** System of the new device, in the locale the main window picked. */
@@ -19,13 +16,11 @@ export interface MediatedPrompt {
   friends: boolean;
 }
 
-/** One question of the prompt window. It never carries the content of an
- * item, only what it is and where it comes from. */
-export interface Prompt {
+/** Fields every question shares. */
+interface PromptBase {
   /** Item ID for the clipboard, transfer ID for files, session ID for an
    * introduction. */
   id: string;
-  kind: PromptKind;
   /** Name of the device that sent it, or of the mediator of an introduction. */
   device: string;
   /** Short description: the kind of a clip, the names of the files, the name
@@ -33,9 +28,14 @@ export interface Prompt {
   summary: string;
   /** Size in the locale the main window picked at startup. */
   size: string;
-  /** Detail of an introduction, absent for the other kinds. */
-  mediated?: MediatedPrompt;
 }
+
+/** One question of the prompt window. It never carries the content of an
+ * item, only what it is and where it comes from. A mediated question carries
+ * the detail of the introduction, the other kinds carry none. */
+export type Prompt =
+  | (PromptBase & { kind: "clipboard" | "files" })
+  | (PromptBase & { kind: "mediated"; mediated: MediatedPrompt });
 
 /** Answer of the user. A clipboard prompt is applied or skipped, a files
  * prompt is accepted or declined, an introduction is accepted or declined.

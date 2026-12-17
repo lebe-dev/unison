@@ -16,6 +16,8 @@ type Store interface {
 	List(ctx context.Context, filter trust.ListFilter) ([]trust.Peer, error)
 	// Add stores a new peer.
 	Add(ctx context.Context, peer trust.Peer) error
+	// Restore reactivates a previously revoked peer.
+	Restore(ctx context.Context, peer trust.Peer) error
 	// Rename sets the display name of a peer.
 	Rename(ctx context.Context, id model.DeviceID, name string) error
 	// AddIntroduction stores a signed introduction of the local device.

@@ -66,6 +66,7 @@ fun UnisonRoot(
     onSetDeviceRemoteSettings: (Local.Device, Boolean) -> Unit,
     onRenameDevice: (Local.Device, String) -> Unit,
     onRevokeDevice: (Local.Device) -> Unit,
+    onRestoreDevice: (Local.Device) -> Unit,
     onRefreshHistory: () -> Unit,
     onHistoryKindChange: (Local.Kind) -> Unit,
     onHistoryDeviceChange: (String) -> Unit,
@@ -110,6 +111,13 @@ fun UnisonRoot(
             }
         }
     }
+    // A completed pairing leaves the add screen for the device list.
+    LaunchedEffect(pairing.result) {
+        if (pairing.result?.paired == true) {
+            destination = Destination.DEVICES
+            onDismissPairingResult()
+        }
+    }
 
     if (destination == Destination.ADD) {
         BackHandler { destination = Destination.DEVICES }
@@ -120,9 +128,11 @@ fun UnisonRoot(
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = {
             if (destination.inBar) {
+                val pending = requests.pending + mediated.pending
                 BottomBar(
+                    items = BottomBarItems.visible(settings.navigation.hidden, pending, destination),
                     destination = destination,
-                    pending = requests.pending + mediated.pending,
+                    pending = pending,
                     onSelect = { destination = it },
                 )
             }
@@ -148,6 +158,7 @@ fun UnisonRoot(
                     onSetRemoteSettings = onSetDeviceRemoteSettings,
                     onRename = onRenameDevice,
                     onRevoke = onRevokeDevice,
+                    onRestore = onRestoreDevice,
                     modifier = content,
                     onPause = settings.clipboard.onPause,
                     onAdd = { destination = Destination.ADD },
@@ -198,6 +209,7 @@ fun UnisonRoot(
                     history = history,
                     status = state.status,
                     held = held,
+                    maskSensitive = settings.clipboard.maskSensitive,
                     onRefresh = onRefreshHistory,
                     onKindChange = onHistoryKindChange,
                     onDeviceChange = onHistoryDeviceChange,
@@ -224,12 +236,13 @@ fun UnisonRoot(
 /** Bar of the top level destinations. */
 @Composable
 private fun BottomBar(
+    items: List<Destination>,
     destination: Destination,
     pending: Int,
     onSelect: (Destination) -> Unit,
 ) {
     NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh) {
-        Destination.entries.filter { it.inBar }.forEach { item ->
+        items.forEach { item ->
             NavigationBarItem(
                 selected = item == destination,
                 onClick = { onSelect(item) },

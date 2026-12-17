@@ -7,6 +7,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -350,6 +351,44 @@ func TestSourceIgnoresUnwantedFD(t *testing.T) {
 	// The descriptor is closed now, so a read reports an end of file.
 	if _, err := writer.Write([]byte("x")); err == nil {
 		t.Fatal("the unused descriptor is still open")
+	}
+
+	reader, writer, err = os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
+	defer func() { _ = reader.Close() }()
+	cancelled := false
+	source.setCancelledHandler(func() { cancelled = true })
+	source.Dispatch(1, int(writer.Fd()), nil)
+	if _, err := writer.Write([]byte("x")); err == nil {
+		t.Fatal("the descriptor of a cancelled event is still open")
+	}
+	if !cancelled {
+		t.Fatal("the cancelled handler did not run with a descriptor")
+	}
+}
+
+// TestWaylandReadSensitiveSkipsPayload checks that a sensitive selection is
+// reported without asking the owner for any content.
+func TestWaylandReadSensitiveSkipsPayload(t *testing.T) {
+	conn := &waylandConn{w: &Wayland{logger: slog.New(slog.DiscardHandler)}}
+	offer := &dcOffer{}
+	offer.SetID(0x42)
+	report, ok := conn.read(context.Background(), offer, targetList{atomUTF8String, PasswordManagerHint})
+	if !ok || !report.Snapshot.Sensitive {
+		t.Fatalf("read = %+v, %v; want a sensitive report", report, ok)
+	}
+	if len(report.Snapshot.Content.Representations) != 0 {
+		t.Fatalf("sensitive report carries %d representations", len(report.Snapshot.Content.Representations))
+	}
+	if report.Owner != 0x42 {
+		t.Fatalf("owner = %#x, want 0x42", report.Owner)
+	}
+
+	report, ok = conn.read(context.Background(), nil, nil)
+	if ok || report.Owner != 0 || report.Snapshot.Sensitive {
+		t.Fatalf("read without an offer = %+v, %v; want an empty report", report, ok)
 	}
 }
 

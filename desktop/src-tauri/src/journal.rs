@@ -365,18 +365,47 @@ pub fn journal_record(level: String, message: String) {
 /// journal_write writes the export to the temporary directory.
 #[tauri::command]
 pub fn journal_write(text: String) -> Result<SavedLog, String> {
-    let name = format!("unison-log-{}.log", file_stamp(SystemTime::now()));
-    let path = std::env::temp_dir().join(&name);
-    fs::write(&path, text.as_bytes()).map_err(|err| format!("cannot write the log file: {err}"))?;
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = fs::set_permissions(&path, fs::Permissions::from_mode(0o600));
+    write_export(&std::env::temp_dir(), &file_stamp(SystemTime::now()), &text)
+}
+
+/// write_export writes the export as a new file of the current user. The file
+/// is created exclusively with owner only permissions, so a preexisting path or
+/// symbolic link in a shared temporary directory is never reused.
+fn write_export(dir: &Path, stamp: &str, text: &str) -> Result<SavedLog, String> {
+    for attempt in 0..100 {
+        let name = if attempt == 0 {
+            format!("unison-log-{stamp}.log")
+        } else {
+            format!("unison-log-{stamp}-{attempt}.log")
+        };
+        let path = dir.join(&name);
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(&path) {
+            Ok(file) => file,
+            Err(err) if err.kind() == ErrorKind::AlreadyExists => continue,
+            Err(err) => return Err(format!("cannot write the log file: {err}")),
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = file.set_permissions(fs::Permissions::from_mode(0o600));
+        }
+        if let Err(err) = file.write_all(text.as_bytes()) {
+            let _ = fs::remove_file(&path);
+            return Err(format!("cannot write the log file: {err}"));
+        }
+        return Ok(SavedLog {
+            name,
+            path: path.to_string_lossy().into_owned(),
+        });
     }
-    Ok(SavedLog {
-        name,
-        path: path.to_string_lossy().into_owned(),
-    })
+    Err("cannot find a free name for the log file".to_string())
 }
 
 /// journal_save copies the export to the path the user picked.
@@ -532,6 +561,57 @@ mod tests {
             serde_json::to_string(&saved).unwrap(),
             r#"{"name":"unison-log-1.log","path":"/tmp/unison-log-1.log"}"#
         );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn does_not_follow_a_symlink_in_the_temporary_directory() {
+        let dir = crate::testutil::TempDir::new();
+        let victim = dir.join("victim.txt");
+        fs::write(&victim, b"keep").expect("write the victim file");
+        std::os::unix::fs::symlink(&victim, dir.join("unison-log-20261117-194802.log"))
+            .expect("create the symlink");
+
+        let saved =
+            write_export(dir.path(), "20261117-194802", "log text").expect("write the export");
+
+        assert_eq!(saved.name, "unison-log-20261117-194802-1.log");
+        assert_eq!(fs::read(&victim).expect("read the victim file"), b"keep");
+        let meta = fs::metadata(&saved.path).expect("read the export");
+        assert!(meta.is_file());
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(meta.permissions().mode() & 0o777, 0o600);
+    }
+
+    #[test]
+    fn saves_only_exports_from_the_temporary_directory() {
+        let dir = crate::testutil::TempDir::new();
+        let target = dir.join("saved.log");
+        let err = journal_save(
+            "/tmp/unison-log-test.log".to_string(),
+            "relative.log".to_string(),
+        )
+        .expect_err("a relative target was accepted");
+        assert!(err.contains("not absolute"), "{err}");
+
+        let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let err = journal_save(
+            source.to_string_lossy().into_owned(),
+            target.to_string_lossy().into_owned(),
+        )
+        .expect_err("a file outside the temporary directory was accepted");
+        assert!(err.contains("not in the temporary directory"), "{err}");
+
+        let stamp = format!("test-{}", std::process::id());
+        let saved =
+            write_export(&std::env::temp_dir(), &stamp, "log text").expect("write the export");
+        journal_save(saved.path.clone(), target.to_string_lossy().into_owned())
+            .expect("save the export");
+        assert_eq!(
+            fs::read(&target).expect("read the saved export"),
+            b"log text"
+        );
+        let _ = fs::remove_file(&saved.path);
     }
 
     #[cfg(target_os = "macos")]
